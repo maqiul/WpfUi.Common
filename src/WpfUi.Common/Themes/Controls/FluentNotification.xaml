@@ -1,0 +1,204 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      通知卡片宿主窗口（WinformUi FluentToastHost 的 WPF 版）。
+      尺寸 / 版式沿用蓝本：340 宽、双行 74 / 单行 50、圆角 8、左 12 起 24 圆底严重级图标、
+      文字区 48 起、右侧 22×22 关闭钮。表面底色必须不透明（SolidBackgroundFillQuarternary），
+      严重级半透明背景叠在其上，等效蓝本的 BlendOverParent，且不会透出窗口下方内容。
+    -->
+    <Style TargetType="{x:Type ui:FluentToastHost}">
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentToastHost}">
+                    <Border x:Name="Surface"
+                            CornerRadius="{DynamicResource CardCornerRadius}"
+                            BorderBrush="{DynamicResource CardStrokeDefaultSolidBrush}"
+                            BorderThickness="1">
+                        <Border x:Name="Tint"
+                                CornerRadius="7"
+                                Background="{DynamicResource SystemFillAttentionBackgroundBrush}">
+                            <Grid Margin="12,0,10,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 严重级圆形图标（蓝本：12,中,24×24 实心圆 + 白色字形） -->
+                                <Border x:Name="IconCircle"
+                                        Grid.Column="0"
+                                        Width="24"
+                                        Height="24"
+                                        CornerRadius="12"
+                                        VerticalAlignment="Center"
+                                        Background="{DynamicResource SystemFillAttentionBrush}">
+                                    <TextBlock x:Name="IconGlyph"
+                                               Text="&#xE946;"
+                                               FontFamily="{DynamicResource SystemGlyphFontFamily}"
+                                               FontSize="12"
+                                               TextAlignment="Center"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{TemplateBinding SeverityGlyphForeground}" />
+                                </Border>
+
+                                <Grid Grid.Column="1"
+                                      Margin="12,0,2,0"
+                                      VerticalAlignment="Center">
+                                    <!-- 双行版式（标题 + 正文，蓝本 74 高） -->
+                                    <StackPanel x:Name="DualText" Visibility="Collapsed">
+                                        <TextBlock Text="{TemplateBinding Title}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillPrimaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{TemplateBinding Message}"
+                                                   Margin="0,2,0,0"
+                                                   MaxHeight="36"
+                                                   TextWrapping="Wrap"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextFillSecondaryBrush}" />
+                                    </StackPanel>
+
+                                    <!-- 单行版式（蓝本 50 高；取自标题时用粗体主文字色，否则常规次文字色） -->
+                                    <TextBlock x:Name="SingleTextBlock"
+                                               Text="{TemplateBinding SingleText}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextFillSecondaryBrush}" />
+                                </Grid>
+
+                                <!-- 关闭钮（蓝本 ChromeClose 0xE711，悬停铺 SubtleFillSecondary 圆角块） -->
+                                <Button x:Name="PART_Dismiss"
+                                        Grid.Column="2"
+                                        Width="22"
+                                        Height="22"
+                                        VerticalAlignment="Center"
+                                        Focusable="False"
+                                        Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="{x:Type Button}">
+                                            <Border x:Name="Hit"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource SubtleFillTransparentBrush}">
+                                                <TextBlock Text="&#xE711;"
+                                                           FontFamily="{DynamicResource SystemGlyphFontFamily}"
+                                                           FontSize="10"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillSecondaryBrush}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Hit" Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Hit" Property="Background" Value="{DynamicResource SubtleFillTertiaryBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasBothText" Value="True">
+                            <Setter TargetName="DualText" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SingleTextBlock" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="SingleTextStrong" Value="True">
+                            <Setter TargetName="SingleTextBlock" Property="FontWeight" Value="SemiBold" />
+                            <Setter TargetName="SingleTextBlock" Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="Severity" Value="Success">
+                            <Setter TargetName="Tint" Property="Background" Value="{DynamicResource SystemFillSuccessBackgroundBrush}" />
+                            <Setter TargetName="IconCircle" Property="Background" Value="{DynamicResource SystemFillSuccessBrush}" />
+                            <Setter TargetName="IconGlyph" Property="Text" Value="&#xE73E;" />
+                        </Trigger>
+                        <Trigger Property="Severity" Value="Warning">
+                            <Setter TargetName="Tint" Property="Background" Value="{DynamicResource SystemFillCautionBackgroundBrush}" />
+                            <Setter TargetName="IconCircle" Property="Background" Value="{DynamicResource SystemFillCautionBrush}" />
+                            <Setter TargetName="IconGlyph" Property="Text" Value="&#xE7BA;" />
+                        </Trigger>
+                        <Trigger Property="Severity" Value="Error">
+                            <Setter TargetName="Tint" Property="Background" Value="{DynamicResource SystemFillCriticalBackgroundBrush}" />
+                            <Setter TargetName="IconCircle" Property="Background" Value="{DynamicResource SystemFillCriticalBrush}" />
+                            <Setter TargetName="IconGlyph" Property="Text" Value="&#xEA39;" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+      滑入抽屉（WinformUi FluentDrawer 的 WPF 版）。
+      遮罩 + 滑层同层渲染：滑层厚度与位移由代码按 Progress 驱动（PART_Panel / _slide），
+      这里只负责表面、按摆放边切换的内沿描边与对齐。面板表面同样必须不透明。
+    -->
+    <Style TargetType="{x:Type ui:FluentDrawer}">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillQuarternaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentDrawer}">
+                    <Grid ClipToBounds="True">
+                        <!-- 遮罩：半透明烟罩（浮层表面不透明规则的唯一例外，本就要求透底），点按关闭 -->
+                        <Border x:Name="PART_Scrim"
+                                Opacity="0"
+                                Background="{DynamicResource SmokeFillDefaultBrush}" />
+
+                        <!-- 滑层：厚度与位移由代码按 Progress 驱动；对齐 / 1px 内沿描边朝向被覆盖内容（蓝本 PaintInnerEdge）由下列触发器按 Placement 切换 -->
+                        <Border x:Name="PART_Panel"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource SurfaceStrokeFlyoutBrush}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ShowScrim" Value="False">
+                            <Setter TargetName="PART_Scrim" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Placement" Value="Left">
+                            <Setter TargetName="PART_Panel" Property="HorizontalAlignment" Value="Left" />
+                            <Setter TargetName="PART_Panel" Property="VerticalAlignment" Value="Stretch" />
+                            <Setter TargetName="PART_Panel" Property="BorderThickness" Value="0,0,1,0" />
+                        </Trigger>
+                        <Trigger Property="Placement" Value="Right">
+                            <Setter TargetName="PART_Panel" Property="HorizontalAlignment" Value="Right" />
+                            <Setter TargetName="PART_Panel" Property="VerticalAlignment" Value="Stretch" />
+                            <Setter TargetName="PART_Panel" Property="BorderThickness" Value="1,0,0,0" />
+                        </Trigger>
+                        <Trigger Property="Placement" Value="Top">
+                            <Setter TargetName="PART_Panel" Property="HorizontalAlignment" Value="Stretch" />
+                            <Setter TargetName="PART_Panel" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="PART_Panel" Property="BorderThickness" Value="0,0,0,1" />
+                        </Trigger>
+                        <Trigger Property="Placement" Value="Bottom">
+                            <Setter TargetName="PART_Panel" Property="HorizontalAlignment" Value="Stretch" />
+                            <Setter TargetName="PART_Panel" Property="VerticalAlignment" Value="Bottom" />
+                            <Setter TargetName="PART_Panel" Property="BorderThickness" Value="0,1,0,0" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

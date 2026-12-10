@@ -1,0 +1,860 @@
+# 控件 · 集合与数据
+
+本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑”的十个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成。
+
+XAML 统一使用：
+
+```xml
+xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+```
+
+### 数据绑定语义
+
+本库是 WPF 控件库，蓝本（WinformUi）的 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 这一套 WinForms 绑定入口，在 WPF 下由原生属性承担：
+
+| 蓝本写法 | WPF 原生入口 | 本章哪些控件用原生 |
+| --- | --- | --- |
+| `DataSource` | `ItemsSource`（`ItemsControl.ItemsSourceProperty`） | FluentListBox / FluentCheckedListBox / FluentListView / FluentTreeView / FluentDataGrid / FluentGridView（另有别名） |
+| `DisplayMember` | `DisplayMemberPath` + `ItemTemplate` | 同上（FluentGridView 例外，见其小节） |
+| `ValueMember` | `SelectedValuePath`（配 `SelectedValue`） | 同上 |
+| `Items` 直接 Add | `Items` 集合项 / XAML 隐式集合 | 全部 |
+| `DataMember` | 绑定层展开（`DataView` / `Binding Source`） | 本章控件均未保留该别名 |
+
+按源码逐条核实后，本章范围内**只有 `FluentGridView` 保留了蓝本同名别名** `DataSource` / `DisplayMember` / `ValueMember`（外加 `TextSelector` / `IconSelector`），且明确**未移植 `DataMember`**；`FluentTransfer` 用 `SourceItems` / `TargetItems`（`IList`）对应蓝本的 `Items` / `TargetItems`；其余控件一律走原生 `ItemsSource` / `ItemTemplate` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem`，没有别名字段。带 `DataMember` 全套装的是另一章的 `FluentDropDownList`。
+
+## FluentListBox
+
+继承原生 `ListBox` 的 Fluent 列表框：条目行高 32 DIP、选中行左侧出现 3×16 强调色指示条、悬停与选中共用 `SubtleFillSecondary` 浅底，外壳为卡片底 + 卡片描边，内容交给 `FluentScrollViewer` 滚动。条目容器直接用原生 `ListBoxItem`，样式由控件的 `ItemContainerStyle`（`FluentListBoxItemStyle`）提供，可整体替换。
+
+### 属性
+
+本类只新增两个依赖属性，其余（`Items` / `ItemsSource` / `ItemTemplate` / `ItemContainerStyle` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` / `SelectedItems` / `SelectedIndex` / `SelectionMode` / `ScrollViewer.CanContentScroll` 等）全部继承自原生 `ListBox` 与 `ItemsControl`。
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| CornerRadius | CornerRadius | `4`（`new CornerRadius(4)`） | 外壳圆角；`FluentListView` / `FluentDataGrid` / `FluentGridView` / `FluentTreeGrid` 用 `AddOwner` 复用同一 DP。 |
+| ItemHeight | double | `32.0` | 单行条目高度；条目容器样式用 `MinHeight` + `RelativeSource AncestorType={x:Type ListBox}` 读取本值，派生控件可改默认值。 |
+| ItemsSource | IEnumerable | null（继承） | 数据源绑定入口，等价蓝本 `DataSource`；`ItemTemplate` 或 `DisplayMemberPath` 决定每行文字。 |
+| SelectionMode | SelectionMode | 原生默认 `Extended` | 单选用 `Single`，Ctrl/Shift 多选保留 `Extended`，方块多选可用 `Multiple`。 |
+
+### 事件
+
+本类未新增事件，选择与点击走原生路由/CLR 事件：
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| SelectionChanged | `EventHandler<System.Windows.Controls.SelectionChangedEventArgs>` | `Selector` 提供；点选、键盘导航、代码赋值皆触发，蓝本 `SelectedIndexChanged` 的等价物。 |
+
+### 示例
+
+```xml
+<ui:FluentListBox ItemsSource="{Binding Items}"
+                  DisplayMemberPath="Name"
+                  SelectedValuePath="Id"
+                  SelectionMode="Extended"
+                  ItemHeight="32"
+                  CornerRadius="4" />
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using WpfUi.Common.Controls;
+
+public sealed class ListDemoPanel : StackPanel
+{
+    public ListDemoPanel()
+    {
+        Orientation = Orientation.Vertical;
+
+        FluentListBox basic = new FluentListBox();
+        basic.Width = 240;
+        basic.Height = 190;
+        basic.Items.Add("Azure");
+        basic.Items.Add("Bing");
+        basic.Items.Add("Copilot");
+        basic.Items.Add("Edge");
+        basic.SelectedIndex = 0;
+        basic.SelectionChanged += OnBasicSelectionChanged;
+
+        FluentListBox bound = new FluentListBox();
+        bound.Width = 240;
+        bound.DisplayMemberPath = "Name";
+        bound.SelectedValuePath = "Id";
+        bound.ItemsSource = BuildRows();
+
+        Children.Add(basic);
+        Children.Add(bound);
+    }
+
+    private void OnBasicSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        object item = ((ListBox)sender).SelectedItem;
+        Console.WriteLine(item == null ? "(none)" : item.ToString());
+    }
+
+    private static List<Row> BuildRows()
+    {
+        List<Row> rows = new List<Row>();
+        rows.Add(new Row(1, "Surface Pro"));
+        rows.Add(new Row(2, "Surface Laptop"));
+        return rows;
+    }
+
+    public sealed class Row
+    {
+        public Row(int id, string name)
+        {
+            Id = id;
+            Name = name;
+        }
+
+        public int Id { get; private set; }
+
+        public string Name { get; private set; }
+    }
+}
+```
+
+### 备注
+
+- 行内左右留白与文本缩进（`Margin="12,4,8,4"`）、指示条尺寸都在样式里，改外观优先替换 `ItemContainerStyle` 或整块 `Template`；外壳模板为 `FluentListShellTemplate`，条目样式为 `FluentListBoxItemStyle`。
+- 虚拟化沿用原生 `VirtualizingStackPanel`（样式里 `ScrollViewer.CanContentScroll="True"`），大数据量下只生成可见容器。
+- 条目文字默认走 `ToString()`；需要自定义时用 `DisplayMemberPath`、`ItemTemplate` 或 `ItemTemplateSelector`，本类没有 `TextSelector` 之类的委托属性。
+- 禁用态由模板触发器统一换成 `ControlFillDisabled` 底与 `TextFillDisabled` 文字色。
+
+## FluentCheckedListBox
+
+带勾选框的列表框：继承 `FluentListBox` 的显示、选择、滚动与绑定，每行左侧增加一枚 17×17 的 Fluent 勾选框（勾选态为强调色底 + `E73E` 勾，不确定态为横杠）。勾选状态按**索引**存在宿主控件内部的状态表里，因此条目虚拟化滚出去再回来也不会丢。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| CheckOnClick | bool | `true` | 点击整行是否同时切换勾选；为 `false` 时点行只选中，点在左侧 34 DIP 内的勾选框区域仍然切换，空格键也始终可切换。 |
+| ThreeState | bool | `false` | 循环是否经过不确定态：`Unchecked → Checked → Indeterminate → Unchecked`；关闭时 Checked 直接回到 Unchecked。代码设置 `Indeterminate` 时同样受本开关约束。 |
+| CheckedItems | IList | 只读快照，空集合 | 每次读取新建 `List<object>`，**仅统计 `CheckState.Checked` 的项**（不确定态不计入，与蓝本“非 Unchecked 即计入”不同）。 |
+| CheckedIndices | IEnumerable&lt;int&gt; | 只读快照 | 同上，返回处于 `Checked` 的索引。 |
+| CornerRadius / ItemHeight | CornerRadius / double | `4` / `32.0` | 继承 `FluentListBox`；勾选框与文字在行内垂直居中。 |
+
+`FluentCheckedListBoxItem`（条目容器，`ListBoxItem` 派生）：
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| CheckState | CheckState | `CheckState.Unchecked` | 行的勾选状态；公开 getter，setter 为 private，界面写入走宿主。 |
+| Index | int | `-1` | 条目索引，由宿主在 `PrepareContainerForItemOverride` 写入；公开 getter，setter 为 internal。 |
+
+`CheckState` 枚举（本库自带，WPF 无同名类型）：`Unchecked`、`Checked`、`Indeterminate`。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| ItemCheck | `EventHandler<FluentItemCheckEventArgs>` | 勾选状态**提交前**触发；置 `Cancel` 可否决本次变化（界面回退到状态表里的旧值）。 |
+
+`FluentItemCheckEventArgs`：`Index`（int，条目索引）、`CurrentState`（CheckState，变化前）、`NewValue`（CheckState，即将写入，可读可改）、`Item`（object，对应数据条目）、`Cancel`（bool，置 true 否决）。
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| GetItemChecked | `bool? GetItemChecked(int index)` | 未勾选 `false`、勾选 `true`、不确定 `null`。 |
+| SetItemChecked | `void SetItemChecked(int index, bool value)` | 等价把状态写成 Checked / Unchecked。 |
+| GetItemCheckState | `CheckState GetItemCheckState(int index)` | 越界抛 `ArgumentOutOfRangeException`。 |
+| SetItemCheckState | `void SetItemCheckState(int index, CheckState value)` | 代码设置同样走 `ItemCheck` 否决流程；`ThreeState` 为 false 时传 `Indeterminate` 抛 `InvalidEnumArgumentException`。 |
+| ToggleCheck | `void ToggleCheck()`（容器上） | 按 `ThreeState` 推进到下一态，走宿主否决流程；被否决时把容器拉回状态表值。 |
+
+### 示例
+
+```xml
+<ui:FluentCheckedListBox x:Name="FeatureList"
+                         ItemsSource="{Binding Features}"
+                         DisplayMemberPath="Name"
+                         CheckOnClick="True"
+                         ThreeState="True" />
+```
+
+```csharp
+FluentCheckedListBox list = new FluentCheckedListBox();
+list.Width = 260;
+list.Height = 200;
+list.Items.Add("设计器");
+list.Items.Add("工具箱");
+list.Items.Add("数据绑定");
+list.Items.Add("深色模式");
+list.SetItemChecked(0, true);
+list.SetItemCheckState(1, CheckState.Indeterminate);
+list.ItemCheck += OnFeatureCheck;
+```
+
+```csharp
+private void OnFeatureCheck(object sender, FluentItemCheckEventArgs e)
+{
+    if (e.Index == 3)
+    {
+        e.Cancel = true;   // 禁止关掉深色模式
+        return;
+    }
+
+    Console.WriteLine(e.Item + ": " + e.CurrentState + " -> " + e.NewValue);
+}
+```
+
+### 备注
+
+- `ItemCheck` 在状态写入前触发，读 `CheckedItems` / `CheckedIndices` 拿到的是**旧**集合；需要新状态请用 `e.NewValue`，或把汇总逻辑推迟到 `Dispatcher` 之后。
+- 状态表在 `OnItemsChanged` 里与 `Items` 对齐（不足补 `Unchecked`、超出截断），索引语义与蓝本一致；用 `ItemsSource` 换整批数据时勾选状态按新索引重新计。
+- 空格键切换当前行勾选（`OnPreviewKeyDown` 里吃掉事件），左键落在行内即按 `CheckOnClick` 决定；行选中仍由基类 `Selector` 机制负责，勾选与选中彼此独立。
+- 条目样式 `FluentCheckedListBoxItemStyle` 与隐式 `FluentCheckedListBoxItem` 样式内容一致，容器被单独放进 XAML 时同样有外观。
+
+## FluentListView
+
+Fluent 列表视图：继承原生 `ListView`，挂上 `GridView` 时按列呈现（表头 30 DIP 高、说明文字号、次级文字色，列间与表头底部分隔线取 `DividerStroke`），没有 `View` 时退化成普通列表的行样式。列定义沿用原生写法（`ListView.View` + `GridView` + `GridViewColumn`），数据绑定、列宽拖拽与虚拟化都是原生能力。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| CornerRadius | CornerRadius | `4`（`AddOwner` 自 `FluentListBox`） | 外壳圆角。 |
+| ItemHeight | double | `32.0` | 单行高度；本类对 DP 追加了变化回调。**未手工改过行高时**，挂上 `GridView` 自动改 30、摘掉自动回 32；一旦外部赋过值即视为用户意图，之后不再跟随 `View` 变化。 |
+| View | GridView | `null`（DP 元数据覆盖为 null 并挂回调） | 列视图；赋值后自动把 `FluentGridViewHeaderStyle` 贴到 `GridView.ColumnHeaderContainerStyle`（若用户未显式设置该样式）。 |
+| ItemsSource / DisplayMemberPath / ItemTemplate | 继承 | 同原生 | 列单元格用 `GridViewColumn.DisplayMemberBinding` 或 `CellTemplate` 描述。 |
+
+### 事件
+
+本类未新增事件，继承 `ListView` / `Selector` 的 `SelectionChanged` 等；表头点击排序需自行订阅 `GridViewColumnHeader` 的 `Click` 路由事件。
+
+### 示例
+
+```xml
+<ui:FluentListView ItemsSource="{Binding Products}" Height="200">
+    <ui:FluentListView.View>
+        <GridView>
+            <GridViewColumn Header="Name" Width="220" DisplayMemberBinding="{Binding Name}" />
+            <GridViewColumn Header="Publisher" Width="160" DisplayMemberBinding="{Binding Publisher}" />
+            <GridViewColumn Header="Year" Width="80" DisplayMemberBinding="{Binding Year}" />
+        </GridView>
+    </ui:FluentListView.View>
+</ui:FluentListView>
+```
+
+```csharp
+FluentListView view = new FluentListView();
+view.Width = 560;
+view.Height = 200;
+
+GridView grid = new GridView();
+grid.Columns.Add(new GridViewColumn { Header = "Name", Width = 220, DisplayMemberBinding = new Binding("Name") });
+grid.Columns.Add(new GridViewColumn { Header = "Publisher", Width = 160, DisplayMemberBinding = new Binding("Publisher") });
+view.View = grid;
+
+List<Product> products = new List<Product>();
+products.Add(new Product("Windows Terminal", "Microsoft"));
+view.ItemsSource = products;
+view.SelectionChanged += OnViewSelectionChanged;
+```
+
+### 备注
+
+- 外壳模板 `FluentListViewShellTemplate` 用 `DockPanel` 把表头固定在顶部：表头所在的 `HeaderScroll` 与内容 `ListScroll` 是两个 `FluentScrollViewer`，代码在 `ListScroll.ScrollChanged` 里把横向偏移转授给表头，保证列与单元格左右对齐；`View` 为 null 时整条表头收起。
+- 有 `GridView` 列时行内容走 `GridViewRowPresenter`，无列时退回 `ContentPresenter`（模板里由 `GridView.ColumnCollection` 触发器切换）。
+- 表头样式命中键为 `FluentGridViewHeaderStyle`，控件通过 `TryFindResource` 查找，找不到时保持 `GridView` 默认表头，不抛异常。
+
+## FluentTreeView
+
+Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP，箭头用 Chevron 字形，选中行左侧 3×14 强调色指示条。既可以直接挂 `FluentTreeNode` 集合（构造时预设了匹配该类型的层级模板），也可以用原生 `ItemsSource` + 自定义 `HierarchicalDataTemplate`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| CornerRadius | CornerRadius | `4` | 外壳圆角。 |
+| ItemHeight | double | `30.0` | 单行节点高度；`TreeViewItem` 样式经 `AncestorType={x:Type TreeView}` 绑定读取。 |
+| Items / ItemsSource | 继承 | — | 蓝本的 `RootNodes` 在这里就是往 `Items` / `ItemsSource` 放 `FluentTreeNode` 实例。 |
+| ItemTemplate | DataTemplate | 构造时预置内置层级模板 | 模板内容为「图标 + 文字」的水平 `StackPanel`，子层级绑定 `FluentTreeNode.Nodes`；用户在 XAML 或代码里另赋 `ItemTemplate` / `ItemTemplateSelector` 即覆盖。 |
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| NodeExpandedChanged | `EventHandler<FluentTreeNodeEventArgs>` | 控件在 `TreeViewItem.Expanded` / `Collapsed` 路由事件上挂处理器后转发；参数 `Node` 为对应的 `FluentTreeNode`，数据不是该类型时为 null。 |
+
+选中变化仍走原生 `Selector.SelectionChanged`；`SelectedNode` 这类属性本库未提供，用 `SelectedItem` 即可。
+
+### 示例
+
+```xml
+<ui:FluentTreeView x:Name="DocsTree" Width="300" Height="240">
+    <ui:FluentTreeNode Text="Work documents" IsExpanded="True">
+        <ui:FluentTreeNode Text="Quarterly report.docx" />
+        <ui:FluentTreeNode Text="Budget.xlsx" />
+    </ui:FluentTreeNode>
+    <ui:FluentTreeNode Text="Pictures" IsExpanded="True">
+        <ui:FluentTreeNode Text="Vacation 2026" />
+    </ui:FluentTreeNode>
+</ui:FluentTreeView>
+```
+
+```csharp
+FluentTreeView tree = new FluentTreeView();
+tree.Width = 300;
+tree.Height = 240;
+
+FluentTreeNode work = new FluentTreeNode();
+work.Text = "Work documents";
+work.Icon = SymbolRegular.Folder24;
+work.IsExpanded = true;
+work.Nodes.Add(new FluentTreeNode { Text = "Quarterly report.docx", Icon = SymbolRegular.Document24 });
+
+tree.Items.Add(work);
+tree.NodeExpandedChanged += OnNodeExpandedChanged;
+```
+
+```csharp
+private void OnNodeExpandedChanged(object sender, FluentTreeNodeEventArgs e)
+{
+    Console.WriteLine(e.Node == null ? "(data item)" : e.Node.Text);
+}
+```
+
+### 配套类型：FluentTreeNode
+
+`WpfUi.Common.Controls.FluentTreeNode`（`sealed`，实现 `INotifyPropertyChanged`）：
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Text | string | `string.Empty` | 节点显示文本；赋 null 归一为空串。 |
+| Icon | IconElement | null | 节点图标。`IconElement` 带 `IconElementTypeConverter`，XAML 里可直接写图标名字符串；C# 侧有 `SymbolRegular` / `SymbolFilled` 到 `IconElement` 的隐式转换。 |
+| Tag | object | null | 随节点携带的业务数据。 |
+| IsExpanded | bool | `false` | 展开状态；`FluentTreeViewItemStyle` 里以 `IsExpanded` 双向绑定与容器同步，改值即刷新界面并触发 `NodeExpandedChanged`。 |
+| Nodes | ObservableCollection&lt;FluentTreeNode&gt; | 构造时创建的空集合 | 子节点；保留 setter 以便 XAML 里用隐式集合语法写树。集合变化由 `ObservableCollection` 自动反映。 |
+
+构造函数只有一个无参版本 `FluentTreeNode()`（蓝本的 `FluentTreeNode(string, params FluentTreeNode[])` 重载未提供，请用对象初始化器 + `Nodes.Add`）。
+
+### 备注
+
+- 嵌套层级靠样式自引用生效：`FluentTreeViewItemStyle` 内部又设了一次 `ItemContainerStyle`，因此第二层以下同样是 Fluent 行。
+- 无子节点的分支由模板触发器把箭头收起（`HasItems` 为 False），点箭头只展开不选中，点其余区域选中行。
+- 绑定自有数据类时用 `HierarchicalDataTemplate`，并把 `ItemsSource` 指向子集合属性；此时 `NodeExpandedChanged` 的参数 `Node` 为 null。
+
+## FluentDataGrid
+
+Fluent 数据表格：继承原生 `DataGrid`，只做默认值与配色，对应蓝本的 `FluentDataGridView`。外观全部在 `Themes/Controls/FluentData.xaml` 的样式里，颜色一律用主题令牌 `DynamicResource`，主题切换自动跟随，无需蓝本那样的手动重刷。
+
+### 属性
+
+本类只新增 `CornerRadius`；构造时给原生属性预设了下列默认值：
+
+| 属性 | 类型 | 构造预设值 | 说明 |
+| --- | --- | --- | --- |
+| CornerRadius | CornerRadius | `4`（`AddOwner` 自 `FluentListBox`） | 外壳圆角。 |
+| GridLinesVisibility | DataGridGridLinesVisibility | `Horizontal` | 仅水平分隔线，横线取 `DividerStroke`（对应蓝本 `CellBorderStyle = SingleHorizontal`）。 |
+| HeadersVisibility | DataGridHeadersVisibility | `Column` | 隐藏行头（对应蓝本 `RowHeadersVisible = false`）。 |
+| CanUserAddRows | bool | `false` | 对应蓝本同名设置。 |
+| CanUserResizeRows | bool | `false` | 对应蓝本 `AllowUserToResizeRows = false`。 |
+| SelectionUnit | DataGridSelectionUnit | `FullRow` | 整行选中（对应蓝本 `SelectionMode = FullRowSelect`）。 |
+| SelectionMode | DataGridSelectionMode | `Single` | 对应蓝本 `MultiSelect = false`；需要多选自行改成 `Extended`。 |
+| ColumnWidth | DataGridLength | `1*`（Star） | 星号列宽即蓝本 `AutoSizeColumnsMode = Fill` 的填充语义。 |
+| RowHeight | double | `32` | 行高（样式里同样设了 32）。 |
+| ColumnHeaderHeight | double | `36` | 表头高（样式里同样设了 36）。 |
+| RowBackground / AlternatingRowBackground | Brush | 样式设定 | 行底 `ApplicationBackground`、斑马底 `SubtleFillTertiary`；斑马行是否出现取决于原生 `AlternationCount`。 |
+| AutoGenerateColumns / ItemsSource / Columns / CanUserSortColumns 等 | 继承 | 同原生 | 未做任何改动，按 `DataGrid` 语义使用。 |
+
+### 事件
+
+本类未声明新事件，继承原生 `DataGrid` 全部事件（`SelectionChanged`、`CellEditEnding`、`BeginningEdit`、`AutoGeneratingColumn` 等）。
+
+### 示例
+
+```xml
+<ui:FluentDataGrid ItemsSource="{Binding Orders}"
+                   AutoGenerateColumns="False"
+                   IsReadOnly="True"
+                   Height="220">
+    <ui:FluentDataGrid.Columns>
+        <DataGridTextColumn Header="Product" Binding="{Binding Product}" Width="*" />
+        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="160" />
+        <DataGridTextColumn Header="Price" Binding="{Binding Price}" Width="100" />
+    </ui:FluentDataGrid.Columns>
+</ui:FluentDataGrid>
+```
+
+```csharp
+FluentDataGrid grid = new FluentDataGrid();
+grid.Height = 220;
+grid.AutoGenerateColumns = false;
+grid.Columns.Add(new DataGridTextColumn { Header = "Product", Binding = new Binding("Product"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+grid.Columns.Add(new DataGridTextColumn { Header = "Price", Binding = new Binding("Price"), Width = 100 });
+grid.ItemsSource = orders;   // orders 为业务侧的 List<T> 或 ObservableCollection<T>
+```
+
+### 备注
+
+- 蓝本的配色对应关系：背景 `ApplicationBackground`、网格线 `DividerStroke`、前景 `TextFillPrimary`、选中行 `SubtleFillSecondary`、斑马行 `SubtleFillTertiary`、表头 `SolidBackgroundFillSecondary` + `TextFillSecondary`、单元格左右内边距 8（`FluentDataGridCellStyle` 的 Border `Padding`）。
+- 样式键：外壳 `FluentDataGridShellTemplate`、列头 `FluentDataGridColumnHeaderStyle`（排序箭头 `E70E` / `E70D`）、行 `FluentDataGridRowStyle`、单元格 `FluentDataGridCellStyle` 与只读版 `FluentDataGridReadOnlyCellStyle`（`Focusable=False`）、行头 `FluentDataGridRowHeaderStyle`。
+- 只读语义直接用原生 `IsReadOnly`（表级）与列/单元格 `IsReadOnly`；编辑态视觉（输入底 `ControlFillInputActive` + 2 宽强调描边）只出现在可编辑单元格上。
+- 滚动条由本库 `FluentScrollBar` 样式接管，不再需要蓝本那样的窗口子类化换肤。
+- 主题切换时只做一次 `InvalidateMeasure()`，用于修正星号列宽与表头对齐。
+
+## FluentGridView
+
+Fluent 图块网格：派生 `ListBox` + `WrapPanel` 面板，圆角图块（默认 88×88、间距 6、圆角 6）自动换行，滚动条、滚轮与上下/左右/Home/End 键盘导航、`EnsureVisible` 全部由原生 `Selector` 机制承担。对应蓝本的 `FluentGridView`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| CornerRadius | CornerRadius | `4`（`AddOwner`） | 外壳圆角。 |
+| TileSize | Size | `88,88` | 单个图块的目标尺寸；带 coercion，宽高小于 24 一律收敛到 24（蓝本同款下限）。 |
+| Spacing | double | `6.0` | 图块间距；负值收敛为 0。`WrapPanel` 没有间距概念，实际按半间距拆到容器四周。 |
+| StretchTiles | bool | `true` | 是否把整行铺满；`false` 时保持 `TileSize` 宽度。列数与单元宽算法与蓝本 `ComputeGridMetrics` 一致（DIP 即逻辑像素，不乘 Scale）。 |
+| TextSelector | Func&lt;object, string&gt; | null | 图块标题取字委托；优先级高于 `DisplayMember`。 |
+| IconSelector | Func&lt;object, SymbolRegular&gt; | null | 图块图标委托；返回 `SymbolRegular.Empty` 时该行收起不画。 |
+| DisplayMember | string | `string.Empty` | 取字属性路径（支持点分路径，内部反射读属性）。**不走原生 `DisplayMemberPath`**，以免与自定义图块模板互斥。 |
+| ValueMember | string | `string.Empty` | 取值属性路径，赋值时写穿到原生 `Selector.SelectedValuePath`；`SelectedValue` 由原生 `Selector` 提供。 |
+| DataSource | object | null（getter 返回 `ItemsSource`） | 蓝本 `DataSource` 别名：赋 `IEnumerable` 或 null 即写 `ItemsSource`；赋其他类型抛 `InvalidOperationException`。`Browsable(false)`。 |
+| ComputedTileWidth | double | `88.0`，只读 | 当前布局下每块图块的实际宽度，由条目容器样式消费。 |
+| ComputedTileHeight | double | `88.0`，只读 | 图块实际高度。 |
+| ComputedTileMargin | Thickness | `3`（即 `Spacing / 2`），只读 | 图块四周外边距。 |
+| ItemsSource / SelectionMode | 继承 | 同原生 | 图块容器模板里没有 `ContentPresenter`，`ItemTemplate` 不会改变图块外观；换外观请替换 `ItemContainerStyle`（键 `FluentGridViewItemStyle`）或覆写 `FluentGridViewItem.PaintTile`。 |
+
+`TileSize` / `Spacing` / `StretchTiles` 变化会重算度量并触发重新布局；`TextSelector` / `IconSelector` / `DisplayMember` 变化会立刻重写已生成容器的文字与图标。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| SelectedIndexChanged | `EventHandler` | 命名对齐蓝本；`SelectedIndex` 真正变化时在 `OnSelectionChanged` 里补发（`SelectionChanged` 仍照常触发）。 |
+| ItemClicked | `EventHandler<FluentGridViewItemClickEventArgs>` | 左键在图块上抬起后触发；参数含 `Index`（int，下标）与 `Item`（object，数据条目）。 |
+
+`FluentGridViewItemClickEventArgs` 公开构造函数 `(int index, object item)`，两个属性均为公开可读、私有可写。
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| GetItemText | `string GetItemText(object item)` | 取字优先级：`TextSelector` → `DisplayMember` 路径反射 → `ToString()`；null 一律回空串。 |
+| GetItemSymbol | `SymbolRegular GetItemSymbol(object item)` | 仅由 `IconSelector` 决定，未设置时返回 `SymbolRegular.Empty`。 |
+| RefreshItems | `void RefreshItems()` | 对应蓝本同名方法：`Items` 自有集合用 `Items.Refresh()`；挂 `ItemsSource` 时摘除再挂回（尽量保留 `SelectedIndex`）。 |
+
+### 示例
+
+```xml
+<ui:FluentGridView ItemsSource="{Binding Apps}"
+                   DisplayMember="DisplayName"
+                   TileSize="96,96"
+                   Spacing="8"
+                   StretchTiles="True"
+                   Height="240" />
+```
+
+```csharp
+FluentGridView grid = new FluentGridView();
+grid.Height = 240;
+grid.DataSource = apps;
+grid.ItemClicked += OnTileClicked;
+grid.SelectedIndexChanged += OnTileSelectedIndexChanged;
+
+// 用委托决定标题与图标（绑定列表原地变化后记得 RefreshItems）
+grid.TextSelector = new Func<object, string>(delegate (object item)
+{
+    return item == null ? string.Empty : item.ToString().ToUpperInvariant();
+});
+grid.IconSelector = new Func<object, SymbolRegular>(delegate (object item)
+{
+    return SymbolRegular.Apps24;
+});
+```
+
+### 配套类型：FluentGridViewItem
+
+`ListBoxItem` 派生的条目容器，宿主在 `PrepareContainerForItemOverride` 阶段写入两个属性，模板据此渲染：
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| TileText | string | `string.Empty` | 图块标题文字（`Browsable(false)`）。 |
+| TileSymbol | SymbolRegular | `SymbolRegular.Empty` | 图块图标符号；`Empty` 时模板收起图标行。 |
+
+覆写点 `protected virtual void PaintTile(DrawingContext drawingContext, Rect bounds)` 对应蓝本的 `PaintTile`：默认什么都不画，绘制位于模板内容之下且不带条目下标（可用 `Content` 自行定位数据）；整体换外观更推荐替换 `ItemContainerStyle`。
+
+### 备注
+
+- 样式：外壳 `FluentGridViewShellTemplate`（像素滚动，`ScrollViewer.CanContentScroll="False"`）、条目 `FluentGridViewItemStyle` 并另有一份隐式样式供手工写进 XAML 的容器使用。选中态为强调色 2 宽描边 + `ControlFillSecondary` 底。
+- `WrapPanel` 面板**不做条目虚拟化**，极端数据量下比列表族更贵；这是与蓝本“只画可见行”的主要差异。
+- 度量在 `SizeChanged`、`ItemsSource` 变化与主题切换时重算，因此初次布局前 `ComputedTileWidth` 为默认 88。
+- `DataMember` 未移植，DataTable/DataSet 请在绑定层展开成集合。
+
+## FluentTreeGrid
+
+树形多列表格：继承 `ListView`，用 `ListView` + `GridView` 渲染，对应蓝本的 `FluentTreeGrid`（表头 + 可展开多列行 + 整行选中）。第 0 列为树列（缩进 + 箭头 + 图标 + 文字），其余列为普通文本列；扁平化算法（深度优先、只展开 `IsExpanded` 的子树、回填父指针）逐条照搬蓝本 `AppendVisible`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Columns | ObservableCollection&lt;FluentTreeGridColumn&gt; | 空集合 | 列定义（对应蓝本 `Columns`）；集合增删与列的 `Title` / `TextAlign` 变化触发 `Rebuild()`，仅 `Width` 变化时只原位同步列宽。 |
+| RootNodes | ObservableCollection&lt;FluentTreeGridNode&gt; | 空集合 | 根节点集合（对应蓝本 `RootNodes`）；增删会自动挂/摘钩子并重建可见行。 |
+| VisibleRows | ReadOnlyCollection&lt;FluentTreeGridRow&gt; | 只读快照视图 | 当前扁平化出的可见行（对应蓝本 `_visibleRows`），每次读取新建包装。 |
+| SelectedNode | FluentTreeGridNode | null（无选中行时） | 选中节点；赋值会在可见行里按引用查找，命中则 `SelectedItem` 定位并 `ScrollIntoView`，未命中静默忽略。`Browsable(false)`。 |
+| ItemHeight | double | `30.0` | 单行高度（蓝本是常量 30，这里做成可调 DP）。 |
+| CornerRadius | CornerRadius | `4`（`AddOwner`） | 外壳圆角。 |
+| ItemsSource | IEnumerable | 内部占用 | 构造时指向扁平行集合 `_rows`，蓝本无对应物，请勿再赋值。 |
+| View | GridView | 由 `Rebuild()` 生成 | 每次重建列时新建 `GridView` 并把 `ColumnHeaderContainerStyle` 设为 `FluentTreeGridColumnHeaderStyle`。 |
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| SelectedNodeChanged | `EventHandler` | 选中节点变化后触发（`OnSelectionChanged` 转发）；`Rebuild()` 内部为恢复选中而做的赋值会被抑制，不重复触发。 |
+| NodeExpandedChanged | `EventHandler` | 节点 `IsExpanded` 变化并重建可见行后触发。 |
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| Rebuild | `void Rebuild()` | 重建可见行与列；重建前后按节点引用保留选中。`IsExpanded` 与节点集合变化已自动触发，原地改 `Cells` 内容后需要手工调用。 |
+
+### 示例
+
+```xml
+<ui:FluentTreeGrid x:Name="Processes" Height="260" />
+```
+
+```csharp
+FluentTreeGrid grid = new FluentTreeGrid();
+grid.Height = 260;
+grid.Columns.Add(new FluentTreeGridColumn("Name", 0));
+grid.Columns.Add(new FluentTreeGridColumn("CPU", 90));
+grid.Columns.Add(new FluentTreeGridColumn("Memory", 0) { TextAlign = HorizontalAlignment.Right });
+
+FluentTreeGridNode root = new FluentTreeGridNode("System");
+root.Icon = SymbolRegular.Folder24;
+root.IsExpanded = true;
+root.Nodes.Add(new FluentTreeGridNode("svchost") { Cells = { "3 %", "128 MB" } });
+grid.RootNodes.Add(root);
+grid.SelectedNodeChanged += OnProcessSelected;
+```
+
+### 配套类型
+
+`FluentTreeGridColumn`（普通类，实现 `INotifyPropertyChanged`，非依赖对象）：
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Title | string | `string.Empty` | 列标题（`DefaultValue("")`），赋 null 归一为空串。 |
+| Width | double | `0.0` | 列宽（DIP）；负值钳为 0，**0 表示填充列**，与其余填充列均分「可视宽 − 边框(4) − 定宽合计」，单列最小 20。 |
+| TextAlign | HorizontalAlignment | `HorizontalAlignment.Left` | 列内文字对齐；`Center` / `Right` 换算为 `TextAlignment` 并同时作用于列头模板。 |
+
+构造函数：`FluentTreeGridColumn()`、`FluentTreeGridColumn(string title, double width)`。
+
+`FluentTreeGridNode`（实现 `INotifyPropertyChanged`）：
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Text | string | `string.Empty` | 首列（树列）文字。 |
+| Icon | SymbolRegular | `SymbolRegular.Empty` | 树列图标，`Empty` 表示不画。 |
+| Tag | object | null | 随节点携带的业务数据。 |
+| Cells | List&lt;string&gt; | 构造时创建的空列表 | 第一列之外的单元格文字；列 c 取 `Cells[c - 1]`，列 0 回退 `Text`，越界回空串。 |
+| IsExpanded | bool | `false` | 展开状态；变化会自动重建可见行并触发 `NodeExpandedChanged`（蓝本需手工 `Rebuild`）。 |
+| Nodes | ObservableCollection&lt;FluentTreeGridNode&gt; | 构造时创建 | 子节点集合。 |
+
+构造函数：`FluentTreeGridNode()`、`FluentTreeGridNode(string text, params FluentTreeGridNode[] children)`。
+
+`FluentTreeGridRow`（`sealed`，扁平化后的一行，是行模板的 `DataContext`）：`Node`（`FluentTreeGridNode`）、`Depth`（int，根为 0）、`Text` / `Icon` / `Tag`（直通节点）、`IsExpanded`（读写直通节点）、`HasChildren`（bool，控制箭头可见性）、`IndentMargin`（`Thickness`，`6 + Depth × 18`）、方法 `string GetCellText(int column)`（取列规则同蓝本）。
+
+`FluentTreeGridChevron`（`Control`）：行首 14×14 的 Chevron 自绘箭头（展开 `E70D`、收起 `E76C`），`Width`/`Height` 元数据默认 14、`Focusable` 默认 false、光标 Hand；无子节点时 `MeasureOverride` 归零不占位，左键按下只切换所属行 `IsExpanded` 并吃掉事件，不改变选中。
+
+### 备注
+
+- 键盘语义对齐蓝本：上/下/Home/End 移动选中由原生 `Selector` 承担，右键（`Key.Right`）展开当前有子节点且未展开的行、左键收起已展开的行，叶子或未展开时不误消费。
+- 样式：外壳 `FluentTreeGridShellTemplate`（表头带固定，底为不透明 `SolidBackgroundFillSecondary`，横向偏移由代码同步）、行 `FluentTreeGridRowItemStyle`（选中为 `AccentFillSecondary` 底 + 左侧 3 宽强调竖条，行底部一条 `DividerStroke`）、列头 `FluentTreeGridColumnHeaderStyle`（36 高、右侧列竖分隔）。
+- 单元格内容完全由代码构造模板：树列 = 缩进 + `FluentTreeGridChevron` + `SymbolIcon` + `TextBlock`；其余列 = 带左边线的 `TextBlock`，取值走内部 `CellTextConverter`（把 `Node.Cells` 按列号换算，OneWay）。
+- 表头部件名为 `TreeGridHeaderScroll` / `TreeGridListScroll`，行对象在 `IsExpanded` 变化时整表重建，因此请通过 `RootNodes` / `Nodes` 集合与节点属性改数据，不要直接改 `ItemsSource`。
+
+## FluentTransfer
+
+双列表穿梭框：派生自 `Grid`，左右两个 `FluentListBox` + 中间一列 `FluentButton`，条目在源列表与目标列表之间成批往返。与 `FluentCheckedListBox` 的区别是：后者用勾选表达结果，前者用“移动”把结果直接沉淀为右列列表，读取 `TargetItems` 即得最终集合。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| SourceItems | IList | `null`（getter 回落为内置空列表） | 源列条目（蓝本的 `Items`）；DP 标记 `BindsTwoWayByDefault`。赋 `IsReadOnly` 或定长集合时内部复制成可搬移的 `List<object>`，赋 null 回到内置列表。 |
+| TargetItems | IList | `null`（同上） | 目标列条目；行为与 `SourceItems` 相同。 |
+| SourceTitle | string | `"Available"` | 源列标题，绘制时自动追加 `" (数量)"`；为空串时整串为空（不显示计数）。 |
+| TargetTitle | string | `"Selected"` | 目标列标题，同样带计数后缀。 |
+| CanMultipleSelect | bool | `true` | 两侧列表是否允许 Ctrl 多选；`true` 映射为 `SelectionMode.Extended`，`false` 为 `Single`。关闭后批量移动仍可用。 |
+| ShowAllButtons | bool | `true` | 是否显示两枚“全部移动”按钮；`false` 时对应按钮 `Visibility` 收起为 `Collapsed`。 |
+| SelectedSourceItems | IList | 只读快照 | 源列当前选中项，按列表顺序；无选择时为空集合。 |
+| SelectedTargetItems | IList | 只读快照 | 目标列当前选中项快照。 |
+
+布局常量（`public const double`）：`TitleHeight = 24`、`ButtonColumnWidth = 44`、`ColumnGap = 8`、`EdgePadding = 8`、`ButtonHeight = 30`、`ButtonGap = 6`、`ListMinWidth = 60`、`PreferredWidth = 520`、`PreferredHeight = 260`。`MeasureOverride` 在可用尺寸无限（NaN/∞）时按 520×260 申请，否则铺满给定面积。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| Transferred | `EventHandler<FluentTransferEventArgs>` | 移动提交、出发列选择清空之后触发；无选中项时不触发，但“全部移动”即使源列为空也会触发（蓝本行为）。 |
+
+`FluentTransferEventArgs`：`Items`（`IList`，本次移动的条目，按它们在新列表里的顺序给出）、`Direction`（`TransferDirection`）。`TransferDirection` 枚举：`Forward`（源 → 目标）、`Back`（目标 → 源）。
+
+### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `void MoveSelected()` | 把源列选中项移到目标列顶部；无选中时不做任何事也不触发 `Transferred`。 |
+| `void MoveAll()` | 把源列全部项按顺序追加到目标列末尾。 |
+| `void MoveSelectedBack()` | 把目标列选中项移到源列顶部。 |
+| `void MoveAllBack()` | 把目标列全部项按顺序追加到源列末尾。 |
+
+### 示例
+
+```xml
+<ui:FluentTransfer x:Name="FontPicker"
+                   SourceTitle="Available fonts"
+                   TargetTitle="Installed"
+                   CanMultipleSelect="True"
+                   ShowAllButtons="True"
+                   Height="260" />
+```
+
+```csharp
+FluentTransfer transfer = new FluentTransfer();
+transfer.Height = 260;
+
+List<string> available = new List<string>();
+available.Add("Segoe UI");
+available.Add("Arial");
+available.Add("Consolas");
+transfer.SourceItems = available;
+
+List<string> installed = new List<string>();
+installed.Add("Microsoft YaHei");
+transfer.TargetItems = installed;
+
+transfer.Transferred += OnFontsTransferred;
+transfer.MoveSelected();
+```
+
+```csharp
+private void OnFontsTransferred(object sender, FluentTransferEventArgs e)
+{
+    string side = e.Direction == TransferDirection.Forward ? "right" : "left";
+    Console.WriteLine(e.Items.Count + " item(s) moved " + side);
+}
+```
+
+### 备注
+
+- `SourceItems` / `TargetItems` 是**活引用**：按钮的增删直接落在你传入的列表上，不是拷贝；移动后你的 `List<T>` 自身就被改了。
+- 移动算法照搬蓝本：移动选中项时按下标**降序**摘取、逐个 `Insert(0, item)` 到对侧首位，因此一批移动后仍保持原有相对顺序；“全部移动”则按源列顺序追加到对侧末尾。
+- 集合刷新策略：数据源实现 `INotifyCollectionChanged`（如 `ObservableCollection<T>`）时交给视图自行刷新，普通 `List<T>` 则通过重挂一次 `ItemsSource` 反映原地增删。
+- 两侧列表是真实的 `FluentListBox`（32 DIP 行高、卡片外壳）；条目文字走 `ToString()`，本控件未暴露 `TextSelector` / `DisplayMember`。需要自定义每行外观时请换用列表族控件。
+- 中间四枚按钮为 `ControlAppearance.Secondary` 外观的 `FluentButton`，图标依次是 `ArrowRight24`、`ArrowStepOver20`、`ArrowLeft24`、`ArrowStepBack20`，`IsTabStop = false`，键盘焦点由两个列表承担。
+- 标题取色随 `IsEnabled` 在 `TextFillPrimary` / `TextFillDisabled` 间切换，主题变化时自动重取。
+
+## FluentPagination
+
+页码导航条：派生自 `Control` 的自绘控件，整组按钮右对齐（上一页/下一页箭头 + 页码按钮），页数超出时折成省略号，左侧可选「首项-末项 / 总数」摘要。取色全部来自主题调色板（`OnRender` 绘制），主题切换时自动重绘。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| DataCount | int | `0` | 被分页的条目总数；coercion 钳为非负；变化会重新钳位 `PageIndex` 并重绘。 |
+| PageSize | int | `10` | 每页条目数；小于 1 钳为 1；变化同上。 |
+| PageIndex | int | `1` | 当前页码，从 1 起（`DefaultProperty`）。赋值超范围时先回写夹好的值、第二次回调才发事件，因此调用方只会看到合法页码。 |
+| MaxPageButtons | int | `5` | 折成省略号之前最多平铺多少个页码按钮；小于 1 钳为 1。 |
+| ShowSummary | bool | `true` | 是否在按钮左侧画「首项-末项 / 总数」；`DataCount` 为 0 时显示 `0-0 / 0`。 |
+| PageCount | int | 只读计算属性 | `Math.Max(1, (DataCount + PageSize - 1) / PageSize)`，`Browsable(false)`、不序列化。 |
+
+尺寸常量：`PreferredWidth = 460`、`PreferredHeight = 38`（可用空间无限时按此申请）；按钮高 30、间距 6、省略号槽宽 22、页码槽左右内边距 16、字形 12。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| PageIndexChanged | `EventHandler<FluentPaginationEventArgs>` | 页码真正变化后触发（点击、键盘或属性赋值均可）。 |
+
+`FluentPaginationEventArgs`：`PageIndex`（int，切换后的页码，从 1 起）、`PageCount`（int，当前数据量对应的总页数）。构造函数为 internal，只能由控件产生。
+
+### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `void GoPrevious()` | 翻到上一页，已在首页时无效果（写 `PageIndex - 1` 后由钳位兜住）。 |
+| `void GoNext()` | 翻到下一页，已在末页时无效果。 |
+
+虚方法 `protected virtual void OnPageIndexChanged(FluentPaginationEventArgs e)` 供派生类拦截。
+
+### 示例
+
+```xml
+<StackPanel Orientation="Horizontal">
+    <ui:FluentDataGrid x:Name="RowsGrid" Height="320" Width="620" />
+    <ui:FluentPagination DataCount="{Binding TotalCount}"
+                         PageSize="20"
+                         PageIndex="{Binding CurrentPage, Mode=TwoWay}"
+                         ShowSummary="True"
+                         MaxPageButtons="7"
+                         Width="460"
+                         Height="38" />
+</StackPanel>
+```
+
+```csharp
+FluentPagination pager = new FluentPagination();
+pager.Width = 560;
+pager.DataCount = 437;
+pager.PageSize = 10;
+pager.PageIndexChanged += OnPagerPageIndexChanged;
+
+FluentPagination compact = new FluentPagination();
+compact.Width = 300;
+compact.ShowSummary = false;
+compact.MaxPageButtons = 3;
+compact.DataCount = 260;
+compact.GoNext();
+```
+
+```csharp
+private void OnPagerPageIndexChanged(object sender, FluentPaginationEventArgs e)
+{
+    FluentPagination pager = (FluentPagination)sender;
+    int first = (e.PageIndex - 1) * pager.PageSize;
+    Console.WriteLine("page " + e.PageIndex + " of " + e.PageCount);
+    LoadRows(first, pager.PageSize);
+}
+```
+
+### 备注
+
+- 控件只决定“当前在第几页”，数据切片要自己在 `PageIndexChanged` 里完成。
+- 折叠规则：总页数 ≤ `MaxPageButtons + 2` 时全部页码直接铺开；否则显示第 1 页、省略号、以当前页为中心的 `MaxPageButtons − 2` 滑动窗口、省略号、末页。省略号是占位符，不可点击。
+- 按钮组整体右对齐；摘要画在按钮组左侧剩余空间里（与第一颗按钮留 12 DIP），放不下时直接裁切而非省略号，因此默认参数下建议宽度不小于 560，否则「1-10 / 437」会被截断。
+- 首页时上一页箭头、末页时下一页箭头自动置灰且不响应点击；当前页按钮为强调色实心块 + `SemiBold` 文本。
+- 键盘：获得焦点后 Left/Right 翻上/下一页，Home/End 跳首/末页；只有用键盘移动焦点后（`OnKeyDown` 置位）才绘制外围焦点环。鼠标点击要求在同一颗按钮上按下并抬起才生效。
+
+## FluentPropertyGrid
+
+反射驱动的属性编辑网格：派生自 `Control`，把任意对象挂到 `SelectedObject` 后即按 `TypeDescriptor.GetProperties` 生成行表——分类头（折叠三角 + 计数）与「名 / 值」两列属性行，顶部工具条（分组 / 平铺切换 + 刷新），底部说明区显示「分类 | 显示名」与 `DescriptionAttribute`，写回直接落在对象属性上。对应蓝本的 `FluentPropertyGrid`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| SelectedObject | object | `null` | 被列出并编辑公开属性的目标实例（`DefaultProperty`）。换对象会取消编辑、清空选中并重建行表。 |
+| SortMode | FluentPropertyGridSortMode | `Categorized` | `Categorized` 按 `CategoryAttribute` 分组（分类名有序、组内按显示名排序，分类头可折叠）；`Alphabetical` 不分组、按显示名平铺（`OrdinalIgnoreCase` 比较）。 |
+| ShowToolbar | bool | `true` | 是否显示顶部工具条带（高 26）。 |
+| ShowHelp | bool | `true` | 是否显示底部说明区（高 44）。 |
+| IsReadOnly | bool | `false` | 整表只读，叠加在每个属性自身的只读状态之上；变化时先取消编辑再刷新各行只读态。 |
+| SplitterPercent | int | `42` | 名字列占控件宽度的百分比，coercion 钳在 `MinSplitterPercent`(20) 到 `MaxSplitterPercent`(80) 之间；拖动 `PART_Splitter` 会实时改写它，可双向绑定记住比例。 |
+| LabelPixelWidth | double | 只读，初值 `MinimumLabelWidth`(70) | 名字列当前像素宽 = `Math.Max(70, round(ActualWidth × SplitterPercent / 100))`，行模板与分隔条据此对齐两列。 |
+| HelpTitle / HelpDescription | string | `string.Empty` | 只读，供模板绑定：选中属性的「分类 \| 显示名」与描述文字；未选中属性行时为空。 |
+| RowCount | int | 只读 | 当前可见行数（含分类头行）。 |
+| SelectedProperty | string | 只读，未选中为空串 | 选中属性的显示名（`DisplayName`）。 |
+| DataContext | object | `null` | 继承自 `FrameworkElement`。本控件不暴露 `ItemsSource`：行表由内部 `ObservableCollection<FluentPropertyGridRow>` 生成并交给模板里的 `PART_Items`，`SelectedObject` 是唯一数据入口。 |
+
+枚举 `FluentPropertyGridSortMode`：`Categorized`、`Alphabetical`。
+
+常量（`public const`）：`ToolbarHeight = 26`、`HeaderRowHeight = 24`、`PropertyRowHeight = 23`、`HelpHeight = 44`、`MinimumLabelWidth = 70`、`MinSplitterPercent = 20`、`MaxSplitterPercent = 80`；模板部件名 `PartItems = "PART_Items"`、`PartScroll = "PART_Scroll"`、`PartSplitter = "PART_Splitter"`、`PartCategorizedButton`、`PartAlphabeticalButton`、`PartReloadButton`、`PartEditorHost = "PART_EditorHost"`。样式另设 `MinHeight = 120`。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| PropertyChanged | `EventHandler<FluentPropertyGridValueChangedEventArgs>` | 某个属性被成功写入后触发（`DefaultEvent`）。与 `System.ComponentModel.PropertyChanged` 同名，外部订阅时注意全限定。 |
+
+`FluentPropertyGridValueChangedEventArgs`：`PropertyName`（string，被写入属性的显示名 `DisplayName`）、`OldValue`（object，写入前的旧值）、`NewValue`（object，写入成功的新值）。
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| Reload | `void Reload()` | 从对象重新读取全部值，保留分组折叠与选中（先提交并结束编辑，再重建行表）。 |
+| ExpandAll | `void ExpandAll()` | 清空折叠集合并重建；平铺模式下折叠集合照旧维护但不可见。 |
+| CollapseAll | `void CollapseAll()` | 把当前所有分类头加入折叠集合并重建。 |
+| SelectProperty | `bool SelectProperty(string name)` | 按显示名或 CLR 成员名（大小写不敏感）选中一个属性并滚动到可见；找到返回 true。 |
+
+### 示例
+
+```xml
+<ui:FluentPropertyGrid SelectedObject="{Binding Options}"
+                       SortMode="Categorized"
+                       ShowToolbar="True"
+                       ShowHelp="True"
+                       IsReadOnly="False"
+                       SplitterPercent="{Binding LabelRatio, Mode=TwoWay}"
+                       MinHeight="320" />
+```
+
+```csharp
+public sealed class EditorOptions
+{
+    [Category("General"), DisplayName("Auto save"), Description("按间隔自动保存草稿。")]
+    public bool AutoSave { get; set; }
+
+    [Browsable(false)]
+    public string InternalKey { get; set; }
+
+    [Category("General"), Description("保存前的格式化方式。")]
+    public FormatKind Format { get; set; }
+
+    [ReadOnly(true), Category("Advanced")]
+    public string ProductName { get; set; }
+}
+```
+
+```csharp
+FluentPropertyGrid grid = new FluentPropertyGrid();
+grid.SelectedObject = new EditorOptions();
+grid.SortMode = FluentPropertyGridSortMode.Categorized;
+grid.PropertyChanged += OnGridPropertyChanged;
+
+if (!grid.SelectProperty("Auto save"))
+{
+    Console.WriteLine("property not found");
+}
+```
+
+```csharp
+private void OnGridPropertyChanged(object sender, FluentPropertyGridValueChangedEventArgs e)
+{
+    Console.WriteLine(e.PropertyName + ": " + e.OldValue + " -> " + e.NewValue);
+}
+```
+
+### 配套类型：FluentPropertyGridRow
+
+控件内部生成的行模型（`sealed`，实现 `INotifyPropertyChanged`，`ToolboxItem(false)`），一行要么是分类头要么是属性行，是行 `DataTemplate` 的 `DataContext`：
+
+| 成员 | 类型 | 说明 |
+| --- | --- | --- |
+| IsHeader | bool，只读 | 是否分类头行（描述符为 null 即为头）。 |
+| Title | string，只读 | 分类名（属性行用作所属分类）。 |
+| Descriptor | PropertyDescriptor，只读 | 属性描述符，反射读写都走它；分类头行为 null。 |
+| DisplayName / CategoryName / DescriptionText | string，只读 | 分别取自描述符的显示名、分类、说明。 |
+| ValueText | string | 值列文字；读取失败为 `{not available}`、null 为 `(null)`、数组为「N item(s)」、其余走类型转换器的不变文化字符串。setter 为 internal。 |
+| IsNonDefault | bool | 当前值是否偏离默认（`ShouldSerializeValue`），命中时名字加粗。 |
+| IsReadOnlyRow | bool | 本行是否不可编辑（属性自身 `ReadOnly` 或整表 `IsReadOnly`）。 |
+| IsSelected / IsEditing / IsExpanded | bool | 选中带、编辑态（切换值文字与编辑器可见性）、分类头展开态（内部为 `_collapsed` 集合取反）。 |
+| ItemCount / CountText | int / string | 分类内属性条数与形如 `(3)` 的计数文字（蓝本未画计数，本库补齐）。 |
+| ChevronGlyph | string，只读 | 折叠三角字形：展开 `ChevronDown24`、收起 `ChevronRight24`。 |
+
+### 编辑器与提交链
+
+- 行内编辑器按属性类型自动选择（`CreateEditor`）：`bool` → `FluentCheckBox`、枚举 → `FluentComboBox`（项为 `Enum.GetNames`）、`DateTime` → `FluentDatePicker`、`TimeSpan` → `FluentTimePicker`、数值类型（`int` / `long` / `short` / `byte` / `uint` / `ulong` / `ushort` / `sbyte` / `double` / `float` / `decimal`）→ `FluentNumberBox`、其余可用 `string` 转换的类型 → `FluentTextBox`；都不匹配时不产生编辑器（该行不可内联编辑）。编辑器高度压到 `Math.Max(18, PropertyRowHeight - 2)`。
+- 值先灌进编辑器（`LoadEditor`）再挂提交事件，避免赋值被当成一次编辑。提交入口：勾选/下拉选择即提交（走 `Dispatcher` 派发），文本类 Enter 提交、Esc 取消，失焦提交；下拉或选取器浮层展开中（`IsDropDownOpen`）失焦不提交。
+- 写值链路：先取旧值再 `SetValue`；文本或数值解析失败时保留编辑器、全选重试并闪红描边（`SystemFillCritical`，1200 毫秒后还原）；setter 抛异常不崩溃、保留旧值并同样闪红，返回失败让编辑器留在原地。成功后刷新该行文字与加粗态、更新说明区并抛 `PropertyChanged`。
+- 行命中语义（`OnPreviewMouseLeftButtonDown`）：点到工具条按钮或分隔条直接交回控件；分类头行点击切换折叠；属性行按 `LabelPixelWidth` 判定名/值列，值列开编辑器，名字列点 `bool` 行则直接取反（写入失败时改为打开编辑器以便给出可见反馈）。
+- 键盘：Up/Down 移动选中（并 `BringIntoView`）、Left 折叠所选行所属分类、Right 展开所选分类、Enter / F2 进入编辑、Space 折叠分类或取反 bool、Esc 取消编辑。
+- 分组切换或重建后按“选中的属性描述符”恢复选中（蓝本按行号恢复，分组折叠后行号会漂移）；滚动由 `FluentScrollViewer` 承担，两列分隔条是覆盖在行上的 `GridSplitter`。
+
+### 备注
+
+- 样式集中在 `Themes/Controls/FluentProperty.xaml`：工具条图标按钮 `FluentPropertyGridToolToggleStyle` / `FluentPropertyGridToolButtonStyle`、分隔条 `FluentPropertyGridSplitterStyle`、行模板 `FluentPropertyGridRowTemplate`。三枚工具按钮的字形由代码写入（`AppsListDetail24`、`TextSortAscending24`、`ArrowClockwise24`），分别对应分组、平铺与刷新。
+- 过滤规则完全来自反射元数据：`BrowsableAttribute(false)`（`IsBrowsable`）的属性不进入行表，`CategoryAttribute` 决定分组，`DisplayNameAttribute` / `DescriptionAttribute` 决定显示名与说明区文字，`ReadOnlyAttribute` 决定该行禁编辑并置灰。
+- 禁用整块控件时模板把外壳透明度降到 0.5。
+- 值列文字与编辑器互斥：`IsEditing` 为真时隐藏值文字、显示 `PART_EditorHost`，编辑器由代码挂进该宿主。

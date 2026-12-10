@@ -1,0 +1,564 @@
+# 控件 · 输入
+
+本文档覆盖 WpfUi.Common(`WpfUi.Common.Controls` 命名空间)中文本输入、数值输入与选择类控件的属性、事件和用法,所有 API 均与源码逐条一致。XAML 示例统一使用命名空间:
+
+```xml
+xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+```
+
+## 继承关系与公共约定
+
+| 控件 | 基类 | 说明 |
+| --- | --- | --- |
+| FluentTextBox | System.Windows.Controls.TextBox | 本文共享属性的源头 |
+| FluentMaskedTextBox | FluentTextBox | 继承全部文本框属性 |
+| FluentNumberBox | FluentTextBox | 同上 |
+| FluentAutoSuggestBox | FluentTextBox | 同上 |
+| FluentSearchBar | TextBox | 独立注册同名共享属性 |
+| FluentPasswordBox | Control | 组合结构(外壳 + 内嵌编辑框) |
+| FluentPinBox | FluentPasswordBox | 继承密码框全部属性 |
+| FluentRichTextBox | RichTextBox | 自成一套 |
+| FluentComboBox | ComboBox | ItemsControl/Selector 体系 |
+| FluentCheckComboBox | ItemsControl | 多选,不走 Selector |
+| FluentSlider | Slider | RangeBase 体系 |
+| FluentRangeSlider | Control | 自绘 |
+| FluentTimeBar | Control | 自绘 |
+| FluentCheckBox | CheckBox | 无新增属性 |
+| FluentRadioButton | RadioButton | 无新增属性 |
+
+数据绑定约定:本库输入控件不使用蓝本 WinformUi 的 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 属性名(经核实这些别名在本库输入类控件上不存在),统一走 WPF 原生绑定属性。与蓝本的对应关系:
+
+| WinformUi | WpfUi.Common |
+| --- | --- |
+| DataSource | `ItemsSource`(FluentComboBox / FluentCheckComboBox / FluentAutoSuggestBox) |
+| DisplayMember | `DisplayMemberPath`(ItemsControl 系)/ `TextMemberPath`(FluentAutoSuggestBox) |
+| ValueMember | `SelectedValuePath`(FluentComboBox)/ `ValueMemberPath`(FluentCheckComboBox) |
+| DataMember | 未移植,数据展平由绑定层负责 |
+
+## FluentTextBox
+
+Fluent 单行文本框:直接继承原生 `TextBox`,补上占位文字、前导图标与圆角外壳,取色覆盖常态/悬停/聚焦/禁用四态,聚焦时显示 2px 强调色下划线;多行请设 `AcceptsReturn="True"`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "" | 占位文字;文本为空时显示,不参与 Text 取值 |
+| Icon | IconElement | null | 前导图标;XAML 可直接写符号名字符串(如 `Icon="Search24"`),经 `IconElement.CoerceIcon` 强制转换;为空不占位 |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角,默认取度量令牌 |
+
+另继承原生 `TextBox` 的 `Text`、`MaxLength`、`AcceptsReturn`、`AcceptsTab`、`IsReadOnly`、`TextAlignment`、`VerticalScrollBarVisibility` 等全部属性;绑定 `Text` 默认为双向(`UpdateSourceTrigger=LostFocus`,实时刷新需显式写 `UpdateSourceTrigger=PropertyChanged`)。
+
+### 事件
+
+无自定义事件,使用原生 `TextChanged`、`PreviewTextInput`、`KeyDown` 等路由事件。
+
+### 示例
+
+```xml
+<ui:FluentTextBox PlaceholderText="搜索" MaxLength="32" Icon="Search24" Width="240" />
+
+<ui:FluentTextBox AcceptsReturn="True" MinHeight="96"
+                  VerticalScrollBarVisibility="Auto"
+                  Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+```
+
+## FluentPasswordBox
+
+Fluent 密码框。WPF 的 `PasswordBox` 是密封类无法继承,因此采用「外壳 + 内嵌原生编辑框」的组合结构:明文只通过 `Password` 属性进出,掩码显示由内部控件负责(WPF 固定用圆点,不支持自定义掩码字符);右侧眼睛按钮切换明文/掩码,两种显示模式共用同一个 `Password`,切换不丢内容。外壳本身不吃焦点,Tab 与点击焦点落在当前可见的内部编辑框上。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Password | string | "" | 明文密码;默认双向绑定,赋值同步刷新内部输入框 |
+| HasPassword | bool | false | 当前是否已输入内容(只读依赖属性,供模板/触发器用) |
+| MaxLength | int | 0 | 最大可输入字符数;0 表示不限制,转发给内部密码框 |
+| ShowRevealButton | bool | true | 是否显示右侧眼睛按钮 |
+| IsPasswordRevealed | bool | false | 是否明文显示;只换显示方式,Password 不变;默认双向绑定 |
+| PlaceholderText | string | "" | 占位文字 |
+| Icon | IconElement | null | 前导图标,同 FluentTextBox |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
+
+模板部件:`PART_PasswordBox`(内嵌原生 PasswordBox)、`PART_RevealBox`(明文编辑框)、`PART_RevealButton`(眼睛按钮)。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| PasswordChanged | EventHandler | Password 变化后触发(键入、代码赋值、清空都会) |
+
+### 示例
+
+```xml
+<ui:FluentPasswordBox PlaceholderText="输入密码" MaxLength="16"
+                      Password="{Binding UserPassword}" />
+```
+
+```csharp
+FluentPasswordBox box = new FluentPasswordBox();
+box.ShowRevealButton = false;
+box.PasswordChanged += delegate
+{
+    loginButton.IsEnabled = box.HasPassword;
+};
+box.MoveFocusToText();   // 把键盘焦点交给当前可见的内部编辑框
+box.Clear();             // 清空密码
+```
+
+## FluentMaskedTextBox
+
+带 Fluent 外壳的掩码输入框,继承 FluentTextBox。WPF 没有 WinForms 的原生 MaskedTextBox,掩码由本控件自行实现:按掩码位逐个校验、字面量自动占位、退格跳过字面量。适合电话、日期、邮编等字符位置和格式固定的输入。
+
+支持的掩码字符:`0` 必填数字、`9` 可选数字、`L` 必填字母、`?` 可选字母、`A` 必填字母或数字、`a` 可选字母或数字、`&` 必填任意非空白、`C` 可选任意字符、`<`/`>` 切换后续小写/大写、`\` 转义下一个字符,其余字符按字面量显示。蓝本的 `ValidatingType` 类型校验未移植,请在业务层用 `Text` 自行解析。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Mask | string | ""(null 规范化为空串) | 掩码定义,如 `000-0000`、`(000) 000-0000`、`>LLLL \9` |
+| PromptChar | char | '_' | 未填写位置的提示字符 |
+| BeepOnError | bool | true | 拒绝非法输入时是否响铃 |
+| TextMaskFormat | MaskFormat | ExcludePrompt | MaskedText 的取法:是否含提示字符/字面量(枚举 ExcludePrompt、IncludePrompt、ExcludePromptAndLiterals、IncludePromptAndLiterals) |
+| AsciiOnly | bool | false | 只接受 ASCII 字符 |
+| MaskCompleted | bool | —(计算属性) | 所有必填位是否已填完 |
+| MaskFull | bool | —(计算属性) | 必填位与可选位是否全部填写 |
+| MaskedText | string | —(计算属性) | 按当前 TextMaskFormat 取掩码内容 |
+
+继承 FluentTextBox 的 `PlaceholderText` / `Icon` / `CornerRadius` 与原生 `TextBox` 全部属性。注意 `Text` 始终是「提示字符 + 字面量」的定宽显示形态,业务取值请读 `MaskedText`。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| MaskInputRejected | EventHandler&lt;MaskInputRejectedEventArgs&gt; | 输入被某一位拒绝;参数含 `Position`(掩码位下标)与 `RejectionHint`(MaskRejection:Success、InvalidCharacter、EndOfStringReached、DeadCharacter) |
+
+### 示例
+
+```xml
+<ui:FluentMaskedTextBox Mask="(000) 000-0000" PromptChar="_"
+                        PlaceholderText="电话" Width="200" />
+```
+
+```csharp
+FluentMaskedTextBox date = new FluentMaskedTextBox();
+date.Mask = "00/00/0000";
+date.MaskInputRejected += delegate(object sender, MaskInputRejectedEventArgs e)
+{
+    errorText.Text = "位置 " + e.Position + " 输入不合法";
+};
+string value = date.MaskedText;   // 按 TextMaskFormat 取业务值
+```
+
+## FluentRichTextBox
+
+Fluent 富文本框:原生 `RichTextBox` 引擎换上 Fluent 圆角外壳,聚焦时同样显示 2px 强调色下划线,额外提供纯文本/RTF 读写与「禁止框选」开关。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "" | 占位文字;内容为空时显示 |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
+| IsTextSelectionEnabled | bool | true | 置 false 拦下拖拽、双击取词、Shift 扩展、Ctrl+A,但光标定位与编辑不受影响;与 IsReadOnly 相互独立 |
+| HasText | bool | false | 当前是否已有内容(只读依赖属性) |
+| Text | string | —(计算属性) | 纯文本内容(不含富文本样式),赋 null 按空串处理;换行统一为 `\n` |
+| Rtf | string | —(计算属性) | RTF 内容;get 导出当前文档,整体替换 |
+| SelectedText | string | —(计算属性) | 当前选区文本;赋 null 按空串处理 |
+
+继承原生 `RichTextBox` 的 `IsReadOnly`、`AcceptsTab`、`Document`、字体段落等全部属性。
+
+### 事件
+
+无自定义事件,使用原生 `TextChanged`、`SelectionChanged` 等。
+
+### 示例
+
+```xml
+<ui:FluentRichTextBox PlaceholderText="输入备注" MinHeight="120"
+                      IsTextSelectionEnabled="False" />
+```
+
+```csharp
+FluentRichTextBox editor = new FluentRichTextBox();
+editor.Rtf = savedRtf;                    // 恢复富文本
+string plain = editor.Text;               // 读纯文本
+```
+
+## FluentNumberBox
+
+Fluent 数字框:文本框加一组上下微调按钮,值始终夹在 `Minimum` / `Maximum` 之间,按当前区域格式显示。输入过程中不改值,只在回车、失焦或点按钮时提交;提交失败(空串、乱码)还原成当前值。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Value | double | 0.0 | 当前数值;自动钳位到 [Minimum, Maximum],NaN/无穷保持原值;双向绑定默认 |
+| Minimum | double | double.MinValue | 允许的最小值 |
+| Maximum | double | double.MaxValue | 允许的最大值 |
+| SmallChange | double | 1.0 | 微调按钮、上下方向键、滚轮一格的步进量 |
+| LargeChange | double | 10.0 | PageUp/PageDown 的步进量 |
+
+继承 FluentTextBox 的 `PlaceholderText` / `Icon` / `CornerRadius`。模板部件:`PART_SpinUp` / `PART_SpinDown`(RepeatButton)。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| ValueChanged | EventHandler | 数值变化(含钳位后的变化) |
+
+方法:`CommitText()` —— 把当前文本按 `NumberStyles.Number` + 当前区域解析并提交,无法解析时还原显示。
+
+### 示例
+
+```xml
+<ui:FluentNumberBox Value="{Binding Quantity}" Minimum="0" Maximum="99"
+                    SmallChange="1" LargeChange="10" Width="140" />
+```
+
+```csharp
+FluentNumberBox count = new FluentNumberBox();
+count.Minimum = 0;
+count.Maximum = 500;
+count.ValueChanged += delegate
+{
+    totalText.Text = count.Value.ToString(CultureInfo.CurrentCulture);
+};
+```
+
+## FluentSearchBar
+
+搜索框:直接继承原生 `TextBox`,前导放大镜 + 有内容时右侧出现清除按钮。`EnterKey` 模式只在回车时发 `SearchInvoked`(默认),`Suggest` 模式在输入停顿 `SuggestDelay` 毫秒后自动发一次;Esc 清空内容(与蓝本一致)。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "Search" | 占位文字(构造函数同时把默认文案设为 "Search") |
+| Icon | IconElement | null(XAML 未显式设置时构造函数注入 Search24 放大镜) | 前导图标 |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
+| ShowClearButton | bool | true | 有内容时是否显示右侧清除按钮 |
+| SearchMode | FluentSearchMode | EnterKey | 触发时机:EnterKey 仅回车/点按钮,Suggest 输入停顿即发 |
+| SuggestDelay | int | 300 | 建议模式判定「停顿」的毫秒数,自动钳到下限 50(MinSuggestDelay) |
+
+常量:`ClearButtonWidth = 28`(清除按钮占位宽)。继承原生 `TextBox` 全部属性。模板部件:`PART_ClearButton`。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| SearchInvoked | EventHandler&lt;FluentSearchEventArgs&gt; | 关键词确定(回车、点搜索按钮或建议停顿);参数含 `Keyword` |
+| SearchCleared | EventHandler | 内容被清除按钮或 Esc 清空 |
+
+方法:`ClearText()` —— 清空内容、发出 `SearchCleared` 并取消待发的建议。
+
+### 示例
+
+```xml
+<ui:FluentSearchBar Width="260" SearchMode="Suggest" SuggestDelay="250"
+                    PlaceholderText="搜索联系人" />
+```
+
+```csharp
+FluentSearchBar bar = new FluentSearchBar();
+bar.SearchInvoked += delegate(object sender, FluentSearchEventArgs e)
+{
+    DoSearch(e.Keyword);
+};
+```
+
+## FluentAutoSuggestBox
+
+自动建议框:继承 FluentTextBox 的外壳与输入语义,边打字边在下方弹出候选列表。列表不抢焦点,↑/↓ 移动高亮、Enter 确认、Esc 关闭;无匹配或失去焦点即收起。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| ItemsSource | IEnumerable | null | 候选项全集,按输入内容实时过滤(对应蓝本 DataSource) |
+| TextMemberPath | string | "" | 取候选项显示文本的属性名;留空用 ToString()(对应蓝本 DisplayMember) |
+| FilterMode | AutoSuggestFilterMode | Contains | Contains 包含匹配(不区分大小写)/ StartsWith 前缀匹配 |
+| MaxSuggestionsOpened | int | 8 | 一次最多展示的候选条数,超出靠列表滚动(弹层总高上限 280) |
+| IsSuggestionOpen | bool | false | 候选列表当前是否展开(只读依赖属性) |
+| SelectedSuggestion | object | —(计算属性) | 当前高亮的候选项;未展开或无候选时为 null |
+| SuggestionCount | int | —(计算属性) | 当前过滤出的候选条数 |
+
+继承 FluentTextBox 的 `PlaceholderText` / `Icon` / `CornerRadius`。本控件不是 ItemsControl,没有 `DisplayMemberPath`;选中项不自动落入绑定,请订阅 `SuggestionChosen` 后读 `SelectedSuggestion`。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| SuggestionChosen | EventHandler | 选中某个候选项并完成回填后触发(手动输入不触发) |
+
+### 示例
+
+```xml
+<ui:FluentAutoSuggestBox ItemsSource="{Binding CityNames}"
+                         FilterMode="StartsWith" MaxSuggestionsOpened="6"
+                         PlaceholderText="城市" />
+```
+
+```csharp
+FluentAutoSuggestBox suggest = new FluentAutoSuggestBox();
+suggest.ItemsSource = contacts;
+suggest.TextMemberPath = "Name";
+suggest.SuggestionChosen += delegate
+{
+    object picked = suggest.SelectedSuggestion;
+};
+```
+
+## FluentComboBox
+
+Fluent 下拉框:直接继承原生 `ComboBox`,外壳与文本框同款(四态取色 + 聚焦下划线),额外提供占位文字——未选中任何项(`SelectedIndex = -1`)时显示。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "" | 未选中任何项时显示的占位文字 |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | 下拉框圆角 |
+
+继承 `Selector` / `ItemsControl` 的完整绑定能力:`ItemsSource`(对应蓝本 DataSource)、`DisplayMemberPath`(对应 DisplayMember)、`SelectedValuePath`(对应 ValueMember)、`SelectedItem` / `SelectedValue` / `SelectedIndex`(默认双向绑定)、`ItemTemplate`、`IsEditable`(可编辑模式,模板部件 `PART_EditableTextBox`)、`IsDropDownOpen`。蓝本 `DataMember` 未移植。下拉项容器自动换成 `FluentComboBoxItem`。
+
+### 事件
+
+无自定义事件,使用原生 `SelectionChanged`、`DropDownOpened`、`DropDownClosed`。
+
+### 示例
+
+```xml
+<ui:FluentComboBox ItemsSource="{Binding Provinces}"
+                   DisplayMemberPath="Name" SelectedValuePath="Code"
+                   SelectedValue="{Binding SelectedProvinceCode}"
+                   PlaceholderText="请选择省份" Width="200" />
+```
+
+## FluentCheckComboBox
+
+多选下拉框:一枚 Fluent 输入壳 + 箭头,展开后是可勾选的条目列表,勾选项按分隔符汇总在壳内。派生自 `ItemsControl`(多选没有「唯一选中项」语义,不走 Selector),勾选集合按条目对象保存,中间插入/删除不会串位,换数据源时自动丢弃已不在列表里的项。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| IsDropDownOpen | bool | false | 下拉是否展开;默认双向绑定 |
+| DroppedDown | bool | —(计算属性) | 蓝本同名只读属性,等价于 IsDropDownOpen |
+| Separator | string | ", " | 壳内汇总文字的分隔符 |
+| PlaceholderText | string | "" | 一项都没勾时显示的占位文字 |
+| MaxDropDownHeight | double | 320 | 下拉浮层最大高度(DIP),下限 32,超出内部滚动 |
+| MaxSelectedItemsDisplay | int | 0 | 壳内最多列出几项,超出折叠成「+N」;0 表示全列 |
+| KeepDropDownOpen | bool | true | 勾选后是否保持下拉展开 |
+| ValueMemberPath | string | "" | 勾选项取值的属性路径,等价蓝本 ValueMember |
+| TextSelector | Func&lt;object, string&gt; | null | 代码侧文字选择器,优先级高于 DisplayMemberPath |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
+| SummaryText | string | "" | 壳内汇总文字(只读依赖属性) |
+| CheckedItems / CheckedValues / CheckedIndices | IList / IList / IEnumerable&lt;int&gt; | —(计算属性) | 当前勾选项快照 / 其在 ValueMemberPath 上的取值(未设路径即条目本身) / 下标 |
+
+绑定用法:`ItemsSource` + `DisplayMemberPath` / `ItemTemplate`(继承自 ItemsControl)+ `ValueMemberPath`;蓝本 `DataSource` / `DisplayMember` / `ValueMember` 即按此映射,`DataMember` 未移植。条目容器为 `FluentCheckComboBoxItem`(继承 `FluentCheckedListBoxItem`);模板部件:`PART_Popup`。
+
+方法:`GetItemChecked(index)`、`SetItemChecked(index, value)`(走 ItemCheck 否决流程)、`SelectAll()`、`ClearSelection()`(均不走否决)、`OpenDropDown()`(禁用或空列表时忽略)、`CloseDropDown()`、`GetItemText(item)`。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| CheckedItemsChanged | EventHandler | 勾选集合变化后触发(DefaultEvent) |
+| DropDownOpened | EventHandler | 下拉展开后触发 |
+| DropDownClosed | EventHandler | 下拉收起后触发 |
+| ItemCheck | EventHandler&lt;FluentItemCheckEventArgs&gt; | 单项勾选前触发;置 `Cancel` 可否决,或改判 `NewValue`(蓝本没有,新增) |
+
+### 示例
+
+```xml
+<ui:FluentCheckComboBox ItemsSource="{Binding Tags}"
+                        DisplayMemberPath="Name" ValueMemberPath="Id"
+                        PlaceholderText="选择标签" Separator=", "
+                        MaxSelectedItemsDisplay="3" Width="260" />
+```
+
+```csharp
+FluentCheckComboBox picker = new FluentCheckComboBox();
+picker.SetItemChecked(0, true);
+IList chosen = picker.CheckedValues;
+picker.ItemCheck += delegate(object sender, FluentItemCheckEventArgs e)
+{
+    e.Cancel = !CanToggle(e.Index);
+};
+```
+
+## FluentPinBox
+
+PIN / 验证码输入框:继承 FluentPasswordBox,失焦时打码、光标进入即明文,右侧眼睛按钮可把明文「钉住」。打码策略:`Masked = IsPassword && !(IsPinned || (RevealOnFocus && 有焦点))`,取反写进基类的 `IsPasswordRevealed`,模板据此切换两个编辑框。锁形图标随打码状态在 LockClosed24 / LockOpen24 之间自动切换;在 XAML 里显式设过 `Icon` 后不再自动改。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| IsPassword | bool | true | 失焦时是否打码;置 false 即变成普通明文输入框(对应蓝本 IsPassword) |
+| RevealOnFocus | bool | true | 获得焦点时是否临时显示明文 |
+| IsPinned | bool | false | 眼睛按钮是否把明文「钉住」,失焦后仍明文;默认双向绑定(蓝本为只读,这里做成可绑定) |
+| IsMasked | bool | —(计算属性) | 当前是否处于打码状态 |
+
+继承 FluentPasswordBox 的 `Password`、`MaxLength`、`PlaceholderText`、`Icon`、`CornerRadius`、`ShowRevealButton`、`IsPasswordRevealed` 等全部属性。方法:`TogglePinned()` —— 等价于点一下眼睛按钮。
+
+### 事件
+
+沿用基类 `PasswordChanged`(EventHandler);打码状态本身无独立事件,可监听 `IsPinned` / `IsMasked` 或改绑 `IsPasswordRevealed`。
+
+### 示例
+
+```xml
+<ui:FluentPinBox Password="{Binding PinCode}" MaxLength="6"
+                 RevealOnFocus="True" Width="220" />
+```
+
+## FluentSlider
+
+Fluent 滑块:4 DIP 轨道 + 20 DIP 复合手柄(实心外圈套强调色内点,按下时内点收窄)。直接继承原生 `Slider`,方向键/Home/End/PageUp/PageDown、刻度线、RTL 与无障碍都由原生实现,本类只把默认量程、步长和滚轮行为调成蓝本的样子。
+
+### 属性
+
+通过元数据覆写调整了原生 `RangeBase` / `Slider` 属性的默认值,无新增依赖属性:
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Minimum | double | 0.0 | 量程下限(覆写原生默认) |
+| Maximum | double | 100.0 | 量程上限(覆写原生默认) |
+| Value | double | —(原生) | 当前值;双向绑定默认 |
+| SmallChange | double | 1.0 | 初值 1;未显式设过时随量程自动取 (Maximum-Minimum)/100,显式设过即停止跟随 |
+| TickPlacement | TickPlacement | BottomRight | 默认刻度摆位(覆写原生 None) |
+| TickFrequency | double | 0.0 | 覆写原生 0.1,避免未设间隔的滑块凭空冒出刻度;大于 0 才画刻度 |
+| IsMoveToPointEnabled | bool | true | 按下轨道即把值落到点击处(覆写原生 False) |
+
+常量:`ThumbSize = 20`、`TrackHeight = 4`、`PreferredWidth = 200`、`PreferredHeight = 32`。另继承 `Orientation`、`TickBarPlacement` 等原生属性。
+
+### 事件
+
+无自定义事件,使用原生 `ValueChanged`(RoutedPropertyChangedEventHandler&lt;double&gt;)、`ThumbDragStarted` / `ThumbDragCompleted`。滚轮一格走 3 个小步(=(Maximum-Minimum)/100×3),与蓝本一致。
+
+### 示例
+
+```xml
+<ui:FluentSlider Minimum="0" Maximum="100" Value="{Binding Volume}"
+                 TickFrequency="10" Width="240" />
+```
+
+## FluentRangeSlider
+
+双滑块区间选择器(自绘 `Control`):两个手柄之间的轨道染成强调色,即选中的区间。支持拖拽、滚轮与键盘微调,取色全部来自主题调色板,切主题自动重绘。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Minimum | double | 0.0 | 轨道左端对应的值;改小时会顶起 Maximum |
+| Maximum | double | 100.0 | 轨道右端对应的值,不得小于 Minimum |
+| LowerValue | double | 25.0 | 区间起点,夹在 Minimum 与 UpperValue 之间(DefaultProperty) |
+| UpperValue | double | 75.0 | 区间终点,夹在 LowerValue 与 Maximum 之间 |
+| TickFrequency | double | 0.0 | 刻度线间隔;0 不画刻度,负数自动钳到 0 |
+| ActiveThumb | int | 1 | 方向键与滚轮当前挪动哪个手柄:1 前一个、2 后一个;按下手柄或点轨道自动落到最近的那个 |
+| Range | double | —(计算属性) | 区间宽度(UpperValue - LowerValue) |
+
+常量:`ThumbSize = 20`、`TrackHeight = 4`、`PreferredWidth = 220`、`PreferredHeight = 32`。方法:`Select(lower, upper)` 一次设好两端。键盘:方向键一步 (Maximum-Minimum)/100,Home/End 到端点,滚轮一步走 3 倍,Tab 切换活动手柄(Shift+Tab 留给焦点移出)。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| ValueChanged | EventHandler | 任一数值变化(拖拽、滚轮、键盘或代码赋值皆可触发) |
+
+### 示例
+
+```xml
+<ui:FluentRangeSlider Minimum="0" Maximum="100"
+                      LowerValue="{Binding PriceMin, Mode=TwoWay}"
+                      UpperValue="{Binding PriceMax, Mode=TwoWay}"
+                      TickFrequency="10" Width="260" />
+```
+
+## FluentTimeBar
+
+横向时间刻度尺(自绘 `Control`),中间是可拖拽、可缩放的选区,用来在一整段区间里圈出一小截(对应蓝本 FluentTimeBar,即 WinUI 参考示例的 TimeBar)。标签按「总小时:分钟」格式化,一天刻度尺的末尾读作 24:00。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Minimum | double | 0.0 | 刻度尺左端对应的值 |
+| Maximum | double | 24.0 | 刻度尺右端对应的值,必须大于 Minimum(否则自动抬到 Minimum+1) |
+| SelectionStart | double | 6.0 | 选区起点,按 Step 对齐并夹在区间内(DefaultProperty) |
+| SelectionEnd | double | 12.0 | 选区终点,按 Step 对齐并夹在区间内 |
+| TickInterval | double | 3.0 | 相邻刻度线之间的跨度;0 隐藏刻度,负数自动钳到 0 |
+| ShowLabels | bool | true | 是否在每条刻度下方标出数值 |
+| Step | double | 0.25 | 选区边能落到的最小粒度(下限 0.0001) |
+| ReadOnly | bool | false | 只读:选区只能由代码修改,鼠标与键盘失效 |
+| SelectionRange | double | —(计算属性) | 选区跨度(SelectionEnd - SelectionStart) |
+
+常量:`TrackHeight = 6`、`HandleSize = 16`、`PreferredWidth = 420`、`PreferredHeight = 56`。方法:`ShiftSelection(delta)` 整段平移(长度不变)、`Select(start, end)` 一次设好选区。键盘:方向键一步 `Step`(Shift 加速 4 倍),Home/End 到端点,Tab 切换活动边(Start/End)。
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| SelectionChanged | EventHandler | 选区发生变化(拖拽、键盘或代码赋值皆可触发) |
+
+### 示例
+
+```xml
+<ui:FluentTimeBar Minimum="0" Maximum="24" TickInterval="3"
+                  SelectionStart="9" SelectionEnd="17.5"
+                  Step="0.5" Width="480" />
+```
+
+## FluentCheckBox
+
+Fluent 复选框:直接继承原生 `CheckBox`,20 DIP 圆角方框,勾选画对勾、三态画横杠。
+
+### 属性
+
+无新增依赖属性。使用原生 `IsChecked`(`bool?`,默认双向绑定)、`IsThreeState`(默认 false)、`Content`、`IsEnabled` 等;常量 `BoxSize = 20` 为方框边长。
+
+### 事件
+
+无自定义事件,使用原生 `Checked` / `Unchecked` 路由事件与命令 `Command`。
+
+### 示例
+
+```xml
+<ui:FluentCheckBox Content="同意用户协议" IsChecked="{Binding Agreed}" />
+
+<ui:FluentCheckBox Content="全选" IsThreeState="True"
+                   IsChecked="{Binding AllSelected}" />
+```
+
+## FluentRadioButton
+
+Fluent 单选按钮:直接继承原生 `RadioButton`,20 DIP 圆形外框 + 实心圆点(按下时收窄)。分组沿用 WPF 规则:同一父容器内互斥,跨容器时用 `GroupName` 显式归组。
+
+### 属性
+
+无新增依赖属性。使用原生 `IsChecked`(默认双向绑定)、`GroupName`、`Content` 等;常量 `CircleSize = 20` 为外框直径。
+
+### 事件
+
+无自定义事件,使用原生 `Checked` / `Unchecked` 路由事件与命令 `Command`。
+
+### 示例
+
+```xml
+<StackPanel>
+    <!-- 同一父容器内自动互斥 -->
+    <ui:FluentRadioButton Content="按天" IsChecked="True" />
+    <ui:FluentRadioButton Content="按周" />
+</StackPanel>
+
+<StackPanel>
+    <!-- 跨容器时用 GroupName 显式归组 -->
+    <ui:FluentRadioButton Content="声音" GroupName="notify" IsChecked="{Binding Sound, Mode=TwoWay}" />
+</StackPanel>
+<StackPanel>
+    <ui:FluentRadioButton Content="弹窗" GroupName="notify" />
+</StackPanel>
+```

@@ -1,0 +1,262 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:prim="clr-namespace:System.Windows.Controls.Primitives;assembly=PresentationFramework"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      手柄：20 DIP 实心外圈 + 强调色内点。内点在悬停时放大到 12、拖动时收到 8，
+      与 WinformUi 的 FluentSlider 一致。禁用态的取色也写在这里，因为外层模板
+      触发器够不到子模板内部的命名元素。
+    -->
+    <Style x:Key="UiSliderThumbStyle" TargetType="{x:Type prim:Thumb}">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type prim:Thumb}">
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="OuterRing"
+                                 Fill="{DynamicResource ControlSolidFillDefaultBrush}"
+                                 Stroke="{DynamicResource ControlStrokeDefaultBrush}"
+                                 StrokeThickness="1" />
+                        <Ellipse x:Name="InnerDot"
+                                 Width="10"
+                                 Height="10"
+                                 Fill="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="InnerDot" Property="Width" Value="12" />
+                            <Setter TargetName="InnerDot" Property="Height" Value="12" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="InnerDot" Property="Width" Value="8" />
+                            <Setter TargetName="InnerDot" Property="Height" Value="8" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="OuterRing" Property="Fill" Value="{DynamicResource ControlFillDisabledBrush}" />
+                            <Setter TargetName="OuterRing" Property="Stroke" Value="{x:Null}" />
+                            <Setter TargetName="InnerDot" Property="Fill" Value="{DynamicResource AccentFillDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 轨道由两段 RepeatButton 拼成：走过的一侧染强调色，未走的一侧是常态强填充 -->
+    <Style x:Key="UiSliderTrackButtonHorizontal" TargetType="{x:Type prim:RepeatButton}">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource ControlStrongFillDefaultBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type prim:RepeatButton}">
+                    <Border Background="{TemplateBinding Background}"
+                            Height="4"
+                            CornerRadius="2"
+                            VerticalAlignment="Center"
+                            SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UiSliderTrackButtonVertical" TargetType="{x:Type prim:RepeatButton}">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource ControlStrongFillDefaultBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type prim:RepeatButton}">
+                    <Border Background="{TemplateBinding Background}"
+                            Width="4"
+                            CornerRadius="2"
+                            HorizontalAlignment="Center"
+                            SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 已走过的一段：在轨道样式基础上把底色换成强调色 -->
+    <Style x:Key="UiSliderDecreaseButtonHorizontal" TargetType="{x:Type prim:RepeatButton}" BasedOn="{StaticResource UiSliderTrackButtonHorizontal}">
+        <Setter Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="UiSliderDecreaseButtonVertical" TargetType="{x:Type prim:RepeatButton}" BasedOn="{StaticResource UiSliderTrackButtonVertical}">
+        <Setter Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+    </Style>
+
+    <ControlTemplate x:Key="UiFluentSliderHorizontalTemplate" TargetType="{x:Type ui:FluentSlider}">
+        <Grid Background="{TemplateBinding Background}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TickBar x:Name="TopTicks"
+                     Grid.Row="0"
+                     Height="4"
+                     Margin="10,0,10,2"
+                     Placement="Top"
+                     Fill="{TemplateBinding Foreground}"
+                     Minimum="{TemplateBinding Minimum}"
+                     Maximum="{TemplateBinding Maximum}"
+                     TickFrequency="{TemplateBinding TickFrequency}"
+                     Visibility="Collapsed" />
+
+            <Track x:Name="PART_Track"
+                   Grid.Row="1"
+                   Height="20"
+                   VerticalAlignment="Center">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton x:Name="DecreaseButton"
+                                  Style="{StaticResource UiSliderDecreaseButtonHorizontal}"
+                                  Command="Slider.DecreaseLarge" />
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb x:Name="Thumb" Style="{StaticResource UiSliderThumbStyle}" />
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton x:Name="IncreaseButton"
+                                  Style="{StaticResource UiSliderTrackButtonHorizontal}"
+                                  Command="Slider.IncreaseLarge" />
+                </Track.IncreaseRepeatButton>
+            </Track>
+
+            <TickBar x:Name="BottomTicks"
+                     Grid.Row="2"
+                     Height="4"
+                     Margin="10,2,10,0"
+                     Placement="Bottom"
+                     Fill="{TemplateBinding Foreground}"
+                     Minimum="{TemplateBinding Minimum}"
+                     Maximum="{TemplateBinding Maximum}"
+                     TickFrequency="{TemplateBinding TickFrequency}"
+                     Visibility="Collapsed" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="TickPlacement" Value="TopLeft">
+                <Setter TargetName="TopTicks" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="TickPlacement" Value="BottomRight">
+                <Setter TargetName="BottomTicks" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="TickPlacement" Value="Both">
+                <Setter TargetName="TopTicks" Property="Visibility" Value="Visible" />
+                <Setter TargetName="BottomTicks" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="DecreaseButton" Property="Background" Value="{DynamicResource AccentFillDisabledBrush}" />
+                <Setter TargetName="IncreaseButton" Property="Background" Value="{DynamicResource ControlStrongFillDisabledBrush}" />
+            </Trigger>
+            <!-- 后声明的触发器优先级更高：间隔为 0 时无论 TickPlacement 为何都不画 -->
+            <Trigger Property="TickFrequency" Value="0">
+                <Setter TargetName="TopTicks" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="BottomTicks" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="UiFluentSliderVerticalTemplate" TargetType="{x:Type ui:FluentSlider}">
+        <Grid Background="{TemplateBinding Background}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TickBar x:Name="TopTicks"
+                     Grid.Column="0"
+                     Width="4"
+                     Margin="0,10,2,10"
+                     Placement="Left"
+                     Fill="{TemplateBinding Foreground}"
+                     Minimum="{TemplateBinding Minimum}"
+                     Maximum="{TemplateBinding Maximum}"
+                     TickFrequency="{TemplateBinding TickFrequency}"
+                     Visibility="Collapsed" />
+
+            <Track x:Name="PART_Track"
+                   Grid.Column="1"
+                   Width="20"
+                   Orientation="Vertical"
+                   HorizontalAlignment="Center">
+                <Track.DecreaseRepeatButton>
+                    <RepeatButton x:Name="DecreaseButton"
+                                  Style="{StaticResource UiSliderDecreaseButtonVertical}"
+                                  Command="Slider.DecreaseLarge" />
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                    <Thumb x:Name="Thumb" Style="{StaticResource UiSliderThumbStyle}" />
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                    <RepeatButton x:Name="IncreaseButton"
+                                  Style="{StaticResource UiSliderTrackButtonVertical}"
+                                  Command="Slider.IncreaseLarge" />
+                </Track.IncreaseRepeatButton>
+            </Track>
+
+            <TickBar x:Name="BottomTicks"
+                     Grid.Column="2"
+                     Width="4"
+                     Margin="2,10,0,10"
+                     Placement="Right"
+                     Fill="{TemplateBinding Foreground}"
+                     Minimum="{TemplateBinding Minimum}"
+                     Maximum="{TemplateBinding Maximum}"
+                     TickFrequency="{TemplateBinding TickFrequency}"
+                     Visibility="Collapsed" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="TickPlacement" Value="TopLeft">
+                <Setter TargetName="TopTicks" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="TickPlacement" Value="BottomRight">
+                <Setter TargetName="BottomTicks" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="TickPlacement" Value="Both">
+                <Setter TargetName="TopTicks" Property="Visibility" Value="Visible" />
+                <Setter TargetName="BottomTicks" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="DecreaseButton" Property="Background" Value="{DynamicResource AccentFillDisabledBrush}" />
+                <Setter TargetName="IncreaseButton" Property="Background" Value="{DynamicResource ControlStrongFillDisabledBrush}" />
+            </Trigger>
+            <Trigger Property="TickFrequency" Value="0">
+                <Setter TargetName="TopTicks" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="BottomTicks" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="{x:Type ui:FluentSlider}">
+        <Setter Property="Background" Value="Transparent" />
+        <!-- 刻度线取色走 Foreground，和 WinformUi 的 ControlStrongFillDefault 同源 -->
+        <Setter Property="Foreground" Value="{DynamicResource ControlStrongFillDefaultBrush}" />
+        <Setter Property="MinWidth" Value="200" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="Template" Value="{StaticResource UiFluentSliderHorizontalTemplate}" />
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="MinWidth" Value="32" />
+                <Setter Property="MinHeight" Value="200" />
+                <Setter Property="Template" Value="{StaticResource UiFluentSliderVerticalTemplate}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

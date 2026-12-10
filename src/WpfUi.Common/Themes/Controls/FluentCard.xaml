@@ -1,0 +1,242 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls"
+                    xmlns:cvt="clr-namespace:WpfUi.Common.Converters">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <cvt:ColorToBrushConverter x:Key="ColorToBrush" />
+
+    <Style TargetType="{x:Type ui:FluentCard}">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource CardBorderThickness}" />
+        <Setter Property="Padding" Value="{DynamicResource PageMargin}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentCard}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 可点击卡片：表面色随悬停 / 按下递进，文字色保持主文字 -->
+    <Style TargetType="{x:Type ui:FluentCardAction}">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource CardBorderThickness}" />
+        <Setter Property="Padding" Value="{DynamicResource PageMargin}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentCardAction}">
+                    <Border x:Name="RootBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource CardBackgroundFillSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource SolidBackgroundFillTertiaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource ControlFillDisabledBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 带左侧色条的卡片：色条底色先取主题强调色，用户设了 AccentColor 再由叠加层覆盖 -->
+    <Style TargetType="{x:Type ui:FluentCardColor}">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource CardBorderThickness}" />
+        <Setter Property="Padding" Value="{DynamicResource PageMargin}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentCardColor}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="0"
+                                  Width="4"
+                                  Margin="1,5,0,5"
+                                  HorizontalAlignment="Left">
+                                <Border CornerRadius="2"
+                                        Background="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                <Border CornerRadius="2"
+                                        Background="{Binding AccentColor, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ColorToBrush}}" />
+                            </Grid>
+
+                            <ContentPresenter Grid.Column="1"
+                                              Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+      折叠面板：表头自绘（原生 ToggleButton 会带出系统外观），箭头用同一个字形旋转，
+      展开区直接显隐，与 WinformUi 一致（那边也没有展开动画）。
+    -->
+    <Style TargetType="{x:Type ui:FluentExpander}">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource ControlBorderThickness}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentExpander}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                            SnapsToDevicePixels="True">
+                        <DockPanel>
+                            <!--
+                              表头图标借 Tag 传进嵌套模板：内层元素在模板实例化那一刻还没接到可视树上，
+                              RelativeSource AncestorType 会解析成空且不再重试，TemplatedParent 才可靠。
+                            -->
+                            <ToggleButton x:Name="HeaderSite"
+                                          DockPanel.Dock="Top"
+                                          MinHeight="{x:Static ui:FluentExpander.HeaderHeight}"
+                                          Padding="12,0,12,0"
+                                          Focusable="False"
+                                          Content="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Tag="{Binding HeaderIcon, RelativeSource={RelativeSource TemplatedParent}}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                          Background="Transparent">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                        <Border x:Name="HeaderBorder" Background="{TemplateBinding Background}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <ContentPresenter x:Name="HeaderIcon"
+                                                                  Grid.Column="0"
+                                                                  Margin="0,0,10,0"
+                                                                  VerticalAlignment="Center"
+                                                                  Content="{TemplateBinding Tag}"
+                                                                  Style="{StaticResource UiIconPresenterStyle}" />
+
+                                                <ContentPresenter Grid.Column="1"
+                                                                  Grid.ColumnSpan="2"
+                                                                  VerticalAlignment="Center"
+                                                                  RecognizesAccessKey="True"
+                                                                  Content="{TemplateBinding Content}" />
+
+                                                <TextBlock x:Name="Chevron"
+                                                           Grid.Column="3"
+                                                           Text="&#xE70D;"
+                                                           FontFamily="{StaticResource SystemGlyphFontFamily}"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TextFillSecondaryBrush}"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center"
+                                                           RenderTransformOrigin="0.5,0.5">
+                                                    <TextBlock.RenderTransform>
+                                                        <RotateTransform Angle="0" />
+                                                    </TextBlock.RenderTransform>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <!-- Setter.Property 不支持点号路径，只能整体替换变换对象 -->
+                                                <Setter TargetName="Chevron" Property="RenderTransform">
+                                                    <Setter.Value>
+                                                        <RotateTransform Angle="180" />
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <Border x:Name="ExpandSite"
+                                    Visibility="Collapsed"
+                                    Padding="12,4,12,12"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="0,1,0,0">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentCardExpander}" BasedOn="{StaticResource {x:Type ui:FluentExpander}}">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeDefaultBrush}" />
+    </Style>
+
+</ResourceDictionary>

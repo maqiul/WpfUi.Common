@@ -1,0 +1,155 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <!--
+      浮层类控件（无边框浮层宿主 / 下拉列表）的主题。
+      跨字典的 StaticResource 解析不到，所以把要借用的键就近合并进来：
+      Common 提供 UiFocusVisual / UiTextFontFamily / BodyFontSize 等基础键。
+    -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- ==================== 浮层宿主 ==================== -->
+
+    <!--
+      FluentPopup 的外壳：对应蓝本 FluentPopupForm 的「无边框 + 圆角区域 + 1px 描边 + CS_DROPSHADOW」。
+      表面底色必须用不透明的 SolidBackgroundFillQuarternaryBrush（半透明卡底会透出下面的页面内容），
+      描边与圆角沿用库内浮层统一的 CardElevationBorderBrush + OverlayCornerRadius；
+      DropShadowEffect 替代 Win32 的 CS_DROPSHADOW 类样式。
+    -->
+    <Style TargetType="{x:Type ui:FluentPopup}">
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillQuarternaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Padding" Value="0,4,0,4" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentPopup}">
+                    <Border x:Name="Surface"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource CardElevationBorderBrush}"
+                            BorderThickness="{DynamicResource ControlBorderThickness}"
+                            CornerRadius="{DynamicResource OverlayCornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="18"
+                                              ShadowDepth="4"
+                                              Direction="270"
+                                              Opacity="0.22" />
+                        </Border.Effect>
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ==================== 下拉列表条目 ==================== -->
+
+    <!--
+      条目：几何逐条照搬蓝本 OnPaint——行矩形 (4, y+2, W-8, 28)（Margin 4,2 + 圆角 4）、
+      指示条在行左缘内 2（Cell 4 + Pill 2 = 6）、3×16、圆角 1.5、SystemAccentColorPrimary；
+      文字自行左缘内 12（Cell 4 + Presenter 12 = 16）、垂直居中、单行。
+      悬停/选中底色：蓝本是 AccentColor 与 SubtleFillSecondary 的混合，WPF 不硬编码混合色——
+      悬停取 SubtleFillSecondaryBrush、选中取强调色派生令牌 AccentFillTertiaryBrush。
+      （先定义本样式，供下方列表样式的 ItemContainerStyle 前向引用。）
+    -->
+    <Style x:Key="FluentDropDownListItemStyle" TargetType="{x:Type ui:FluentDropDownListItem}">
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="MinHeight" Value="{Binding ItemHeight, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentDropDownListItem}">
+                    <Border x:Name="Cell"
+                            Margin="4,2"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Rectangle x:Name="Pill"
+                                       Width="3"
+                                       Height="16"
+                                       Margin="2,0,0,0"
+                                       HorizontalAlignment="Left"
+                                       Fill="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                       RadiusX="1.5"
+                                       RadiusY="1.5"
+                                       Visibility="Collapsed" />
+                            <ContentPresenter Margin="12,4,8,4"
+                                              VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Cell" Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Cell" Property="Background" Value="{DynamicResource AccentFillTertiaryBrush}" />
+                            <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 容器也可能被单独放进 XAML，给一份同内容的隐式样式兜底 -->
+    <Style TargetType="{x:Type ui:FluentDropDownListItem}" BasedOn="{StaticResource FluentDropDownListItemStyle}" />
+
+    <!-- ==================== 下拉列表本体 ==================== -->
+
+    <!--
+      FluentDropDownList 的外壳：蓝本自绘时列表本体铺 AcrylicBackgroundFillDefault，
+      但本库里它按设计装进 FluentPopup（表面已是不透明底），列表自身保持透明、无边框；
+      单用也能落在宿主底色上。光标 Hand 对应蓝本构造里的 Cursors.Hand。
+    -->
+    <Style TargetType="{x:Type ui:FluentDropDownList}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource FluentDropDownListItemStyle}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentDropDownList}">
+                    <Border x:Name="Shell"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            SnapsToDevicePixels="True">
+                        <ui:FluentScrollViewer Focusable="False" Padding="{TemplateBinding Padding}">
+                            <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </ui:FluentScrollViewer>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

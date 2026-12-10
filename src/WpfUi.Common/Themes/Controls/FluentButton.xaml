@@ -1,0 +1,111 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      按钮外壳由 FluentButton / FluentToggleButton / FluentHyperlinkButton 共用：TargetType 取共同的
+      ContentControl，自定义属性（CornerRadius / Icon）用 TemplatedParent 绑定，
+      原生属性用 TemplateBinding 保持轻量。
+    -->
+    <ControlTemplate x:Key="FluentButtonChrome" TargetType="{x:Type ContentControl}">
+        <Border x:Name="RootBorder"
+                Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Grid Margin="{TemplateBinding Padding}"
+                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <!--
+                      ContentPresenter 自带「无内容即折叠」，不必再写 Visibility 触发器；
+                      间距放在文字侧，文字缺失时随折叠一起消失。反过来没图标时必须把这段
+                      空隙也收掉，否则整块内容被 8 顶偏，居中就成了「偏右 4」。
+                    -->
+                    <ContentPresenter x:Name="IconPresenter"
+                                      Grid.Column="0"
+                                      Content="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}"
+                                      Style="{StaticResource UiIconPresenterStyle}" />
+                    <ContentPresenter x:Name="ContentPresenter"
+                                      Grid.Column="1"
+                                      Margin="8,0,0,0"
+                                      RecognizesAccessKey="True"
+                                      VerticalAlignment="Center"
+                                      ContentSource="Content" />
+                </Grid>
+                <!--
+                  进度按钮复用同一套外壳：这条进度带默认折叠，只有 FluentProgressButton 会在代码里
+                  按数值下发宽度、粗细与取色，普通按钮永远看不到它。
+                -->
+                <Border x:Name="PART_Progress"
+                        Height="3"
+                        Margin="2,0,2,2"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        CornerRadius="1.5"
+                        Visibility="Collapsed" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <!--
+              没图标时要连文字侧那 8 的空隙一起收掉，否则整块内容被顶偏，居中就成了「偏右 4」。
+              这里盯的是图标位的 Visibility 而不是 Icon 本身：模板触发器里 TemplatedParent 绑定
+              不会随属性变化重算（实测设了图标间距仍归零），而图标位的折叠样式是会更新的。
+            -->
+            <DataTrigger Binding="{Binding Visibility, ElementName=IconPresenter}" Value="Collapsed">
+                <Setter TargetName="ContentPresenter" Property="Margin" Value="0" />
+            </DataTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="{x:Type ui:FluentButton}">
+        <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryButtonForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource ControlBorderThickness}" />
+        <Setter Property="Padding" Value="11,5,11,6" />
+        <Setter Property="MinWidth" Value="32" />
+        <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template" Value="{StaticResource FluentButtonChrome}" />
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentToggleButton}">
+        <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryButtonForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource ControlBorderThickness}" />
+        <Setter Property="Padding" Value="11,5,11,6" />
+        <Setter Property="MinWidth" Value="32" />
+        <Setter Property="MinHeight" Value="{DynamicResource ControlHeight}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template" Value="{StaticResource FluentButtonChrome}" />
+    </Style>
+
+    <!-- 超链按钮：与按钮同一外壳，去掉底与描边、收紧内边距；文字色由 AppearanceBehavior 走 Link 系列 -->
+    <Style TargetType="{x:Type ui:FluentHyperlinkButton}" BasedOn="{StaticResource {x:Type ui:FluentButton}}">
+        <Setter Property="Padding" Value="8,4,8,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+
+</ResourceDictionary>

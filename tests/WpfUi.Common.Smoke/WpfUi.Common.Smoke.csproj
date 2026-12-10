@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>WpfUi.Common.Smoke</RootNamespace>
+    <AssemblyName>WpfUi.Common.Smoke</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\WpfUi.Common\WpfUi.Common.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,202 @@
+<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.InputPage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+               xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="960" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="输入控件" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="文本、数值、下拉、勾选与评分控件；NumberBox 与 Slider 双向联动，深色开关与菜单同步。"
+                            UseSecondaryColor="True"
+                            TextWrapping="Wrap"
+                            Margin="0,4,0,16" />
+
+            <!-- 一、文本输入 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="文本输入" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentTextBox · FluentPasswordBox · FluentMaskedTextBox"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentTextBox x:Name="SourceBox"
+                                          Width="220"
+                                          Margin="0,0,12,6"
+                                          PlaceholderText="占位文本…"
+                                          TextChanged="OnInputTextChanged" />
+                        <ui:FluentLabel x:Name="EchoLabel" Text="回显: (空)" VerticalAlignment="Center" Margin="0,0,24,6" />
+                        <ui:FluentPasswordBox Width="220"
+                                              Margin="0,0,12,6"
+                                              PlaceholderText="密码…"
+                                              ShowRevealButton="True" />
+                        <ui:FluentMaskedTextBox Width="220"
+                                                Margin="0,0,0,6"
+                                                Mask="000-0000"
+                                                PlaceholderText="邮编 000-0000" />
+                    </WrapPanel>
+                    <!-- 本库特有的搜索框，作为额外条目保留在本区块末尾 -->
+                    <ui:FluentSearchBar x:Name="SearchBox"
+                                        Width="240"
+                                        Margin="0,6,0,0"
+                                        PlaceholderText="回车触发 SearchInvoked"
+                                        SearchMode="EnterKey"
+                                        SearchInvoked="OnSearchInvoked"
+                                        SearchCleared="OnSearchCleared" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、数值与滑块 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="数值与滑块" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentNumberBox ↔ FluentSlider 双向联动"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <!-- 蓝本用 _syncing 标志防回环；WPF 侧直接 ElementName 双向绑定，天然无回环 -->
+                    <StackPanel Orientation="Horizontal">
+                        <ui:FluentNumberBox x:Name="NumBox"
+                                            Width="110"
+                                            Margin="0,0,12,0"
+                                            Minimum="0"
+                                            Maximum="100"
+                                            Value="40"
+                                            VerticalAlignment="Center" />
+                        <ui:FluentSlider Width="280"
+                                         Margin="0,0,12,0"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding ElementName=NumBox, Path=Value, Mode=TwoWay}"
+                                         VerticalAlignment="Center" />
+                        <ui:FluentLabel Text="拖动任一，另一同步" UseSecondaryColor="True" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <!-- 本库特有的双滑块区间，作为第二行保留 -->
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:FluentRangeSlider x:Name="RangeBox"
+                                              Width="300"
+                                              Minimum="0"
+                                              Maximum="100"
+                                              LowerValue="25"
+                                              UpperValue="75"
+                                              TickFrequency="5"
+                                              Margin="0,0,12,0"
+                                              VerticalAlignment="Center"
+                                              ValueChanged="OnRangeChanged" />
+                        <ui:FluentLabel x:Name="RangeEchoLabel" Text="区间:25 – 75" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、下拉 / 自动建议 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="下拉 / 自动建议" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentComboBox(未绑定/数据源绑定) · 原生 ComboBox 对比 · FluentAutoSuggestBox"
+                                    UseSecondaryColor="True"
+                                    TextWrapping="Wrap"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <!-- 未绑定：直接塞字符串项 -->
+                        <ui:FluentComboBox Width="180"
+                                           Margin="0,0,12,6"
+                                           SelectedIndex="0">
+                            <sys:String>北京</sys:String>
+                            <sys:String>上海</sys:String>
+                            <sys:String>广州</sys:String>
+                            <sys:String>深圳</sys:String>
+                            <sys:String>杭州</sys:String>
+                            <sys:String>成都</sys:String>
+                        </ui:FluentComboBox>
+                        <!-- 原生 WPF ComboBox 对比 -->
+                        <ComboBox Width="150" Margin="0,0,12,6" SelectedIndex="0">
+                            <sys:String>北京</sys:String>
+                            <sys:String>上海</sys:String>
+                            <sys:String>广州</sys:String>
+                        </ComboBox>
+                        <!-- 数据源绑定：ItemsSource 指向本页 DataContext（城市列表） -->
+                        <ui:FluentComboBox x:Name="BoundCombo"
+                                           Width="180"
+                                           Margin="0,0,12,6"
+                                           ItemsSource="{Binding}"
+                                           DisplayMemberPath="Name"
+                                           SelectedValuePath="Code"
+                                           SelectionChanged="OnBoundComboChanged" />
+                        <ui:FluentLabel x:Name="CodeEchoLabel" Text="Code: —" VerticalAlignment="Center" Margin="0,0,24,6" />
+                        <!-- 自动建议：数据源同一份城市列表 -->
+                        <ui:FluentAutoSuggestBox x:Name="SuggestBox"
+                                                 Width="340"
+                                                 PlaceholderText="输入城市名…"
+                                                 ItemsSource="{Binding}"
+                                                 TextMemberPath="Name"
+                                                 FilterMode="StartsWith"
+                                                 SuggestionChosen="OnSuggestionChosen" />
+                    </WrapPanel>
+                    <ui:FluentLabel Text="绑定行：ItemsSource → DisplayMemberPath Name / SelectedValuePath Code"
+                                    UseSecondaryColor="True"
+                                    Margin="0,2,0,0" />
+                    <!-- 本库特有的多选下拉与 PIN 码框，作为额外行保留 -->
+                    <ui:FluentSeparator Margin="0,10,0,10" />
+                    <WrapPanel>
+                        <ui:FluentCheckComboBox x:Name="FruitCombo"
+                                                Width="200"
+                                                Margin="0,0,12,6"
+                                                PlaceholderText="多选水果"
+                                                Separator="、"
+                                                CheckedItemsChanged="OnCheckedItemsChanged">
+                            <sys:String>苹果</sys:String>
+                            <sys:String>橙子</sys:String>
+                            <sys:String>葡萄</sys:String>
+                            <sys:String>西瓜</sys:String>
+                        </ui:FluentCheckComboBox>
+                        <ui:FluentLabel x:Name="FruitEchoLabel" Text="已选:0 项" VerticalAlignment="Center" Margin="0,0,24,6" />
+                        <ui:FluentPinBox x:Name="PinInput"
+                                         Width="180"
+                                         Margin="0,0,12,6"
+                                         MaxLength="4"
+                                         PlaceholderText="PIN 码 4 位" />
+                        <ui:FluentButton Margin="0,0,0,6" Content="校验 PIN" Click="OnPinCheckClick" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、勾选 / 单选 / 开关 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="勾选 / 单选 / 开关" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentCheckBox(含三态) · FluentRadioButton · FluentToggleSwitch"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentCheckBox Content="启用通知" IsChecked="True" Margin="0,0,16,6" VerticalAlignment="Center" />
+                        <ui:FluentCheckBox x:Name="CheckTri" Content="三态" IsThreeState="True" Margin="0,0,8,6" VerticalAlignment="Center" Click="OnTriStateClick" />
+                        <ui:FluentLabel x:Name="CheckEchoLabel" Text="状态: 未选" VerticalAlignment="Center" Margin="0,0,24,6" />
+                        <ui:FluentRadioButton x:Name="RadioA" GroupName="Option" Content="选项 A" IsChecked="True" Margin="0,0,12,6" VerticalAlignment="Center" Checked="OnRadioChanged" />
+                        <ui:FluentRadioButton x:Name="RadioB" GroupName="Option" Content="选项 B" Margin="0,0,8,6" VerticalAlignment="Center" Checked="OnRadioChanged" />
+                        <ui:FluentLabel x:Name="RadioEchoLabel" Text="已选: 选项 A" VerticalAlignment="Center" Margin="0,0,24,6" />
+                        <!-- 深色开关从 BasicPage 移来；初始勾选与「视图」菜单同步在代码里做（Loaded 后取值，防回环） -->
+                        <ui:FluentToggleSwitch x:Name="DarkSwitch" Content="深色主题" VerticalAlignment="Center" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 五、评分 / 点赞 / 校验 -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="评分 / 点赞 / 校验" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentRatingControl · FluentThumbRate · FluentErrorProvider"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentRatingControl x:Name="Stars" Maximum="5" Value="3" Margin="0,0,8,6" VerticalAlignment="Center" ValueChanged="OnRatingChanged" />
+                        <ui:FluentLabel x:Name="RatingEchoLabel" Text="星级: 3" VerticalAlignment="Center" Margin="0,0,32,6" />
+                        <ui:FluentThumbRate x:Name="Thumb" Margin="0,0,8,6" VerticalAlignment="Center" ValueChanged="OnThumbChanged" />
+                        <ui:FluentLabel x:Name="ThumbEchoLabel" Text="点赞: 无" VerticalAlignment="Center" Margin="0,0,32,6" />
+                        <!-- 错误提示由代码里的 FluentErrorProvider 组件挂装饰器实现（库 API：SetError/ClearError） -->
+                        <ui:FluentTextBox x:Name="RequiredBox" Width="200" Margin="0,0,8,6" PlaceholderText="必填字段" TextChanged="OnRequiredChanged" />
+                        <ui:FluentLabel Text="清空即触发错误图标" UseSecondaryColor="True" VerticalAlignment="Center" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

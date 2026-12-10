@@ -1,0 +1,97 @@
+﻿<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.ThemePage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml">
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="1000" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="设置" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="FluentNavigationView 底部 Footer 导航项示例：全局设置页。"
+                            UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,4,0,16" />
+
+            <!-- 一、外观（蓝本 SettingsPage 第 1 节）：开关初始态在构造函数里按当前生效主题赋值，
+                 不在 XAML 里写 IsChecked，避免解析期触发 Checked 事件 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="外观" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="与顶部菜单「深色模式」双向同步" UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <ui:FluentToggleSwitch x:Name="DarkToggle" Content="深色主题" Width="140" HorizontalAlignment="Left"
+                                           Checked="OnDarkChecked" Unchecked="OnDarkUnchecked" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、系统入口（蓝本第 2 节；本页原有的托盘区块与它重复，已合并进来） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="系统入口" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentButton Content="注册托盘图标" Width="150" Margin="0,0,12,6" Click="OnTrayRegister" />
+                        <ui:FluentButton Content="打开标题栏演示窗" Appearance="Primary" Width="170" Margin="0,0,12,6" Click="OnOpenChrome" />
+                    </WrapPanel>
+                    <ui:FluentLabel Text="FluentNotifyIcon 由主窗口 RegisterTray 注册（含右键菜单），注销与气球提示同样走主窗口的方法。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,6,0,8" />
+                    <WrapPanel>
+                        <ui:FluentButton Content="注销托盘图标" Appearance="Caution" Margin="0,0,8,6" Click="OnTrayUnregister" />
+                        <ui:FluentButton Content="弹出气球提示" Appearance="Info" Margin="0,0,8,6" Click="OnTrayBalloon" />
+                        <ui:FluentLabel x:Name="TrayEchoLabel" Text="托盘:未注册" VerticalAlignment="Center" Margin="6,0,0,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、关于（蓝本第 3 节） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="关于" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="WpfUi.Common 1.0.0 · .NET Framework 4.6 · WPF Fluent Design 控件库"
+                                    UseSecondaryColor="False" TextWrapping="Wrap" Margin="0,10,0,4" />
+                    <ui:FluentLabel Text="本演示按控件种类分页，由库自身控件渲染（主题 / DPI 自适应）。"
+                                    UseSecondaryColor="False" TextWrapping="Wrap" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 以下三节是 WPF 库特有内容，蓝本没有对应区块，统一排在蓝本区块之后 -->
+
+            <!-- 四、三态主题切换 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="ApplicationThemeManager 主题切换" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="蓝本只有深浅两态；本库另有 System 跟随系统。调用 Apply(ApplicationTheme.Light/Dark/System) 切换全局配色，"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    <ui:FluentLabel Text="System 会跟随 Windows 深浅设置，改系统设置自动生效。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Content="Light" Margin="0,0,8,6" Click="OnThemeLight" />
+                        <ui:FluentButton Content="Dark" Appearance="Dark" Margin="0,0,8,6" Click="OnThemeDark" />
+                        <ui:FluentButton Content="System" Appearance="Info" Margin="0,0,8,6" Click="OnThemeSystem" />
+                        <ui:FluentLabel x:Name="ThemeEchoLabel" Text="当前:Light" VerticalAlignment="Center" Margin="6,0,0,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 五、强调色说明 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="强调色（AccentColor）说明" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="在「日期与选择」页的 ColorPicker 选色后即可实时改变全局强调色；"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,3,0,4" />
+                    <ui:FluentLabel Text="也可代码里调 ApplicationThemeManager.Apply(ApplicationThemeManager.CurrentTheme, color) 或直接 Apply(element) 局部换肤。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <ui:FluentLabel x:Name="AccentEchoLabel" Text="当前强调色：加载中…" Margin="0,0,0,8" />
+                    <ui:FluentButton Content="跳转至日期时间页取色" Appearance="Primary" HorizontalAlignment="Left" Click="OnGotoDateTime" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 六、窗口效果 -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentWindow 窗口效果（Mica / Acrylic / Tabbed）" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="蓝本的标题栏演示窗在「工具」菜单里；本库把它挂在「系统入口」，也可点这里的按钮打开，"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    <ui:FluentLabel Text="实时切换 WindowBackdrop、CornerPreference 与 ExtendsContentIntoTitleBar。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <ui:FluentButton Content="打开 Chrome 演示窗口" HorizontalAlignment="Left" Click="OnOpenChrome" />
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

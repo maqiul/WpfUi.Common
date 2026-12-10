@@ -1,0 +1,144 @@
+﻿<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.DateTimePage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml">
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="1000" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="日期与选择" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="日期、时间、日历与颜色选择器，下拉浮层与主题同步。"
+                            UseSecondaryColor="True"
+                            TextWrapping="Wrap"
+                            Margin="0,4,0,16" />
+
+            <!-- 一、日期 / 时间选择（蓝本 PickerPage s1：220 宽三件套，日期与时间各带回显） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="日期 / 时间选择" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentDatePicker · FluentCalendarDatePicker · FluentTimePicker" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentDatePicker x:Name="DatePick"
+                                             Width="220"
+                                             Margin="0,0,12,6"
+                                             VerticalAlignment="Center"
+                                             DateSelected="OnDateSelected" />
+                        <ui:FluentLabel x:Name="DateEchoLabel" Text="已选: —" VerticalAlignment="Center" Margin="0,0,24,6" />
+                        <!-- 蓝本此处日历日期选择器无回显事件，仅占位演示 -->
+                        <ui:FluentCalendarDatePicker x:Name="CalDatePick"
+                                                     Width="220"
+                                                     Margin="0,0,24,6"
+                                                     VerticalAlignment="Center"
+                                                     PlaceholderText="选择日期…" />
+                        <ui:FluentTimePicker x:Name="TimePick"
+                                             Width="220"
+                                             Margin="0,0,12,6"
+                                             VerticalAlignment="Center"
+                                             TimeSelected="OnTimeSelected" />
+                        <ui:FluentLabel x:Name="TimeEchoLabel" Text="已选: —" VerticalAlignment="Center" Margin="0,0,0,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、内嵌日历（蓝本 PickerPage s2：300x285 + 「日历选中」回显） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentCalendar（内嵌日历）" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="点选日期，月份可切换" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentCalendar x:Name="InlineCalendar"
+                                           Width="300"
+                                           Height="285"
+                                           Margin="0,0,12,0"
+                                           DateSelected="OnCalendarSelected" />
+                        <ui:FluentLabel x:Name="CalendarEchoLabel" Text="日历选中: —" Margin="0,120,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、取色器（蓝本 PickerPage s3：ColorChanged 只实时输出色块与 #RRGGBB，不动全局强调色） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentColorPicker" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="取色实时输出" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentColorPicker x:Name="AccentPicker"
+                                             Width="260"
+                                             Height="264"
+                                             Margin="0,0,12,6"
+                                             ColorChanged="OnColorEchoChanged" />
+                        <!-- 60x60 色块：初值与取色器默认色（红）一致，解析期事件被守卫跳过 -->
+                        <Border x:Name="ColorSwatch"
+                                Width="60"
+                                Height="60"
+                                Background="#FFFF0000"
+                                VerticalAlignment="Top"
+                                Margin="0,8,12,6" />
+                        <StackPanel VerticalAlignment="Top">
+                            <ui:FluentLabel x:Name="HexEchoLabel" Text="#FF0000" Margin="0,8,0,8" />
+                            <ui:FluentButton Margin="0,0,0,6"
+                                             HorizontalAlignment="Left"
+                                             Content="应用为全局强调色"
+                                             Click="OnApplyAccentClick" />
+                            <ui:FluentButton Margin="0,0,0,6"
+                                             HorizontalAlignment="Left"
+                                             Content="恢复系统强调色"
+                                             Icon="ArrowReset20"
+                                             Click="OnAccentResetClick" />
+                            <ui:FluentLabel Text="取色只回显色块与 #RRGGBB；点「应用为全局强调色」才会调 ApplicationThemeManager.Apply 换肤。"
+                                            UseSecondaryColor="True"
+                                            TextWrapping="Wrap"
+                                            MaxWidth="260" />
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、日历时钟组合（WPF 库扩展区块，蓝本没有，保留在页面末尾） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentCalendarWithClock" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="SelectedDateTime 依赖属性为只读注册，对外走 CLR 属性赋值 + Confirmed/Cancelled 事件。"
+                                    UseSecondaryColor="True"
+                                    TextWrapping="Wrap"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentCalendarWithClock x:Name="DateTimeCombo"
+                                                    ShowClock="True"
+                                                    ShowConfirmButtons="True"
+                                                    ConfirmText="确定"
+                                                    CancelText="取消"
+                                                    Confirmed="OnDateTimeConfirmed"
+                                                    VerticalAlignment="Top" />
+                        <ui:FluentLabel x:Name="ComboEchoLabel" Text="组合:待确认" VerticalAlignment="Top" Margin="16,12,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 五、时钟（WPF 库扩展区块，保留在页面末尾） -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentClock · FluentFlipClock" FontSize="14" UseSecondaryColor="False" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentClock x:Name="AnalogClock"
+                                        Width="180"
+                                        Height="200"
+                                        Margin="0,0,16,6"
+                                        UseSystemTime="True"
+                                        ShowSeconds="True"
+                                        ShowDigital="True"
+                                        Is24Hour="True" />
+                        <ui:FluentFlipClock x:Name="FlipClock"
+                                            Margin="0,0,16,6"
+                                            UseSystemTime="True"
+                                            ShowSeconds="True"
+                                            Is24Hour="True" />
+                        <StackPanel VerticalAlignment="Center">
+                            <ui:FluentLabel Text="UseSystemTime=False 后可手动设 Time（DateTime）" UseSecondaryColor="True" Margin="0,0,0,8" TextWrapping="Wrap" MaxWidth="200" />
+                            <ui:FluentButton HorizontalAlignment="Left" Content="设为 12:00" Click="OnClockNoonClick" />
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

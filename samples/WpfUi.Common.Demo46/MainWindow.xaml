@@ -1,0 +1,161 @@
+<ui:FluentWindow x:Class="WpfUi.Common.Demo46.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+                 xmlns:pages="clr-namespace:WpfUi.Common.Demo46.Pages"
+                 Title="WpfUi.Common Demo · .NET Framework 4.6"
+                 Width="1200"
+                 Height="800"
+                 WindowBackdrop="Mica"
+                 ExtendsContentIntoTitleBar="True">
+
+    <Window.Resources>
+        <!-- 托盘图标：FluentNotifyIcon 是组件而非视觉元素，放在资源区声明（资源区 x:Name 不生成字段，用 x:Key + Resources 查找）；
+             图标位图与 Register 在 code-behind 的 Loaded 里完成 -->
+        <ui:FluentNotifyIcon x:Key="TrayIcon"
+                             TooltipText="WpfUi.Common Demo46 托盘图标"
+                             LeftClick="OnTrayLeftClick">
+            <ui:FluentNotifyIcon.Menu>
+                <ui:FluentContextMenu>
+                    <ui:FluentMenuItem Header="显示主窗口" Click="OnTrayShowWindow">
+                        <ui:FluentMenuItem.Icon>
+                            <ui:SymbolIcon Symbol="Window24" Width="16" Height="16" />
+                        </ui:FluentMenuItem.Icon>
+                    </ui:FluentMenuItem>
+                    <ui:FluentMenuItem Header="弹出气球提示" Click="OnTrayBalloonClick">
+                        <ui:FluentMenuItem.Icon>
+                            <ui:SymbolIcon Symbol="Chat24" Width="16" Height="16" />
+                        </ui:FluentMenuItem.Icon>
+                    </ui:FluentMenuItem>
+                    <Separator />
+                    <ui:FluentMenuItem Header="退出程序" Click="OnTrayExitClick" InputGestureText="Alt+F4" />
+                </ui:FluentContextMenu>
+            </ui:FluentNotifyIcon.Menu>
+        </ui:FluentNotifyIcon>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题栏：ExtendsContentIntoTitleBar=True 时由 FluentTitleBar 承担绘制 -->
+        <ui:FluentTitleBar Grid.Row="0"
+                           Title="WpfUi.Common Demo · .NET Framework 4.6"
+                           Icon="Apps24"
+                           ShowHelpButton="True"
+                           HelpButtonClick="OnTitleBarHelp" />
+
+        <!-- 菜单栏：与蓝本一致，只有「视图 / 工具 / 帮助」三组；
+             图标用原生 Icon 属性放现成的 IconElement -->
+        <ui:FluentMenu Grid.Row="1">
+            <ui:FluentMenuItem Header="视图(_V)">
+                <ui:FluentMenuItem Header="基础控件" Tag="{x:Type pages:BasicPage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="输入控件" Tag="{x:Type pages:InputPage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="列表与数据" Tag="{x:Type pages:DataPage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="导航与容器" Tag="{x:Type pages:ContainersPage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="日期与选择" Tag="{x:Type pages:DateTimePage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="反馈与通知" Tag="{x:Type pages:FeedbackPage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="对话框与菜单" Tag="{x:Type pages:DialogPage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="代码与滚动" Tag="{x:Type pages:CodePage}" Click="OnMenuGotoPage" />
+                <Separator />
+                <ui:FluentMenuItem x:Name="MenuDark"
+                                   Header="深色模式"
+                                   InputGestureText="Ctrl+D"
+                                   IsCheckable="True"
+                                   Checked="OnMenuDarkChecked"
+                                   Unchecked="OnMenuDarkUnchecked" />
+            </ui:FluentMenuItem>
+
+            <ui:FluentMenuItem Header="工具(_T)">
+                <ui:FluentMenuItem Header="标题栏演示窗" Click="OnMenuChrome" />
+                <ui:FluentMenuItem Header="注册托盘图标" Click="OnMenuTray" />
+                <ui:FluentMenuItem Header="加载遮罩（2 秒）" Click="OnMenuLoading" />
+            </ui:FluentMenuItem>
+
+            <ui:FluentMenuItem Header="帮助(_H)">
+                <ui:FluentMenuItem Header="关于 WpfUi.Common" Click="OnMenuAbout" />
+            </ui:FluentMenuItem>
+        </ui:FluentMenu>
+
+        <!-- 工具栏：条目变窄放不下时自动折进右侧溢出按钮（..），可拖动窗口宽度验证 -->
+        <ui:FluentToolBar Grid.Row="2"
+                          Margin="12,4,12,4"
+                          IsOverflowEnabled="True"
+                          ItemClick="OnToolItemClick">
+            <ui:FluentToolBarButton Content="新建" Icon="Add20" />
+            <ui:FluentToolBarButton Content="打开" Icon="FolderOpen24" />
+            <ui:FluentToolBarButton Content="保存" Icon="Save24" />
+            <ui:FluentToolBarSeparator />
+            <ui:FluentToolBarLabel Text="缩放:" />
+            <ui:FluentToolBarToggleButton Content="100%" />
+            <ui:FluentToolBarToggleButton Content="适应窗口" />
+            <ui:FluentToolBarSeparator />
+            <ui:FluentToolBarSplitButton Content="发送" Icon="Send24">
+                <ui:FluentToolBarSplitButton.Flyout>
+                    <ui:FluentCard Padding="12">
+                        <StackPanel>
+                            <ui:FluentLabel Text="工具栏拆分按钮的浮层内容" />
+                            <ui:FluentButton Margin="0,8,0,0"
+                                             HorizontalAlignment="Left"
+                                             Appearance="Primary"
+                                             Content="立即发送" />
+                        </StackPanel>
+                    </ui:FluentCard>
+                </ui:FluentToolBarSplitButton.Flyout>
+            </ui:FluentToolBarSplitButton>
+            <ui:FluentToolBarButton Content="刷新" Icon="ArrowReset20" />
+            <ui:FluentToolBarButton Content="搜索" Icon="Search24" />
+            <ui:FluentToolBarButton Content="筛选" Icon="Filter24" />
+        </ui:FluentToolBar>
+
+        <!-- 主体导航：Items 为只读依赖属性集合，XAML 子元素直接填充；
+             FooterItems 钉在导航栏底部 -->
+        <ui:FluentNavigationView x:Name="NavView"
+                                 Grid.Row="3"
+                                 Margin="12,0,12,8"
+                                 PaneDisplayMode="Left"
+                                 IsBackButtonVisible="True"
+                                 SelectionChanged="OnNavSelectionChanged">
+            <ui:FluentNavigationView.Items>
+                <ui:NavigationViewItemHeader Content="控件分区" />
+                <ui:NavigationViewItem Content="基础控件" Icon="Apps24" TargetPageType="{x:Type pages:BasicPage}" />
+                <ui:NavigationViewItem Content="输入控件" Icon="ClipboardTextLtr24" TargetPageType="{x:Type pages:InputPage}" />
+                <ui:NavigationViewItem Content="列表与数据" Icon="DataUsageToolbox24" TargetPageType="{x:Type pages:DataPage}" />
+                <ui:NavigationViewItem Content="导航与容器" Icon="WindowApps24" TargetPageType="{x:Type pages:ContainersPage}" />
+                <ui:NavigationViewItem Content="日期与选择" Icon="CalendarDay16" TargetPageType="{x:Type pages:DateTimePage}" />
+                <ui:NavigationViewItem Content="反馈与通知" Icon="Alert24" TargetPageType="{x:Type pages:FeedbackPage}" />
+                <ui:NavigationViewItem Content="对话框与菜单" Icon="Document24" TargetPageType="{x:Type pages:DialogPage}" />
+                <ui:NavigationViewItem Content="代码与滚动" Icon="Code24" TargetPageType="{x:Type pages:CodePage}" />
+                <ui:NavigationViewItemSeparator />
+            </ui:FluentNavigationView.Items>
+            <ui:FluentNavigationView.FooterItems>
+                <ui:NavigationViewItem Content="设置" Icon="Settings24" TargetPageType="{x:Type pages:ThemePage}" />
+            </ui:FluentNavigationView.FooterItems>
+        </ui:FluentNavigationView>
+
+        <!-- 状态栏：IsSpring 项占满剩余宽度，末尾带进度条与可交互项 -->
+        <ui:FluentStatusStrip Grid.Row="4"
+                              ShowItemToolTips="True"
+                              SizingGrip="True"
+                              ItemClick="OnStatusBarItemClick">
+            <ui:FluentStatusStripItem x:Name="StatusPageItem" Content="基础控件" />
+            <ui:FluentStatusStripItem Content="WpfUi.Common 1.0.0 · 包引用演示 · NuGet 本体验证"
+                                      IsSpring="True"
+                                      ToolTipText="当前构建引用的 WpfUi.Common 包版本" />
+            <ui:FluentStatusStripItem>
+                <ui:FluentProgressBar Width="120"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="68" />
+            </ui:FluentStatusStripItem>
+            <ui:FluentStatusStripItem x:Name="StatusToolItem"
+                                      Content="工具栏:就绪"
+                                      ToolTipText="点击切换同步状态" />
+        </ui:FluentStatusStrip>
+    </Grid>
+</ui:FluentWindow>

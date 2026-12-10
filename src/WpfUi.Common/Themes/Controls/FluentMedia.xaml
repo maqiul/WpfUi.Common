@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      媒体 / 展示类控件的样式：四个控件全部是 OnRender 自绘（对齐蓝本的 GDI+ 整块绘制），
+      这里不铺模板，只登记默认尺寸约束、光标与键盘焦点框。
+      取色全在代码里走 ApplicationThemeManager.Palette 令牌，切主题自动重绘。
+    -->
+
+    <!-- ==================== 前后对比滑块 ==================== -->
+
+    <!-- 蓝本默认 Size 320x200 与 Cursor.SizeWE；无约束时的自然尺寸由 MeasureOverride 给出 -->
+    <Style TargetType="{x:Type ui:FluentCompareSlider}">
+        <Setter Property="MinWidth" Value="120" />
+        <Setter Property="MinHeight" Value="80" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Cursor" Value="SizeWE" />
+    </Style>
+
+    <!-- ==================== 预览拖动滑块 ==================== -->
+
+    <!-- 蓝本默认 Size 320x200 与 Cursor.Hand；预览浮窗在代码里惰性创建 -->
+    <Style TargetType="{x:Type ui:FluentPreviewSlider}">
+        <Setter Property="MinWidth" Value="120" />
+        <Setter Property="MinHeight" Value="80" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+
+    <!-- ==================== 动图宿主 ==================== -->
+
+    <!-- 蓝本 TabStop=false 且不可选中：Focusable 在构造函数里关掉，这里只留尺寸与铺排约束 -->
+    <Style TargetType="{x:Type ui:FluentGifImage}">
+        <Setter Property="MinWidth" Value="16" />
+        <Setter Property="MinHeight" Value="16" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!-- ==================== 聊天气泡 ==================== -->
+
+    <!-- 蓝本是 AutoSize 自绘气泡：期望尺寸全部出自 MeasureOverride，样式不加任何硬底色 -->
+    <Style TargetType="{x:Type ui:FluentChatBubble}">
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+</ResourceDictionary>

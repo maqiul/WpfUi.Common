@@ -1,0 +1,173 @@
+<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.DataPage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+               xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="1000" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="列表与数据" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="经典集合控件与数据网格；ListView 多列、GridView 磁贴、TreeGrid 树形表格。"
+                            UseSecondaryColor="True"
+                            TextWrapping="Wrap"
+                            Margin="0,4,0,16" />
+
+            <!-- 一、单选列表 + 三态复选列表（蓝本 ListPage s1；默认选中/默认勾选在 code-behind 设置，避免解析期事件） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentListBox / FluentCheckedListBox" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="单选列表 · 三态复选列表" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentListBox x:Name="CityList"
+                                          Width="210"
+                                          Height="150"
+                                          Margin="0,0,12,0"
+                                          ItemsSource="{Binding CityNames}"
+                                          SelectionChanged="OnCityListChanged" />
+                        <ui:FluentLabel x:Name="CityEchoLabel" Text="已选: —" Margin="0,60,24,0" />
+                        <ui:FluentCheckedListBox x:Name="Checks"
+                                                 Width="210"
+                                                 Height="150"
+                                                 ThreeState="True">
+                            <sys:String>设计器</sys:String>
+                            <sys:String>工具箱</sys:String>
+                            <sys:String>数据绑定</sys:String>
+                        </ui:FluentCheckedListBox>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、详情视图（蓝本 ListPage s2；WPF 无 SubItemSelector，用原生 GridView 列定义 + ItemsSource 等效） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentListView（详情视图）" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="Columns（原生 GridView 列）+ ItemsSource 绑定渲染多列" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentListView x:Name="DetailList"
+                                       Width="360"
+                                       Height="150"
+                                       Margin="0,10,0,0"
+                                       ItemsSource="{Binding CityRows}">
+                        <ui:FluentListView.View>
+                            <GridView>
+                                <GridViewColumn Header="城市" Width="140" DisplayMemberBinding="{Binding Name}" />
+                                <GridViewColumn Header="代码" Width="90" DisplayMemberBinding="{Binding Code}" />
+                            </GridView>
+                        </ui:FluentListView.View>
+                    </ui:FluentListView>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、树结构（蓝本 ListPage s3；蓝本 RootNodes 在 WPF 对应 ItemsSource 挂 FluentTreeNode 集合） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentTreeView" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="树结构（首个根节点默认展开）" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentTreeView x:Name="RegionTree"
+                                       Width="280"
+                                       Height="150"
+                                       Margin="0,10,0,0"
+                                       ItemsSource="{Binding RegionNodes}" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、磁贴（蓝本 ListPage s4：TileSize 84x60 + IconSelector，点击选择） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentGridView（磁贴）" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="磁贴尺寸 + 图标选择器，点击选择" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentGridView x:Name="Tiles"
+                                           Width="360"
+                                           Height="150"
+                                           Margin="0,0,12,0"
+                                           TileSize="84,60"
+                                           Spacing="8"
+                                           ItemClicked="OnTileClicked" />
+                        <ui:FluentLabel x:Name="TileEchoLabel" Text="点击磁贴选择" Margin="0,60,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 五、表格（蓝本 ListPage s5；蓝本 DataTable+DataSource 在 WPF 用 DataGrid 列绑定等效） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentDataGrid" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="表格直接绑定数据源" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentDataGrid x:Name="Records"
+                                       Width="560"
+                                       Height="190"
+                                       Margin="0,10,0,0"
+                                       AutoGenerateColumns="False"
+                                       CanUserAddRows="False"
+                                       IsReadOnly="True"
+                                       HeadersVisibility="Column"
+                                       ItemsSource="{Binding CityRows}">
+                        <ui:FluentDataGrid.Columns>
+                            <DataGridTextColumn Header="城市" Binding="{Binding Name}" Width="100" />
+                            <DataGridTextColumn Header="代码" Binding="{Binding Code}" Width="70" />
+                            <DataGridTextColumn Header="人口(百万)" Binding="{Binding Population}" Width="100" />
+                        </ui:FluentDataGrid.Columns>
+                    </ui:FluentDataGrid>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 六、树形表格（蓝本 ListPage s6：名称200 / 类型(填充) / 大小80） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentTreeGrid" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="↑/↓ 选择，←/→ 展开收起" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentTreeGrid x:Name="TreeGrid" Width="560" Height="170" Margin="0,10,0,0">
+                        <ui:FluentTreeGrid.Columns>
+                            <ui:FluentTreeGridColumn Title="名称" Width="200" />
+                            <ui:FluentTreeGridColumn Title="类型" Width="0" />
+                            <ui:FluentTreeGridColumn Title="大小" Width="80" />
+                        </ui:FluentTreeGrid.Columns>
+                    </ui:FluentTreeGrid>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 七、穿梭框（WPF 库扩展区块，蓝本没有，保留在页面末尾） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentTransfer（穿梭框）" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="SourceItems / TargetItems 在 code-behind 赋 ObservableCollection&lt;string&gt;；也可点按钮调 MoveSelected / MoveAll。"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <ui:FluentTransfer x:Name="Shuttle"
+                                       Height="220"
+                                       SourceTitle="可选城市"
+                                       TargetTitle="已选城市"
+                                       CanMultipleSelect="True"
+                                       Transferred="OnTransferChanged" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:FluentButton Margin="0,0,8,0" Content="移动选中" Click="OnMoveSelectedClick" />
+                        <ui:FluentButton Margin="0,0,8,0" Content="全部移回" Click="OnMoveAllBackClick" />
+                        <ui:FluentLabel x:Name="TransferEchoLabel" Text="右侧:1 项" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 八、分页与属性网格（WPF 库扩展区块，保留在页面末尾） -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentPagination · FluentPropertyGrid" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentPagination x:Name="Pager"
+                                         Margin="0,10,0,10"
+                                         HorizontalAlignment="Left"
+                                         DataCount="137"
+                                         PageSize="10"
+                                         PageIndex="1"
+                                         MaxPageButtons="5"
+                                         ShowSummary="True"
+                                         PageIndexChanged="OnPageIndexChanged" />
+                    <ui:FluentLabel x:Name="PagerEchoLabel" UseSecondaryColor="True" Margin="0,0,0,10" Text="当前页:1 / 14" />
+                    <ui:FluentSeparator Margin="0,0,0,10" />
+                    <ui:FluentPropertyGrid x:Name="Props"
+                                           Height="260"
+                                           SortMode="Categorized"
+                                           PropertyChanged="OnPropertyGridChanged" />
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

@@ -1,0 +1,212 @@
+# WpfUi.Common
+
+把 Fluent Design（Windows 11 / WinUI 3 风格）完整带进 WPF 的控件库。
+纯 C# + XAML 实现，不依赖第三方 UI 框架，图标字体内嵌，开箱即用。
+
+控件目录、交互语义与设计令牌全部对齐同一作者的 WinForms 库
+[WinformUi](https://github.com/maqiul/WinformUi)，因此两套 UI 可以共用一份设计规范与手册结构；
+WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Control` + 样式模板、绑定沿用 WPF 原生语义）。
+
+- 浅色 / 深色 / 跟随系统三种主题，全局一键切换，所有控件自动换肤
+- 读取 Windows 系统强调色，也可自定义强调色；令牌表由脚本从 WinformUi 同款调色板生成
+- `FluentWindow` 自带 Mica / Acrylic / Tabbed 系统背景、DWM 圆角、自定义标题栏与内容延伸到标题栏
+- 内嵌 Fluent System Icons 图标字体（`SymbolRegular` / `SymbolFilled` 各 9000+ 枚枚举）
+- 矢量渲染天然高 DPI 清晰；度量、圆角、动画时长统一走 `FluentMetrics`
+- 列表 / 下拉 / 树等控件支持 WPF 原生数据绑定（`ItemsSource` + `DisplayMemberPath` / `SelectedValuePath`），
+  并对齐蓝本的 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 兼容写法
+- 属性网格按 `Fluent UI` / `Behavior` / `Data` 分类，集合类属性提供集合编辑器智能标记，
+  工具箱与 IntelliSense 体验与原生控件同款
+- 附带 Gallery 演示程序，覆盖全部控件与两种主题；另有一套无界面冒烟自检
+
+## 文档索引
+
+完整参考手册在 [docs/](docs/)（随 NuGet 包一并分发）。每个控件含属性表（类型 / 默认值 / 说明）、
+事件、可编译示例与使用备注。
+
+| 文档 | 内容 |
+| --- | --- |
+| [控件·按钮与基础](docs/controls-buttons.md) | Button / HyperlinkButton / ToggleButton / ToggleSwitch / SplitButton / DropDownButton / ButtonGroup / ProgressButton / Label / Separator / Shield / GotoTop / Anchor / Tag |
+| [控件·输入](docs/controls-inputs.md) | TextBox / PasswordBox / MaskedTextBox / RichTextBox / NumberBox / SearchBar / AutoSuggestBox / ComboBox / CheckComboBox / PinBox / Slider / RangeSlider / TimeBar / CheckBox / RadioButton |
+| [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock |
+| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid |
+| [控件·导航](docs/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame |
+| [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc |
+| [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble |
+| [控件·对话框与弹出](docs/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost |
+| [控件·菜单与功能区](docs/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon |
+| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate |
+| [窗口](docs/window.md) | FluentWindow、标题栏、Mica / Acrylic / Tabbed 背景与回退、DWM 圆角与描边 |
+| [主题系统](docs/theming.md) | 主题 API、完整设计令牌表、强调色派生、字体排印、自定义控件接入 |
+
+## 支持平台
+
+| 目标框架 | 说明 |
+| --- | --- |
+| `net46` | .NET Framework 4.6 及以上（4.6.1 / 4.6.2 / 4.7.x / 4.8.x 均取此资产） |
+| `net6.0-windows` | .NET 6 |
+| `net8.0-windows` | .NET 8 |
+| `net10.0-windows` | .NET 10 |
+
+操作系统：Windows 10 及以上可正常运行。Mica / Acrylic / Tabbed 系统背景为可选项
+（`WindowBackdrop`，需要 Windows 11 22H2+），低版本自动回退纯色背景且不抛异常。
+
+## 快速开始
+
+### 安装
+
+```bash
+dotnet add package WpfUi.Common
+```
+
+### 声明资源字典
+
+在 `App.xaml` 里合并主题令牌字典与控件样式字典——这是接入本库所需的全部声明：
+
+```xml
+<Application x:Class="MyApp.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Light" />
+                <ui:ControlsDictionary />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
+```
+
+XAML 命名空间统一为 `http://schemas.wpfui-common/2026/xaml`，等价于
+`clr-namespace:WpfUi.Common.Controls;assembly=WpfUi.Common`。
+
+### 写第一个界面
+
+```xml
+<ui:FluentWindow x:Class="MyApp.MainWindow"
+                 xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+                 Title="示例"
+                 Width="800" Height="600"
+                 WindowBackdrop="Mica"
+                 ExtendsContentIntoTitleBar="True">
+    <StackPanel Margin="24">
+        <ui:FluentLabel Text="欢迎使用 WpfUi.Common" FontSize="20" UseSecondaryColor="False" />
+        <ui:FluentTextBox x:Name="Input" Margin="0,12,0,0" PlaceholderText="输入点什么" />
+        <ui:FluentButton x:Name="Action"
+                         Margin="0,12,0,0"
+                         HorizontalAlignment="Left"
+                         Appearance="Primary"
+                         Content="确定"
+                         Icon="Send24"
+                         Click="OnAction" />
+    </StackPanel>
+</ui:FluentWindow>
+```
+
+### 切换主题
+
+```csharp
+using WpfUi.Common.Theming;
+
+// 浅色 / 深色 / 跟随系统
+ApplicationThemeManager.Apply(ApplicationTheme.Dark);
+ApplicationThemeManager.ApplySystemTheme();
+
+// 自定义强调色（不读系统设置时）
+ApplicationThemeManager.Apply(ApplicationTheme.Light, Color.FromRgb(0, 153, 188));
+
+// 只想给某个局部作用域换肤：把令牌并进该元素的资源字典
+ApplicationThemeManager.Apply(myUserControl);
+
+// 订阅换肤通知
+ApplicationThemeManager.ThemeChanged += (s, e) => { /* 重绘自绘内容 */ };
+```
+
+`ThemesDictionary Theme="..."` 与 `ApplicationThemeManager.Apply(...)` 是同一套状态，
+后者会覆盖前者；运行时切换后所有控件（含自绘控件）立即跟上。
+
+### 用图标
+
+内嵌 Fluent System Icons 字体，`SymbolRegular` / `SymbolFilled` 两枚枚举各 9000+ 成员：
+
+```xml
+<ui:SymbolIcon Symbol="WifiWarning24" Width="20" Height="20" />
+<ui:FluentIcon Symbol="Delete24" Width="20" Height="20" />
+<ui:FluentButton Content="删除" Icon="Delete24" Appearance="Danger" />
+```
+
+```csharp
+using WpfUi.Common.Controls;
+
+SymbolIcon icon = new SymbolIcon { Symbol = SymbolRegular.Play24 };
+char glyph = SymbolRegular.Play24.GetGlyph();     // 字形字符（SymbolExtensions 扩展方法）
+string name = SymbolRegular.Play24.GetString();   // 枚举名
+SymbolFilled filled = SymbolRegular.Play24.Swap();
+```
+
+## 控件总览
+
+| 分类 | 控件 |
+| --- | --- |
+| 按钮与基础 | `FluentButton` `FluentHyperlinkButton` `FluentToggleButton` `FluentToggleSwitch` `FluentSplitButton` `FluentDropDownButton` `FluentButtonGroup` `FluentProgressButton` `FluentLabel` `FluentSeparator` `FluentShield` `FluentGotoTop` `FluentAnchor` `FluentTag` `FluentTagContainer` |
+| 输入 | `FluentTextBox` `FluentPasswordBox` `FluentMaskedTextBox` `FluentRichTextBox` `FluentNumberBox` `FluentSearchBar` `FluentAutoSuggestBox` `FluentComboBox` `FluentCheckComboBox` `FluentPinBox` `FluentSlider` `FluentRangeSlider` `FluentTimeBar` `FluentCheckBox` `FluentRadioButton` |
+| 日期时间与颜色 | `FluentCalendar` `FluentCalendarDatePicker` `FluentDatePicker` `FluentTimePicker` `FluentCalendarWithClock` `FluentColorPicker` `FluentClock` `FluentFlipClock` |
+| 集合与数据 | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` |
+| 导航 | `FluentNavigationView` `FluentTabControl` `FluentTabView` `FluentBreadcrumbBar` `FluentPage` `FluentFrame` |
+| 布局与容器 | `FluentCard` `FluentCardAction` `FluentCardColor` `FluentCardExpander` `FluentExpander` `FluentElementGroup` `FluentWatermark` `FluentClientAreaBorder` `FluentStatusStrip` `FluentSplitContainer` `FluentFlexPanel` `FluentRelativePanel` `FluentCirclePanel` `FluentHoneycombPanel` `FluentWaterfallPanel` `FluentUniformGrid` `FluentWrapPanel` `FluentArc` |
+| 进度与反馈 | `FluentProgressBar` `FluentProgressRing` `FluentStepBar` `FluentInfoBar` `FluentBadge` `FluentInfoBadge` `FluentSnackbar` `FluentErrorProvider` `FluentLoadingScreen` `FluentTaskbarProgress` `FluentChatBubble` |
+| 对话框与弹出 | `FluentMessageBox` `FluentContentDialog` `FluentFlyout` `FluentPopup` `FluentDropDownList` `FluentToast` `FluentDrawer` |
+| 菜单与功能区 | `FluentMenu` `FluentContextMenu` `FluentMenuItem` `FluentToolBar` `FluentRibbon` |
+| 小组件与展示 | `FluentIcon` `SymbolIcon` `FontIcon` `ImageIcon` `FluentCodeBlock` `FluentScrollBar` `FluentScrollViewer` `FluentCarousel` `FluentTransitioningContentControl` `FluentCoverView` `FluentCoverFlow` `FluentGifImage` `FluentCompareSlider` `FluentPreviewSlider` `FluentNotifyIcon` `FluentRatingControl` `FluentThumbRate` |
+| 窗口 | `FluentWindow` `FluentTitleBar` `FluentCaptionButton` |
+
+外观统一由 `ControlAppearance`（`Default` / `Primary` / `Secondary` / `Danger` 等）与
+`IAppearanceControl` / `IIconControl` 接口驱动，自研控件实现同名接口即可复用整套取色逻辑。
+
+## 目录结构
+
+```
+src/WpfUi.Common/          库本体
+  Controls/<分类>/          控件实现（一个分类一个目录，命名空间统一 WpfUi.Common.Controls）
+  Themes/Controls/*.xaml    每个分类一份样式字典，由 Themes/Controls.xaml 汇总
+  Theming/                  主题管理器、调色板、度量、排印、绘制辅助、窗口效果
+  Markup/                   ThemesDictionary / ControlsDictionary / 图标标记扩展
+  Interop/                  DWM、任务栏、Shell 等 Win32 互操作
+  Resources/Fonts/          内嵌的 Fluent System Icons 字体
+samples/WpfUi.Common.Gallery   控件总览演示程序（含浅/深两套主题）
+samples/WpfUi.Common.Demo      最小接入示例（项目引用）
+samples/WpfUi.Common.Demo46    net46 完整示例，同时充当包本体验收工程（NuGet 包引用）
+tests/WpfUi.Common.Smoke       无界面冒烟自检（STA 线程实例化 + 像素断言）
+docs/                        中文参考手册
+tools/                       调色板与图标枚举生成脚本
+```
+
+## 从源码构建
+
+```bash
+dotnet build WpfUi.Common.slnx -c Release
+dotnet run --project tests/WpfUi.Common.Smoke      # 冒烟自检，退出码非 0 即失败
+dotnet run --project samples/WpfUi.Common.Gallery   # 控件总览
+```
+
+`WpfUi.Common.slnx` 里的 `samples/WpfUi.Common.Demo46` 用 `PackageReference` 引 `WpfUi.Common 1.0.0`
+（不是项目引用），目的是让示例顺带验收发布出去的包本体，还原源由它自己的 `nuget.config` 指到
+`src/WpfUi.Common/bin/Release`。因此**干净克隆要先打包再编总解决方案**：
+
+```bash
+dotnet pack src/WpfUi.Common -c Release
+dotnet build WpfUi.Common.slnx -c Release
+```
+
+只想改库、不想每次打包，就单独编 `dotnet build src/WpfUi.Common -c Release`，或用它自带的
+`samples/WpfUi.Common.Demo46/WpfUi.Common.Demo46.slnx`（同样需要先有包）。
+
+多目标构建需要对应版本的 .NET SDK（`net46` 需要 .NET Framework 参考程序集，
+`Microsoft.NETFramework.ReferenceAssemblies` 已在工程里按条件引用）。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。内嵌字体与参考实现的来源与授权见
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。

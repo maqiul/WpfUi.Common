@@ -1,0 +1,179 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls"
+                    xmlns:theming="clr-namespace:WpfUi.Common.Theming">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      标签芯片。取色不逐状态写触发器：AppearanceBehavior.ApplyAppearance 会把
+      Background / Foreground / BorderBrush 按「外观 × 悬停 / 禁用」就地换成令牌资源引用，
+      九种外观共用一份模板。ContentControl 没有 IsPressed，按下态由代码里的只读
+      IsPressed 驱动一层半透明蒙版（ControlAltFillQuarternaryBrush 在深浅色主题都看得见）。
+    -->
+
+    <!-- 「×」热区：18×18 圆角小块，颜色跟随芯片文字，故不锁死令牌 -->
+    <Style x:Key="UiTagRemoveButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="Width" Value="{x:Static ui:FluentTag.RemoveButtonWidth}" />
+        <Setter Property="Height" Value="{x:Static ui:FluentTag.RemoveButtonWidth}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="Pill"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{DynamicResource ControlSmallCornerRadius}"
+                            SnapsToDevicePixels="True">
+                        <TextBlock x:Name="Glyph"
+                                   Text="&#xF36A;"
+                                   FontFamily="{DynamicResource FluentSystemIcons}"
+                                   FontSize="12"
+                                   Opacity="0.72"
+                                   IsHitTestVisible="False"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+                            <Setter TargetName="Glyph" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SubtleFillTertiaryBrush}" />
+                            <Setter TargetName="Glyph" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Glyph" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentTag}">
+        <Setter Property="theming:AppearanceBehavior.ApplyAppearance" Value="True" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource ControlBorderThickness}" />
+        <Setter Property="MinHeight" Value="{x:Static ui:FluentTag.TagHeight}" />
+        <Setter Property="Padding" Value="8,0,2,0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentTag}">
+                    <!-- CornerRadius 在 C# 侧是 double，Border 要的是结构体，故绑派生的 SurfaceCornerRadius -->
+                    <Border x:Name="Surface"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{Binding SurfaceCornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border x:Name="PressOverlay"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="3"
+                                    Background="{DynamicResource ControlAltFillQuarternaryBrush}"
+                                    CornerRadius="{Binding SurfaceCornerRadius, RelativeSource={RelativeSource TemplatedParent}}"
+                                    Visibility="Collapsed"
+                                    IsHitTestVisible="False" />
+
+                            <ContentPresenter x:Name="IconSite"
+                                              Grid.Column="0"
+                                              Content="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}"
+                                              VerticalAlignment="Center"
+                                              Style="{StaticResource UiIconPresenterStyle}" />
+
+                            <!-- ContentSource 默认就是 Content，不必显式绑定；有图标时才留 4 DIP 间距 -->
+                            <ContentPresenter x:Name="TextSite"
+                                              Grid.Column="1"
+                                              Margin="4,0,0,0"
+                                              ContentSource="Content"
+                                              VerticalAlignment="Center" />
+
+                            <Button x:Name="PART_RemoveButton"
+                                    Grid.Column="2"
+                                    Style="{StaticResource UiTagRemoveButtonStyle}"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Visibility, ElementName=IconSite}" Value="Collapsed">
+                            <Setter TargetName="TextSite" Property="Margin" Value="0" />
+                        </DataTrigger>
+                        <Trigger Property="CanRemove" Value="False">
+                            <Setter TargetName="PART_RemoveButton" Property="Visibility" Value="Collapsed" />
+                            <Setter Property="Padding" Value="8,0,8,0" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="PressOverlay" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="PART_RemoveButton" Property="IsHitTestVisible" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+      换行面板参数由容器下发：ItemsPanel 里的元素挂在容器之下，FindAncestor 走可视树可达。
+      OverflowElement 是容器自用的「+N」芯片，面板据此让位并回填 HiddenCount。
+    -->
+    <ItemsPanelTemplate x:Key="UiTagPanelTemplate">
+        <ui:FluentTagPanel Gap="{Binding Gap, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ui:FluentTagContainer}}}"
+                           MaxRows="{Binding MaxRows, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ui:FluentTagContainer}}}"
+                           IsExpanded="{Binding IsOverflowExpanded, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ui:FluentTagContainer}}}"
+                           OverflowElement="{Binding OverflowTag, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ui:FluentTagContainer}}}" />
+    </ItemsPanelTemplate>
+
+    <Style TargetType="{x:Type ui:FluentTagContainer}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentTagContainer}">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <ItemsControl x:Name="PART_Host"
+                                      Focusable="False"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Top"
+                                      ItemsSource="{Binding LayoutItems, RelativeSource={RelativeSource TemplatedParent}}"
+                                      ItemsPanel="{StaticResource UiTagPanelTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

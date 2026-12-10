@@ -1,0 +1,188 @@
+﻿<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.DialogPage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml">
+
+    <ui:FluentPage.Resources>
+
+        <!-- 弹出层：ShowBelow 锚定在按钮下方（库内特有控件，蓝本无对应物） -->
+        <ui:FluentPopup x:Key="DemoPopup" Width="240">
+            <ui:FluentCard Padding="12">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentPopup · ShowBelow" FontSize="14" />
+                    <ui:FluentLabel Text="自托管弹出层：锚到控件下沿，带 Opening/Closing 事件。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,6,0,8" />
+                    <ui:FluentButton Content="点我关闭" HorizontalAlignment="Left" Click="OnPopupClose" />
+                </StackPanel>
+            </ui:FluentCard>
+        </ui:FluentPopup>
+
+        <!-- 抽屉：右侧滑入，遮罩可关（库内特有控件，蓝本无对应物） -->
+        <ui:FluentDrawer x:Key="DemoDrawer" Placement="Right" PanelWidth="300" ShowScrim="True">
+            <StackPanel Margin="20">
+                <ui:FluentLabel Text="设置抽屉" FontSize="18" />
+                <ui:FluentLabel Text="FluentDrawer 等价 WinForms 蓝本的“父容器铺满滑层”，ShowIn(窗口) 一行挂上。"
+                                UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,8,0,14" />
+                <ui:FluentToggleSwitch Content="启用自动保存" IsChecked="True" Margin="0,0,0,10" />
+                <ui:FluentCheckBox Content="开机自启" Margin="0,0,0,10" />
+                <ui:FluentNumberBox PlaceholderText="同步频率（分钟）" Value="15" Minimum="1" Maximum="120" Margin="0,0,0,14" />
+                <ui:FluentButton Content="完成" Appearance="Primary" HorizontalAlignment="Left" Click="OnDrawerClose" />
+            </StackPanel>
+        </ui:FluentDrawer>
+    </ui:FluentPage.Resources>
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="1000" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="对话框与菜单" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="消息框、内容对话框、Flyout、右键菜单与工具栏；顶部菜单栏见「视图 / 工具 / 帮助」。"
+                            UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,4,0,16" />
+
+            <!-- 一、消息框（蓝本 DialogPage 第 1 节） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentMessageBox" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="静态 Show，支持按钮组合与图标" UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Content="简单提示" Width="130" Margin="0,0,12,0" Click="OnMsgSimple" />
+                        <ui:FluentButton Content="确认/取消" Appearance="Primary" Width="130" Margin="0,0,12,0" Click="OnMsgConfirm" />
+                        <ui:FluentLabel x:Name="MsgResultLabel" Text="结果: —" UseSecondaryColor="False"
+                                        VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、内容对话框与浮出层（蓝本第 2 节） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentContentDialog / FluentFlyout" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="模态内容对话框；锚定控件旁弹出浮层" UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Content="内容对话框" Width="130" Margin="0,0,12,0" Click="OnDialogOpen" />
+                        <ui:FluentButton x:Name="FlyoutAnchor" Content="锚定弹出" Width="130" Click="OnFlyoutOpen" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、右键菜单与工具条（蓝本第 3 节；蓝本的 ContextMenuStrip / ToolStrip 在本库对应 FluentContextMenu / FluentToolBar） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentContextMenu / FluentToolBar" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="右键面板弹菜单；工具栏窄容器自动溢出" UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <Border Width="260" Height="90" Margin="0,0,12,0" Background="Transparent"
+                                BorderBrush="{DynamicResource CardStrokeDefaultBrush}" BorderThickness="1">
+                            <Border.ContextMenu>
+                                <ui:FluentContextMenu>
+                                    <ui:FluentMenuItem Header="复制" />
+                                    <ui:FluentMenuItem Header="粘贴" />
+                                    <Separator />
+                                    <ui:FluentMenuItem Header="删除" />
+                                </ui:FluentContextMenu>
+                            </Border.ContextMenu>
+                            <ui:FluentLabel Text="在此区域单击右键" UseSecondaryColor="False"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border Width="300" Height="90" Background="Transparent"
+                                BorderBrush="{DynamicResource CardStrokeDefaultBrush}" BorderThickness="1">
+                            <StackPanel>
+                                <!-- 工具条宽度刻意压到 296，十来个条目放不下，多余的自动折进右侧 « 溢出按钮 -->
+                                <ui:FluentToolBar Width="296" HorizontalAlignment="Left" IsOverflowEnabled="True">
+                                    <ui:FluentToolBarButton Content="新建" />
+                                    <ui:FluentToolBarButton Content="打开" />
+                                    <ui:FluentToolBarSeparator />
+                                    <!-- 蓝本的 ToolStripDropDownButton 在本库对应 FluentDropDownButton：整枚按钮即热区 -->
+                                    <ui:FluentDropDownButton Content="更多" Margin="0,0,4,0">
+                                        <ui:FluentDropDownButton.Flyout>
+                                            <ui:FluentCard Padding="8">
+                                                <StackPanel>
+                                                    <ui:FluentButton Content="重命名" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                                                    <ui:FluentButton Content="删除" HorizontalAlignment="Left" />
+                                                </StackPanel>
+                                            </ui:FluentCard>
+                                        </ui:FluentDropDownButton.Flyout>
+                                    </ui:FluentDropDownButton>
+                                    <ui:FluentToolBarButton Content="项1" />
+                                    <ui:FluentToolBarButton Content="项2" />
+                                    <ui:FluentToolBarButton Content="项3" />
+                                    <ui:FluentToolBarButton Content="项4" />
+                                    <ui:FluentToolBarButton Content="项5" />
+                                    <ui:FluentToolBarButton Content="项6" />
+                                </ui:FluentToolBar>
+                                <ui:FluentLabel Text="右侧溢出 «" UseSecondaryColor="True" Margin="0,10,0,0" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、顶部菜单栏说明（蓝本第 4 节） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentMenu" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="本窗口顶部菜单栏" UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <ui:FluentLabel Text="「视图」分页跳转 + 深色模式（Ctrl+D）&#10;「帮助」关于对话框&#10;菜单与弹出层随主题深浅自动切换。"
+                                    UseSecondaryColor="False" TextWrapping="Wrap" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 以下四节是 WPF 库特有控件，蓝本没有对应区块，统一排在蓝本区块之后 -->
+
+            <!-- 五、Popup -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentPopup / ShowBelow" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="库内特有控件：自托管无边框浮层（蓝本无对应物）"
+                                    UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton x:Name="PopupAnchor" Content="下方弹出 Popup" Margin="0,0,8,0" Click="OnPopupOpen" />
+                        <ui:FluentLabel x:Name="EchoLabel" Text="浮层:未触发" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 六、内嵌下拉列表 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentDropDownList" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="库内特有控件：可内嵌的候选列表（蓝本无对应物）"
+                                    UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentDropDownList x:Name="OptionList" Width="220" Height="150"
+                                               Margin="0,0,14,6" ItemClicked="OnOptionClicked" />
+                        <ui:FluentLabel x:Name="ListEchoLabel" Text="选中:—" UseSecondaryColor="True"
+                                        VerticalAlignment="Top" Margin="0,0,0,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 七、Toast 四档 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentToast" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="库内特有控件：全局堆叠通知（蓝本对应件见「反馈与通知」页）"
+                                    UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Content="信息" Margin="0,0,6,6" Click="OnToastInfo" />
+                        <ui:FluentButton Content="成功" Appearance="Success" Margin="0,0,6,6" Click="OnToastSuccess" />
+                        <ui:FluentButton Content="注意" Appearance="Caution" Margin="0,0,6,6" Click="OnToastWarn" />
+                        <ui:FluentButton Content="错误" Appearance="Danger" Margin="0,0,6,6" Click="OnToastError" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 八、Drawer -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentDrawer" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="库内特有控件：边缘滑入式侧面板（蓝本无对应物）"
+                                    UseSecondaryColor="True" Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Content="从右侧滑入设置抽屉" Appearance="Primary" Margin="0,0,8,0" Click="OnDrawerOpen" />
+                        <ui:FluentLabel Text="支持 Left/Right/Top/Bottom 四向 + 遮罩 + Opening 可取消。"
+                                        UseSecondaryColor="True" VerticalAlignment="Center" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

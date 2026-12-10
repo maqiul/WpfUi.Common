@@ -1,0 +1,345 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      功能区。度量按 WinformUi 的 FluentRibbon 移植：标签行高 32、选中页签淡底 + 底部 3 DIP 强调指示条、
+      组间与标签行下各一根 ControlStrokeTertiary 发丝线、分组标题行高 18、组两侧留白 8、
+      大磁贴最小宽 54（图标 30，无图时画圆角占位框）、小命令列每列 3 行、行高不小于 26、图标 16、
+      右缘滚动 Chevron 20×20（蓝本窄宽度下是横向滚动而不是溢出下拉，这里照搬滚动）。
+      取色全部走调色板令牌：悬停 ControlFillSecondary、按下 ControlFillTertiary、合闸 AccentFillSecondary、
+      禁用 ControlFillDisabled + TextFillDisabled，与蓝本 PaintSurface / ItemColor 的优先级逐条一致。
+      标签头的视觉语言与 FluentTab.xaml 同源（同款圆角、Subtle 悬停底、强调指示条），只是选中文字
+      改用强调色——这是功能区蓝本的既有语义。
+    -->
+
+    <!-- 命令面板右缘的滚动按钮：常态 ControlFillDefault 底，字形用内嵌 Fluent 图标字体 -->
+    <Style x:Key="UiRibbonChevronButtonStyle" TargetType="{x:Type RepeatButton}">
+        <Setter Property="Width" Value="{x:Static ui:FluentRibbon.ChevronWidth}" />
+        <Setter Property="Height" Value="{x:Static ui:FluentRibbon.ChevronWidth}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type RepeatButton}">
+                    <Border x:Name="Shell"
+                            Background="{DynamicResource ControlFillDefaultBrush}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                            SnapsToDevicePixels="True">
+                        <!-- 字形由宿主在模板就位时写入 Content（SymbolRegular.Chevron 码位），用 ContentPresenter 承 string -->
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          TextElement.FontFamily="{DynamicResource FluentSystemIconsRegular}"
+                                          TextElement.FontSize="12"
+                                          TextElement.Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shell" Property="Background" Value="{DynamicResource ControlFillSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Shell" Property="Background" Value="{DynamicResource ControlFillTertiaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 标签头：常态透明、悬停 SubtleFillTertiary、选中 SubtleFillSecondary + 强调色文字 + 底部 3 DIP 指示条 -->
+    <Style TargetType="{x:Type ui:FluentRibbonTabHeader}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="MinWidth" Value="44" />
+        <Setter Property="Height" Value="{x:Static ui:FluentRibbon.TabStripHeight}" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentRibbonTabHeader}">
+                    <Grid SnapsToDevicePixels="True">
+                        <Border x:Name="Bg"
+                                Margin="2"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{DynamicResource ControlCornerRadius}" />
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <Border x:Name="IconSite"
+                                    Width="18"
+                                    Height="18"
+                                    Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                                <Image Source="{TemplateBinding Image}"
+                                       Stretch="Uniform"
+                                       SnapsToDevicePixels="True" />
+                            </Border>
+                            <ContentPresenter x:Name="HeaderText"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </StackPanel>
+                        <!-- 选中指示条：底部 3 DIP、圆角 1.5、左右各缩进 8（蓝本 marker 同款） -->
+                        <Rectangle x:Name="Marker"
+                                   Height="3"
+                                   Margin="10,0,10,0"
+                                   VerticalAlignment="Bottom"
+                                   RadiusX="1.5"
+                                   RadiusY="1.5"
+                                   Fill="{DynamicResource AccentFillDefaultBrush}"
+                                   Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Image" Value="{x:Null}">
+                            <Setter TargetName="IconSite" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillTertiaryBrush}" />
+                        </Trigger>
+                        <!-- 选中态写在悬停之后：模板触发器后写的覆盖先写的 -->
+                        <Trigger Property="IsActive" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+                            <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource AccentFillDefaultBrush}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                            <Setter TargetName="IconSite" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 命令项：IsLarge 切两套布局（磁贴 / 行），取色优先级 禁用 > 按下 > 悬停 > 合闸，逐条对应蓝本 PaintSurface -->
+    <Style TargetType="{x:Type ui:FluentRibbonItemView}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="MinWidth" Value="{x:Static ui:FluentRibbon.LargeTileWidth}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentRibbonItemView}">
+                    <Border x:Name="Bg"
+                            Margin="1"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent"
+                            BorderThickness="0"
+                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <!-- 大磁贴：图标 30 在上、Caption 文字在下（蓝本 PaintTile） -->
+                            <StackPanel x:Name="LargeLayout"
+                                        Orientation="Vertical"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <Grid Width="{x:Static ui:FluentRibbon.LargeIconSize}"
+                                      Height="{x:Static ui:FluentRibbon.LargeIconSize}">
+                                    <Image x:Name="LargeImage"
+                                           Source="{TemplateBinding Image}"
+                                           Stretch="Uniform"
+                                           SnapsToDevicePixels="True" />
+                                    <!-- 无图占位：1.4 描边圆角框，颜色跟文字墨色走（蓝本同款） -->
+                                    <Border x:Name="LargePlaceholder"
+                                            Margin="5"
+                                            BorderBrush="{TemplateBinding Foreground}"
+                                            BorderThickness="1.4"
+                                            CornerRadius="4"
+                                            Visibility="Collapsed" />
+                                </Grid>
+                                <TextBlock Text="{TemplateBinding Text}"
+                                           Margin="2,2,2,0"
+                                           FontSize="{DynamicResource CaptionFontSize}"
+                                           Foreground="{TemplateBinding Foreground}"
+                                           TextTrimming="CharacterEllipsis"
+                                           TextAlignment="Center"
+                                           LineHeight="16"
+                                           LineStackingStrategy="BlockLineHeight"
+                                           MaxHeight="32"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+
+                            <!-- 小命令：图标 16 在前、Body 文字在后（蓝本 PaintRow） -->
+                            <Grid x:Name="SmallLayout"
+                                  Margin="6,0,10,0"
+                                  Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="{x:Static ui:FluentRibbon.SmallIconSize}"
+                                      Height="{x:Static ui:FluentRibbon.SmallIconSize}"
+                                      VerticalAlignment="Center">
+                                    <Image x:Name="SmallImage"
+                                           Source="{TemplateBinding Image}"
+                                           Stretch="Uniform"
+                                           SnapsToDevicePixels="True" />
+                                    <!-- 无图占位：实心圆角点（蓝本同款） -->
+                                    <Border x:Name="SmallPlaceholder"
+                                            Margin="3"
+                                            Background="{TemplateBinding Foreground}"
+                                            CornerRadius="3"
+                                            Visibility="Collapsed" />
+                                </Grid>
+                                <TextBlock Grid.Column="1"
+                                           Text="{TemplateBinding Text}"
+                                           Margin="6,0,0,0"
+                                           FontSize="{DynamicResource BodyFontSize}"
+                                           Foreground="{TemplateBinding Foreground}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsLarge" Value="False">
+                            <Setter TargetName="LargeLayout" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="SmallLayout" Property="Visibility" Value="Visible" />
+                            <!-- 小命令宽度由叠放列的共享列宽决定，不再吃磁贴最小宽 -->
+                            <Setter Property="MinWidth" Value="0" />
+                        </Trigger>
+                        <Trigger Property="Image" Value="{x:Null}">
+                            <Setter TargetName="LargeImage" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="SmallImage" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="LargePlaceholder" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="SmallPlaceholder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <!-- 合闸的开关项：AccentFillSecondary 铺底；小命令行再描一圈强调色（蓝本只给行描边） -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="Kind" Value="Toggle" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentFillSecondaryBrush}" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="Kind" Value="Toggle" />
+                                <Condition Property="IsLarge" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentFillDefaultBrush}" />
+                            <Setter TargetName="Bg" Property="BorderThickness" Value="1" />
+                        </MultiTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillTertiaryBrush}" />
+                        </Trigger>
+                        <!-- 禁用写在最后：盖掉上面所有状态底色（蓝本 disabled > pressed > hover > checked） -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource ControlFillDisabledBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 功能区主体：标签行（下缘发丝线）+ 横向滚动命令面板 + 右缘 Chevron 悬浮组 + 可选状态条 -->
+    <Style TargetType="{x:Type ui:FluentRibbon}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentRibbon}">
+                    <Border Background="{TemplateBinding Background}"
+                            ClipToBounds="True"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- 标签行：蓝本在 strip-1 处画整行发丝线 -->
+                            <Border Grid.Row="0"
+                                    BorderThickness="0,0,0,1"
+                                    BorderBrush="{DynamicResource ControlStrokeTertiaryBrush}">
+                                <StackPanel x:Name="PART_TabPanel"
+                                            Orientation="Horizontal"
+                                            Margin="4,0,0,0"
+                                            Height="{x:Static ui:FluentRibbon.TabStripHeight}" />
+                            </Border>
+
+                            <!-- 命令面板：LayerFillDefault 打底，横向条隐藏、由 Chevron / 滚轮驱动；空标签页也保持 CommandHeight 高（蓝本同款） -->
+                            <Grid Grid.Row="1"
+                                  MinHeight="{TemplateBinding CommandHeight}"
+                                  Background="{DynamicResource LayerFillDefaultBrush}"
+                                  ClipToBounds="True">
+                                <ScrollViewer x:Name="PART_ContentScroll"
+                                              HorizontalScrollBarVisibility="Hidden"
+                                              VerticalScrollBarVisibility="Disabled"
+                                              Background="Transparent"
+                                              Focusable="False">
+                                    <StackPanel x:Name="PART_GroupPanel"
+                                                Orientation="Horizontal"
+                                                Margin="4,2,4,4" />
+                                </ScrollViewer>
+
+                                <StackPanel x:Name="PART_ChevronPanel"
+                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,6,0"
+                                            Visibility="Collapsed">
+                                    <RepeatButton x:Name="PART_LeftChevron"
+                                                  Margin="0,0,4,0"
+                                                  Style="{StaticResource UiRibbonChevronButtonStyle}" />
+                                    <RepeatButton x:Name="PART_RightChevron"
+                                                  Style="{StaticResource UiRibbonChevronButtonStyle}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- 状态条：高 20、上缘发丝线，StatusText 为空时整条收起 -->
+                            <Border x:Name="StatusBorder"
+                                    Grid.Row="2"
+                                    Height="20"
+                                    BorderThickness="0,1,0,0"
+                                    BorderBrush="{DynamicResource ControlStrokeTertiaryBrush}">
+                                <TextBlock x:Name="PART_StatusText"
+                                           Text="{TemplateBinding StatusText}"
+                                           Margin="8,0"
+                                           FontSize="{DynamicResource CaptionFontSize}"
+                                           Foreground="{DynamicResource TextFillSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="StatusText" Value="">
+                            <Setter TargetName="StatusBorder" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.6" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

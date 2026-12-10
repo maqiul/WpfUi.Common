@@ -1,0 +1,37 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentButton.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentTitleBar.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentCard.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentBasic.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentCheck.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentInput.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentSlider.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentList.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentMenu.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentScroll.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentFeedback.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentProgress.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentDialogs.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentNavigation.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentTab.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentMisc.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentTag.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentContainers.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentChoice.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentClock.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentCarousel.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentCalendarClock.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentOverlay.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentNotification.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentMedia.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentCover.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentColor.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentRibbon.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentProperty.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentData.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentToolBar.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

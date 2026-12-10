@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net46;net6.0-windows;net8.0-windows;net10.0-windows</TargetFrameworks>
+    <RootNamespace>WpfUi.Common</RootNamespace>
+    <AssemblyName>WpfUi.Common</AssemblyName>
+    <Version>1.0.0</Version>
+    <Description>Fluent Design (Windows 11 / WinUI 3) style controls for WPF, aligned with the WinformUi control set. Supports .NET Framework 4.6+ and .NET 6 / 8 / 10 on Windows.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageId>WpfUi.Common</PackageId>
+    <Title>WpfUi.Common - Fluent Design for WPF</Title>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/maqiul/WpfUi.Common</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/maqiul/WpfUi.Common.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>wpf;fluent;fluent-design;winui;winui3;controls;ui;dark-theme;mica;data-binding</PackageTags>
+    <PackageReleaseNotes>1.0.0: initial WPF implementation of the WinformUi control catalog.</PackageReleaseNotes>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\docs\**\*.md" Pack="true" PackagePath="docs/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\Fonts\FluentSystemIcons-Regular.ttf" />
+    <Resource Include="Resources\Fonts\FluentSystemIcons-Filled.ttf" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$(TargetFramework.StartsWith('net4'))">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

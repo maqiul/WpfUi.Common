@@ -1,0 +1,71 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <!--
+      取色控件的主题。跨字典的 StaticResource 解析不到，所以把要借用的键就近合并进来：
+      Common 提供 UiFocusVisual 与字体令牌，FluentInput 提供单行输入框的外壳与取色。
+      色块、明度条、指针、预览色都是 FluentColorPicker 自绘的（渐变即数据本身），
+      这里只负责唯一的外部部件 —— Hex 输入框的外壳与摆放。
+      FluentTransfer 不在本文件里落样式：它由代码用本库的列表与按钮组合而成，
+      取色全部来自那些控件自己的主题字典。
+    -->
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentInput.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      Hex 输入框：蓝本里是一个无边框 TextBox（MaxLength 7、宽 90），贴在预览色块右侧。
+      这里换成薄一号的本库输入框，外壳取色与焦点下划线仍由 FluentInput 的基样式负责；
+      高度压到 24 是为了落在自绘预留的底部 56 里，与 32 的预览色块上下对齐。
+    -->
+    <Style x:Key="FluentColorHexBoxStyle" TargetType="{x:Type ui:FluentTextBox}" BasedOn="{StaticResource FluentTextInputBaseStyle}">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="MaxLength" Value="7" />
+        <Setter Property="Padding" Value="7,2,7,3" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!--
+      取色器模板：自绘部分在 OnRender 里按 ActualWidth / ActualHeight 算矩形，
+      所以模板只需要把 Hex 输入框摆到蓝本的那个位置（左 48、底 24、宽 90、高 24）。
+      根 Grid 用 Transparent 是为了让色块与明度条能收到鼠标事件：
+      自绘的几何本身不带命中，去掉这层透明底就拖不动了。
+    -->
+    <ControlTemplate x:Key="FluentColorPickerTemplate" TargetType="{x:Type ui:FluentColorPicker}">
+        <Grid Background="Transparent">
+            <ui:FluentTextBox x:Name="PART_HexBox"
+                              Style="{StaticResource FluentColorHexBoxStyle}"
+                              Width="90"
+                              Height="24"
+                              Margin="48,0,0,24"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Bottom" />
+        </Grid>
+    </ControlTemplate>
+
+    <!--
+      取色器的主题样式（同时充当 DefaultStyleKey 的主题样式）。
+      背景不预设：蓝本把整块控件当面板用，直接铺在窗体上；宿主想要卡片底，
+      把 Background 设成任一主题画刷令牌即可，控件会在 OnRender 里按圆角铺出来。
+      最小尺寸保证底部 104 的明度条 + 色块 + Hex 输入不被压掉。
+    -->
+    <Style TargetType="{x:Type ui:FluentColorPicker}">
+        <Setter Property="MinWidth" Value="160" />
+        <Setter Property="MinHeight" Value="160" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template" Value="{StaticResource FluentColorPickerTemplate}" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

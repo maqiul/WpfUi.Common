@@ -1,0 +1,282 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls"
+                    xmlns:theming="clr-namespace:WpfUi.Common.Theming">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      ============================================================
+      FluentClientAreaBorder —— 自定义标题栏窗口的内容面板
+      蓝本在 WinForms 里直接改写 Padding，这里保持 Padding 归用户，
+      由代码算出 EffectivePadding（= Padding + 无边框最大化时的缩放边框厚度），
+      外壳 Border 只吃这个合成值。NeedsSystemBorder 为真（Windows 10 之前）时，
+      样式补一条 1 DIP 的发丝窗口描边，取色走主题令牌、换主题自动跟上。
+      ============================================================
+    -->
+    <Style TargetType="{x:Type ui:FluentClientAreaBorder}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentClientAreaBorder}">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{Binding EffectivePadding, RelativeSource={RelativeSource TemplatedParent}}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- 触发器优先级高于 Setter、低于用户本地赋值：显式写过边框的宿主不会被改写 -->
+            <Trigger Property="NeedsSystemBorder" Value="True">
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrokeDefaultBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+      ============================================================
+      FluentElementGroup —— 等大自然折行的元素分组面板
+      面板本身不复杂：底色与描边交给外壳 Border，圆角用度量令牌。
+      选中框由 FluentElementGroup.OnRender 画（要跟着主题重绘）。
+      ============================================================
+    -->
+    <Style TargetType="{x:Type ui:FluentElementGroup}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+
+    <!--
+      ============================================================
+      FluentStatusStrip / FluentStatusStripItem —— 底部状态栏
+      蓝本的渲染器「填 SolidBackgroundFillSecondary + 顶边一条 DividerStrokeDefault」
+      在这里是外壳 Border 的 Background 与 0,1,0,0 描边；字号走 Caption 令牌，
+      固定高 28 转为 MinHeight，条目变高时长条自然长高。
+      条目的「弹簧占位」由 FluentStatusStripPanel 分宽度，取色走 AppearanceBehavior。
+      ============================================================
+    -->
+    <ItemsPanelTemplate x:Key="UiStatusStripPanelTemplate">
+        <ui:FluentStatusStripPanel Gap="{Binding Gap, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ui:FluentStatusStrip}}}" />
+    </ItemsPanelTemplate>
+
+    <Style TargetType="{x:Type ui:FluentStatusStrip}">
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+        <Setter Property="MinHeight" Value="{x:Static ui:FluentStatusStrip.DefaultMinHeight}" />
+        <Setter Property="Padding" Value="4,0,4,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="ItemsPanel" Value="{StaticResource UiStatusStripPanelTemplate}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentStatusStrip}">
+                    <Border x:Name="Root"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource DividerStrokeDefaultBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <ItemsPresenter Grid.Column="0" VerticalAlignment="Center" />
+
+                            <!-- 右端缩放把手：蓝本默认隐藏（GripStyle.Hidden / SizingGrip = false） -->
+                            <StackPanel x:Name="PART_Grip"
+                                        Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Bottom"
+                                        HorizontalAlignment="Right"
+                                        Margin="6,0,2,3"
+                                        Visibility="Collapsed"
+                                        IsHitTestVisible="False">
+                                <Ellipse Width="2" Height="2" Fill="{DynamicResource TextFillTertiaryBrush}" />
+                                <Ellipse Width="2" Height="2" Margin="2,0,0,0" Fill="{DynamicResource TextFillTertiaryBrush}" />
+                                <Ellipse Width="2" Height="2" Margin="2,0,0,0" Fill="{DynamicResource TextFillTertiaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="SizingGrip" Value="True">
+                <Setter Property="Cursor" Value="SizeNESW" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentStatusStripItem}">
+        <Setter Property="theming:AppearanceBehavior.ApplyAppearance" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="ToolTip" Value="{Binding ToolTipText, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentStatusStripItem}">
+                    <Border x:Name="Hit"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ContentPresenter x:Name="IconSite"
+                                              Content="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}"
+                                              Style="{StaticResource UiIconPresenterStyle}"
+                                              VerticalAlignment="Center" />
+                            <ContentPresenter x:Name="TextSite"
+                                              Margin="4,0,0,0"
+                                              ContentSource="Content"
+                                              RecognizesAccessKey="True"
+                                              VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Visibility, ElementName=IconSite}" Value="Collapsed">
+                            <Setter TargetName="TextSite" Property="Margin" Value="0" />
+                        </DataTrigger>
+                        <Trigger Property="IsInteractive" Value="True">
+                            <Setter Property="Cursor" Value="Hand" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hit" Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillDisabledBrush}" />
+                        </Trigger>
+                        <!-- 纯信息条目不给悬停反馈，回到蓝本 ToolStripLabel 的观感 -->
+                        <Trigger Property="IsInteractive" Value="False">
+                            <Setter TargetName="Hit" Property="Background" Value="Transparent" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="ToolTipText" Value="">
+                <Setter Property="ToolTip" Value="{x:Null}" />
+            </Trigger>
+            <Trigger Property="IsSpring" Value="True">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
+      ============================================================
+      FluentSplitContainer —— 两栏 + 可拖动分隔条
+      外壳只有一个 Grid（PART_Root）：行列定义、面板与分隔条的落位、
+      比例换算全部由控件代码完成，样式只负责分隔条的外观。
+      分隔条画成「中性底 + 中线 + 三粒圆点」，与蓝本 OnPaint 同款；
+      方向由 FindAncestor 绑到宿主控件的 Orientation 上切换。
+      ============================================================
+    -->
+    <Style x:Key="UiSplitContainerSplitterStyle" TargetType="{x:Type GridSplitter}">
+        <Setter Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="ShowsPreview" Value="False" />
+        <Setter Property="Cursor" Value="SizeWE" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type GridSplitter}">
+                    <Grid x:Name="Surface" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                        <StackPanel x:Name="VerticalMarks"
+                                    Orientation="Vertical"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <Rectangle Width="1" Height="14" Fill="{DynamicResource DividerStrokeDefaultBrush}" />
+                            <Ellipse Width="2" Height="2" Margin="0,3,0,0" Fill="{DynamicResource TextFillSecondaryBrush}" />
+                            <Ellipse Width="2" Height="2" Margin="0,2,0,0" Fill="{DynamicResource TextFillSecondaryBrush}" />
+                            <Ellipse Width="2" Height="2" Margin="0,2,0,0" Fill="{DynamicResource TextFillSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel x:Name="HorizontalMarks"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed">
+                            <Rectangle Width="14" Height="1" Fill="{DynamicResource DividerStrokeDefaultBrush}" />
+                            <Ellipse Width="2" Height="2" Margin="3,0,0,0" Fill="{DynamicResource TextFillSecondaryBrush}" />
+                            <Ellipse Width="2" Height="2" Margin="2,0,0,0" Fill="{DynamicResource TextFillSecondaryBrush}" />
+                            <Ellipse Width="2" Height="2" Margin="2,0,0,0" Fill="{DynamicResource TextFillSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type ui:FluentSplitContainer}}}" Value="Horizontal">
+                            <Setter TargetName="VerticalMarks" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="HorizontalMarks" Property="Visibility" Value="Visible" />
+                            <Setter Property="Cursor" Value="SizeNS" />
+                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillTertiaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Surface" Property="Background" Value="Transparent" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentSplitContainer}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentSplitContainer}">
+                    <Grid x:Name="PART_Root" Background="{TemplateBinding Background}">
+                        <ContentPresenter x:Name="PART_Pane1"
+                                          Content="{TemplateBinding Pane1}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch" />
+                        <GridSplitter x:Name="PART_Splitter"
+                                      Style="{StaticResource UiSplitContainerSplitterStyle}" />
+                        <ContentPresenter x:Name="PART_Pane2"
+                                          Content="{TemplateBinding Pane2}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Stretch" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

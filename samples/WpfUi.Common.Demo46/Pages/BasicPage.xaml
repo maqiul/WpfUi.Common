@@ -1,0 +1,198 @@
+<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.BasicPage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml">
+
+    <ui:FluentPage.Resources>
+        <!-- 演示用渐变图块：ImageIcon 需要一个 ImageSource，这里用 DrawingImage 现画，不依赖外部文件 -->
+        <DrawingImage x:Key="SwatchImage">
+            <DrawingImage.Drawing>
+                <GeometryDrawing Geometry="M0,0 L36,0 L36,24 L0,24 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#4682B4" Offset="0" />
+                            <GradientStop Color="#7B68EE" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+        <!-- 圆角图片区块的三块渐变色块（蓝本用 DemoAssets.MakeSwatch 现画位图，这里用画刷等效） -->
+        <LinearGradientBrush x:Key="SteelBlueSwatch" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#4682B4" Offset="0" />
+            <GradientStop Color="#6FA8C9" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="DarkOrangeSwatch" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF8C00" Offset="0" />
+            <GradientStop Color="#FFB566" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SeaGreenSwatch" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2E8B57" Offset="0" />
+            <GradientStop Color="#5FBE8A" Offset="1" />
+        </LinearGradientBrush>
+        <!-- 蓝本里下拉/拆分按钮共用同一个 FluentContextMenuStrip；WPF 同一元素不能挂进两棵视觉树，
+             改用共享 DataTemplate + 同一份数据对象，两个按钮展开的是逐字一致的浮层内容 -->
+        <DataTemplate x:Key="SharedFlyoutTemplate">
+            <StackPanel MinWidth="140">
+                <ui:FluentMenuItem Header="操作一" />
+                <ui:FluentMenuItem Header="操作二" />
+                <ui:FluentSeparator Margin="4,2" />
+                <ui:FluentMenuItem Header="退出" />
+            </StackPanel>
+        </DataTemplate>
+    </ui:FluentPage.Resources>
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="960" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="基础控件" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="按钮家族、标签、分隔线、图标、圆角图片与卡片。顶部菜单「视图」与左侧导航同步分页，深色模式 Ctrl+D 全局切换。"
+                            UseSecondaryColor="True"
+                            TextWrapping="Wrap"
+                            Margin="0,4,0,16" />
+
+            <!-- 一、FluentButton 外观 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentButton 外观" FontSize="14" UseSecondaryColor="False" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <ui:FluentButton Width="88" Height="32" Margin="0,0,10,6" Content="主要" Appearance="Primary" Tag="主要" Click="OnAppearanceClick" />
+                        <ui:FluentButton Width="88" Height="32" Margin="0,0,10,6" Content="次要" Appearance="Secondary" Tag="次要" Click="OnAppearanceClick" />
+                        <ui:FluentButton Width="88" Height="32" Margin="0,0,10,6" Content="信息" Appearance="Info" Tag="信息" Click="OnAppearanceClick" />
+                        <ui:FluentButton Width="88" Height="32" Margin="0,0,10,6" Content="成功" Appearance="Success" Tag="成功" Click="OnAppearanceClick" />
+                        <ui:FluentButton Width="88" Height="32" Margin="0,0,10,6" Content="警告" Appearance="Caution" Tag="警告" Click="OnAppearanceClick" />
+                        <ui:FluentButton Width="88" Height="32" Margin="0,0,10,6" Content="危险" Appearance="Danger" Tag="危险" Click="OnAppearanceClick" />
+                        <ui:FluentButton Width="88" Height="32" Content="禁用" IsEnabled="False" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、按钮家族 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="按钮家族" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="图标按钮 / 按下切换 / 超链接 / 下拉 / 拆分"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Width="110" Height="32" Margin="0,0,10,6"
+                                         Content="带图标"
+                                         Appearance="Primary"
+                                         Icon="Play24" />
+                        <ui:FluentToggleButton Width="110" Height="32" Margin="0,0,10,6"
+                                               Content="按下切换"
+                                               Checked="OnToggleChecked"
+                                               Unchecked="OnToggleUnchecked" />
+                        <ui:FluentLabel x:Name="ToggleStateLabel" Text="未按下" VerticalAlignment="Center" Margin="0,0,16,6" />
+                        <ui:FluentHyperlinkButton Width="90" Height="32" Margin="0,0,10,6" Content="超链接" Click="OnHyperlinkClick" />
+                        <ui:FluentDropDownButton Width="120" Height="32" Margin="0,0,10,6"
+                                                 Content="下拉按钮"
+                                                 Flyout="操作菜单"
+                                                 FlyoutContentTemplate="{StaticResource SharedFlyoutTemplate}" />
+                        <ui:FluentSplitButton Width="120" Height="32"
+                                              Content="拆分按钮"
+                                              Flyout="操作菜单"
+                                              FlyoutContentTemplate="{StaticResource SharedFlyoutTemplate}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、标签 / 提示 / 分隔线 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="标签 / 提示 / 分隔线" FontSize="14" UseSecondaryColor="False" />
+                    <!-- 本库没有 FluentToolTip 控件，但 Themes/Controls/Common.xaml 已给原生 ToolTip 做了 Fluent 样式 -->
+                    <ui:FluentLabel Text="ToolTip · FluentLabel · FluentSeparator"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentButton Width="130" Height="32" Margin="0,0,20,0"
+                                         Content="悬停查看提示"
+                                         ToolTip="原生 ToolTip 走 Fluent 样式：弹出层跟随深浅主题。" />
+                        <ui:FluentLabel Text="正文标签 Body" VerticalAlignment="Center" Margin="0,0,16,0" />
+                        <ui:FluentLabel Text="禁用标签" IsEnabled="False" VerticalAlignment="Center" Margin="0,0,16,0" />
+                        <ui:FluentLabel Text="大标题" FontSize="20" UseSecondaryColor="False" VerticalAlignment="Center" />
+                    </WrapPanel>
+                    <ui:FluentSeparator Margin="0,12,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、FluentIcon 图标 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentIcon 图标" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="符号 / 填充 / 字形 / 图片四种来源"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <!-- SymbolIcon / FluentIcon 没有 Size / FontSize 属性，尺寸用 Width / Height -->
+                    <WrapPanel>
+                        <ui:SymbolIcon Symbol="Home24" Width="20" Height="20" Margin="0,0,14,0" VerticalAlignment="Center" />
+                        <ui:SymbolIcon Symbol="Play24" Width="24" Height="24" Margin="0,0,14,0" VerticalAlignment="Center" />
+                        <ui:SymbolIcon Symbol="Code24" Width="28" Height="28" Margin="0,0,14,0" VerticalAlignment="Center" />
+                        <ui:FluentIcon FilledSymbol="Alert24" Width="32" Height="32" Margin="0,0,14,0" VerticalAlignment="Center" />
+                        <ui:FontIcon Glyph="&#xE700;" FontFamily="Segoe MDL2 Assets" FontSize="32" Foreground="Goldenrod" Margin="0,0,14,0" VerticalAlignment="Center" />
+                        <ui:ImageIcon Source="{StaticResource SwatchImage}" Width="32" Height="32" VerticalAlignment="Center" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 五、圆角图片 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <!-- 本库没有 FluentPictureBox，圆角用原生 Border(CornerRadius) + 渐变画刷等效实现 -->
+                    <ui:FluentLabel Text="圆角图片" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="CornerRadius 12 / 30 / 0"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <Border Width="110" Height="66" Margin="0,0,12,0" CornerRadius="12" Background="{StaticResource SteelBlueSwatch}" />
+                        <Border Width="66" Height="66" Margin="0,0,12,0" CornerRadius="33" Background="{StaticResource DarkOrangeSwatch}" />
+                        <Border Width="110" Height="66" CornerRadius="0" Background="{StaticResource SeaGreenSwatch}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 六、卡片家族 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="卡片家族" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentCard · FluentCardAction · FluentCardColor"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentCard Width="200" Height="96" Margin="0,0,12,0" Padding="14">
+                            <ui:FluentLabel Text="FluentCard&#x0a;子控件背景继承&#x0a;卡片主题" TextWrapping="Wrap" />
+                        </ui:FluentCard>
+                        <ui:FluentCardAction Width="200" Height="96" Margin="0,0,12,0" Padding="14" Click="OnCardActionClick">
+                            <ui:FluentLabel Text="FluentCardAction&#x0a;悬停高亮 · 可点击" TextWrapping="Wrap" />
+                        </ui:FluentCardAction>
+                        <ui:FluentCardColor Width="260" Height="96" AccentColor="#FF8C00" Padding="14">
+                            <ui:FluentLabel Text="FluentCardColor&#x0a;左侧强调色条" TextWrapping="Wrap" />
+                        </ui:FluentCardColor>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 七、FluentShield / FluentTag（蓝本没有，本库特有控件，保留在页面末尾） -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentShield / FluentTag" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="本库特有：盾牌徽章 + 标签条"
+                                    UseSecondaryColor="True"
+                                    Margin="0,3,0,10" />
+                    <WrapPanel>
+                        <ui:FluentShield Margin="0,0,12,0" Subject="构建" Status="通过" />
+                        <ui:FluentShield Margin="0,0,12,0" Subject="部署" Status="失败" Appearance="Danger" />
+                        <ui:FluentShield Subject="审查" Status="待处理" Appearance="Caution" />
+                    </WrapPanel>
+                    <ui:FluentSeparator Margin="0,12,0,12" />
+                    <ui:FluentTagContainer>
+                        <ui:FluentTag Content="可删除标签" CanRemove="True" Removed="OnTagRemoved" />
+                        <ui:FluentTag Content="强调色" Appearance="Primary" CanRemove="True" />
+                        <ui:FluentTag Content="成功" Appearance="Success" Icon="CheckmarkCircle24" />
+                        <ui:FluentTag Content="危险" Appearance="Danger" Icon="ErrorCircle24" />
+                    </ui:FluentTagContainer>
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

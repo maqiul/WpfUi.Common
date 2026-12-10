@@ -1,0 +1,215 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      日期时间一体面板的主题字典。
+
+      FluentCalendar 与 FluentClock 自身是 OnRender 绘制的，不需要模板；这里的活是把蓝本
+      FluentCalendarWithClock 的 OnLayout + PaintTime 翻成 WPF 布局：左月历、右表盘 + 两个时分字段
+      + 确认/取消。字段的强调色描边由 ActiveField（0 无 / 1 时 / 2 分）驱动，等价于蓝本 PaintField 里
+      focused 参数画的那一圈 1.5 DIP 强调色。
+    -->
+
+    <BooleanToVisibilityConverter x:Key="UiCalendarClockBoolToVisibility" />
+
+    <!-- 时分字段的上下箭头：比数字框的微调按钮更实一点，对应蓝本 PaintArrow 的 SubtleFillSecondary 底 -->
+    <Style x:Key="UiCalendarClockArrowStyle" TargetType="{x:Type RepeatButton}">
+        <Setter Property="FontFamily" Value="{StaticResource SystemGlyphFontFamily}" />
+        <Setter Property="FontSize" Value="8" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillSecondaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type RepeatButton}">
+                    <Border x:Name="Cell"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="3">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Cell" Property="Background" Value="{DynamicResource SubtleFillTertiaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Cell" Property="Background" Value="{DynamicResource ControlAltFillTertiaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentCalendarWithClock}">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentCalendarWithClock}">
+                    <Grid Margin="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition x:Name="GapColumn" Width="12" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <ui:FluentCalendar x:Name="PART_Calendar"
+                                           Grid.Column="0"
+                                           VerticalAlignment="Top" />
+
+                        <!-- 右列：表盘 + 时分字段 + 确认取消，蓝本的 _column 区域 -->
+                        <Grid Grid.Column="2"
+                              Width="168"
+                              Visibility="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ShowClock, Converter={StaticResource UiCalendarClockBoolToVisibility}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <ui:FluentClock x:Name="PART_Clock"
+                                            Grid.Row="0"
+                                            VerticalAlignment="Center"
+                                            ShowDigital="False"
+                                            ShowSeconds="False"
+                                            UseSystemTime="False" />
+
+                            <Grid Grid.Row="1" Margin="0,8,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="6" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- 时字段 -->
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="26" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="PART_HourField"
+                                            Grid.Column="0"
+                                            Height="30"
+                                            Background="{DynamicResource ControlAltFillSecondaryBrush}"
+                                            CornerRadius="4"
+                                            Cursor="Hand">
+                                        <TextBlock Text="{TemplateBinding HourText}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillPrimaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border x:Name="PART_HourFocus"
+                                            Grid.Column="0"
+                                            Height="30"
+                                            BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                            BorderThickness="1.5"
+                                            CornerRadius="3"
+                                            IsHitTestVisible="False"
+                                            Visibility="Collapsed" />
+                                    <Grid Grid.Column="2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <RepeatButton x:Name="PART_HourUp"
+                                                      Grid.Row="0"
+                                                      Content="&#xE70E;"
+                                                      Style="{StaticResource UiCalendarClockArrowStyle}" />
+                                        <RepeatButton x:Name="PART_HourDown"
+                                                      Grid.Row="1"
+                                                      Content="&#xE70D;"
+                                                      Style="{StaticResource UiCalendarClockArrowStyle}" />
+                                    </Grid>
+                                </Grid>
+
+                                <!-- 分字段 -->
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="26" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="PART_MinuteField"
+                                            Grid.Column="0"
+                                            Height="30"
+                                            Background="{DynamicResource ControlAltFillSecondaryBrush}"
+                                            CornerRadius="4"
+                                            Cursor="Hand">
+                                        <TextBlock Text="{TemplateBinding MinuteText}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillPrimaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border x:Name="PART_MinuteFocus"
+                                            Grid.Column="0"
+                                            Height="30"
+                                            BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                            BorderThickness="1.5"
+                                            CornerRadius="3"
+                                            IsHitTestVisible="False"
+                                            Visibility="Collapsed" />
+                                    <Grid Grid.Column="2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <RepeatButton x:Name="PART_MinuteUp"
+                                                      Grid.Row="0"
+                                                      Content="&#xE70E;"
+                                                      Style="{StaticResource UiCalendarClockArrowStyle}" />
+                                        <RepeatButton x:Name="PART_MinuteDown"
+                                                      Grid.Row="1"
+                                                      Content="&#xE70D;"
+                                                      Style="{StaticResource UiCalendarClockArrowStyle}" />
+                                    </Grid>
+                                </Grid>
+                            </Grid>
+
+                            <StackPanel Grid.Row="2"
+                                        Margin="0,10,0,0"
+                                        Orientation="Horizontal"
+                                        Visibility="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ShowConfirmButtons, Converter={StaticResource UiCalendarClockBoolToVisibility}}">
+                                <ui:FluentButton x:Name="PART_Confirm"
+                                                 Width="78"
+                                                 Height="30"
+                                                 Appearance="Primary"
+                                                 Content="确定" />
+                                <ui:FluentButton x:Name="PART_Cancel"
+                                                 Width="78"
+                                                 Height="30"
+                                                 Margin="8,0,0,0"
+                                                 Appearance="Secondary"
+                                                 Content="取消" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ActiveField" Value="1">
+                            <Setter TargetName="PART_HourFocus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="ActiveField" Value="2">
+                            <Setter TargetName="PART_MinuteFocus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="ShowClock" Value="False">
+                            <Setter TargetName="GapColumn" Property="Width" Value="0" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

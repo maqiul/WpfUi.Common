@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/WpfUi.Common.Gallery/WpfUi.Common.Gallery.csproj" />
+    <Project Path="samples/WpfUi.Common.Demo/WpfUi.Common.Demo.csproj" />
+    <Project Path="samples/WpfUi.Common.Demo46/WpfUi.Common.Demo46.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/WpfUi.Common/WpfUi.Common.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WpfUi.Common.Smoke/WpfUi.Common.Smoke.csproj" />
+  </Folder>
+</Solution>

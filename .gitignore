@@ -1,0 +1,21 @@
+# 构建产物
+[Bb]in/
+[Oo]bj/
+*.nupkg
+*.snupkg
+*.user
+*.suo
+
+# 本地凭据与 IDE 缓存
+.env
+.vs/
+.vscode/
+
+# 第三方参考包与本地验证脚手架（不随仓库分发）
+.ref/
+_test/
+_test*.log
+
+# 打包输出与测试残留
+artifacts/
+TestResults/

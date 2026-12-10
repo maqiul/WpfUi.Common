@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:WpfUi.Common.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+      封面流 / 封面墙。两件都是自绘控件（OnRender 逐块铺底板、裁切封面图、写标题），
+      颜色全部走 ApplicationThemeManager.Palette 令牌，XAML 侧只声明行为与焦点约定：
+      聚焦环由控件自己在块上画（封面墙）或干脆不画（封面流，同蓝本），所以整控件默认的
+      FocusVisualStyle 一律关掉，避免出现两层框。Background 保持默认 null，
+      与蓝本「面板透出父级底色、只有块自己带半透明令牌」一致；调用方想要卡片底
+      可自行设 Background（OnRender 会按 CardCornerRadius 铺圆角）。
+    -->
+
+    <Style TargetType="{x:Type ui:FluentCoverFlow}">
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="MinWidth" Value="120" />
+        <Setter Property="MinHeight" Value="80" />
+        <Setter Property="TextElement.FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource BodyFontSize}" />
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentCoverView}">
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="MinWidth" Value="140" />
+        <Setter Property="MinHeight" Value="100" />
+        <Setter Property="TextElement.FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource BodyFontSize}" />
+    </Style>
+
+</ResourceDictionary>

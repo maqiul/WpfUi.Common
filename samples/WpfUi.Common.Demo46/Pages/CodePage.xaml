@@ -1,0 +1,66 @@
+﻿<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.CodePage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml">
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="960" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="代码与滚动" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="语法高亮代码块、富文本外壳与独立滚动条。FluentCodeBlock 继承自 FluentRichTextBox，源码写进 Code 属性而不是元素内容。"
+                            UseSecondaryColor="True"
+                            TextWrapping="Wrap"
+                            Margin="0,4,0,16" />
+
+            <!-- 一、C# 代码块 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentCodeBlock（C#）" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="正则着色、只读可选，CopySourceToClipboard 把源码写进剪贴板。" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentCodeBlock x:Name="CodeCs" CodeLanguage="CSharp" Height="210" Margin="0,10,0,0" />
+                    <ui:FluentButton Content="复制源码" Margin="0,10,0,0" HorizontalAlignment="Left" Click="OnCopyCsClick" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、XAML 代码块 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentCodeBlock（XAML）" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="CodeLanguage 留 Autodetect 时按首个字符判定：以 &#x3c; 开头走 XAML，否则走 C#。" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentCodeBlock x:Name="CodeXaml" CodeLanguage="Xaml" Height="140" Margin="0,10,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、富文本外壳 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentRichTextBox" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="颜色 / 粗体追加走 WPF 文档模型（Paragraph + Run）；IsTextSelectionEnabled 关掉后无法框选。" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:FluentRichTextBox x:Name="Rich" Width="340" Height="140" PlaceholderText="可编辑的富文本外壳" />
+                        <ui:FluentCheckBox x:Name="RichSel" Content="允许选中" IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Top" Click="OnRichSelClick" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、独立滚动条 -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentScrollBar" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="常规 / Dynamic（悬停才显形、离开延时收起）/ 水平方向；ValueChanged 是 RoutedPropertyChangedEventHandler&lt;double&gt;。" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:FluentScrollBar x:Name="VBar" Width="14" Height="120" Orientation="Vertical"
+                                           Minimum="0" Maximum="100" LargeChange="20" ViewportSize="20"
+                                           ValueChanged="OnBarValueChanged" />
+                        <ui:FluentScrollBar Width="14" Height="120" Orientation="Vertical" Margin="8,0,0,0"
+                                           Minimum="0" Maximum="100" LargeChange="20" ViewportSize="20"
+                                           Dynamic="True" Timeout="1200" />
+                        <ui:FluentLabel x:Name="BarEchoLabel" Text="值:0" UseSecondaryColor="True" Margin="16,50,0,0" VerticalAlignment="Top" />
+                    </StackPanel>
+                    <ui:FluentScrollBar Width="300" Height="14" Orientation="Horizontal" Margin="0,14,0,0" HorizontalAlignment="Left"
+                                        Minimum="0" Maximum="100" LargeChange="20" ViewportSize="30" />
+                    <ui:FluentLabel Text="← 水平条" UseSecondaryColor="True" Margin="0,6,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>
