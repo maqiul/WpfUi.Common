@@ -194,14 +194,19 @@ dotnet run --project tests/WpfUi.Common.Smoke      # Smoke self-check; a non-zer
 dotnet run --project samples/WpfUi.Common.Gallery   # Control overview
 ```
 
-In `WpfUi.Common.slnx`, `samples/WpfUi.Common.Demo46` references `WpfUi.Common 1.0.0` through `PackageReference`
-(not a project reference) so the sample also validates the package as published; its restore source is pointed at
-`src/WpfUi.Common/bin/Release` by its own `nuget.config`. Therefore **on a clean clone, pack before building the full solution**:
+In `WpfUi.Common.slnx`, `samples/WpfUi.Common.Demo46` references **`WpfUi.Common 1.0.0` as published on
+nuget.org** through `PackageReference` (not a project reference), so the sample also validates the package as
+restored from the public feed; its own `nuget.config` lists nuget.org as the only source. A clean clone therefore
+needs no pre-packing step:
 
 ```bash
-dotnet pack src/WpfUi.Common -c Release
 dotnet build WpfUi.Common.slnx -c Release
 ```
+
+To see a library change inside Demo46 immediately, run `dotnet pack src/WpfUi.Common -c Release` first and
+temporarily add `src/WpfUi.Common/bin/Release` back to `samples/WpfUi.Common.Demo46/nuget.config` (or clear the
+`~/.nuget/packages/wpfui.common` cache and reinstall the same version); otherwise restore keeps resolving the
+published package.
 
 If you only change the library and do not want to pack every time, build `dotnet build src/WpfUi.Common -c Release` on its own,
 or use the bundled `samples/WpfUi.Common.Demo46/WpfUi.Common.Demo46.slnx` (which likewise requires the package to exist first).

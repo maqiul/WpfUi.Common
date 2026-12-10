@@ -193,17 +193,17 @@ dotnet run --project tests/WpfUi.Common.Smoke      # 冒烟自检，退出码非
 dotnet run --project samples/WpfUi.Common.Gallery   # 控件总览
 ```
 
-`WpfUi.Common.slnx` 里的 `samples/WpfUi.Common.Demo46` 用 `PackageReference` 引 `WpfUi.Common 1.0.0`
-（不是项目引用），目的是让示例顺带验收发布出去的包本体，还原源由它自己的 `nuget.config` 指到
-`src/WpfUi.Common/bin/Release`。因此**干净克隆要先打包再编总解决方案**：
+`samples/WpfUi.Common.Demo46` 在总解决方案 `WpfUi.Common.slnx` 里用 `PackageReference` 引**已发布到
+nuget.org 的 `WpfUi.Common 1.0.0`**（不是项目引用），目的是让示例顺带验收从公共源还原回来的包本体——
+它自己的 `nuget.config` 只留 nuget.org 一个源。所以干净克隆不必先打包，直接编就行：
 
 ```bash
-dotnet pack src/WpfUi.Common -c Release
 dotnet build WpfUi.Common.slnx -c Release
 ```
 
-只想改库、不想每次打包，就单独编 `dotnet build src/WpfUi.Common -c Release`，或用它自带的
-`samples/WpfUi.Common.Demo46/WpfUi.Common.Demo46.slnx`（同样需要先有包）。
+改完库想立刻在 Demo46 里看效果，就先 `dotnet pack src/WpfUi.Common -c Release`，再把
+`src/WpfUi.Common/bin/Release` 临时加回 `samples/WpfUi.Common.Demo46/nuget.config`（或清掉
+`~/.nuget/packages/wpfui.common` 缓存后重装同版本），否则还原到的仍是线上那个包。
 
 多目标构建需要对应版本的 .NET SDK（`net46` 需要 .NET Framework 参考程序集，
 `Microsoft.NETFramework.ReferenceAssemblies` 已在工程里按条件引用）。
