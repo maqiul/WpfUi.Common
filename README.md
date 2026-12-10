@@ -1,5 +1,7 @@
 # WpfUi.Common
 
+> Language: [English](README.en.md) | 简体中文 <!--lang-->
+
 把 Fluent Design（Windows 11 / WinUI 3 风格）完整带进 WPF 的控件库。
 纯 C# + XAML 实现，不依赖第三方 UI 框架，图标字体内嵌，开箱即用。
 
@@ -23,20 +25,20 @@ WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Contr
 完整参考手册在 [docs/](docs/)（随 NuGet 包一并分发）。每个控件含属性表（类型 / 默认值 / 说明）、
 事件、可编译示例与使用备注。
 
-| 文档 | 内容 |
-| --- | --- |
-| [控件·按钮与基础](docs/controls-buttons.md) | Button / HyperlinkButton / ToggleButton / ToggleSwitch / SplitButton / DropDownButton / ButtonGroup / ProgressButton / Label / Separator / Shield / GotoTop / Anchor / Tag |
-| [控件·输入](docs/controls-inputs.md) | TextBox / PasswordBox / MaskedTextBox / RichTextBox / NumberBox / SearchBar / AutoSuggestBox / ComboBox / CheckComboBox / PinBox / Slider / RangeSlider / TimeBar / CheckBox / RadioButton |
-| [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock |
-| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid |
-| [控件·导航](docs/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame |
-| [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc |
-| [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble |
-| [控件·对话框与弹出](docs/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost |
-| [控件·菜单与功能区](docs/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon |
-| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate |
-| [窗口](docs/window.md) | FluentWindow、标题栏、Mica / Acrylic / Tabbed 背景与回退、DWM 圆角与描边 |
-| [主题系统](docs/theming.md) | 主题 API、完整设计令牌表、强调色派生、字体排印、自定义控件接入 |
+| 文档 | 内容 | 英文 |
+| --- | --- | --- |
+| [控件·按钮与基础](docs/controls-buttons.md) | Button / HyperlinkButton / ToggleButton / ToggleSwitch / SplitButton / DropDownButton / ButtonGroup / ProgressButton / Label / Separator / Shield / GotoTop / Anchor / Tag | [English](docs/en/controls-buttons.md) |
+| [控件·输入](docs/controls-inputs.md) | TextBox / PasswordBox / MaskedTextBox / RichTextBox / NumberBox / SearchBar / AutoSuggestBox / ComboBox / CheckComboBox / PinBox / Slider / RangeSlider / TimeBar / CheckBox / RadioButton | [English](docs/en/controls-inputs.md) |
+| [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [English](docs/en/controls-datetime.md) |
+| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid | [English](docs/en/controls-collections.md) |
+| [控件·导航](docs/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame | [English](docs/en/controls-navigation.md) |
+| [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [English](docs/en/controls-layouts.md) |
+| [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble | [English](docs/en/controls-feedback.md) |
+| [控件·对话框与弹出](docs/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [English](docs/en/controls-dialogs.md) |
+| [控件·菜单与功能区](docs/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [English](docs/en/controls-menus.md) |
+| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [English](docs/en/controls-widgets.md) |
+| [窗口](docs/window.md) | FluentWindow、标题栏、Mica / Acrylic / Tabbed 背景与回退、DWM 圆角与描边 | [English](docs/en/window.md) |
+| [主题系统](docs/theming.md) | 主题 API、完整设计令牌表、强调色派生、字体排印、自定义控件接入 | [English](docs/en/theming.md) |
 
 ## 支持平台
 
@@ -162,7 +164,7 @@ SymbolFilled filled = SymbolRegular.Play24.Swap();
 | 小组件与展示 | `FluentIcon` `SymbolIcon` `FontIcon` `ImageIcon` `FluentCodeBlock` `FluentScrollBar` `FluentScrollViewer` `FluentCarousel` `FluentTransitioningContentControl` `FluentCoverView` `FluentCoverFlow` `FluentGifImage` `FluentCompareSlider` `FluentPreviewSlider` `FluentNotifyIcon` `FluentRatingControl` `FluentThumbRate` |
 | 窗口 | `FluentWindow` `FluentTitleBar` `FluentCaptionButton` |
 
-外观统一由 `ControlAppearance`（`Default` / `Primary` / `Secondary` / `Danger` 等）与
+外观统一由 `ControlAppearance`（`Secondary` / `Primary` / `Info` / `Success` / `Caution` / `Danger` / `Transparent` / `Dark` / `Light` 九值）与
 `IAppearanceControl` / `IIconControl` 接口驱动，自研控件实现同名接口即可复用整套取色逻辑。
 
 ## 目录结构

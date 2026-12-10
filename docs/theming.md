@@ -1,5 +1,7 @@
 # 主题系统
 
+> Language: [English](en/theming.md) | 简体中文 <!--lang-->
+
 WpfUi.Common 的主题由 `WpfUi.Common.Theming.ApplicationThemeManager` 全局驱动:
 一份与 WinUI 3 对齐、逐令牌抄自蓝本 WinformUi 的 Fluent 调色板(`FluentPalette`)
 + 系统强调色派生规则 + 非颜色度量(`FluentMetrics` / `FluentTypography`)。

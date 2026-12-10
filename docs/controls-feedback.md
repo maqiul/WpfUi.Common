@@ -1,5 +1,7 @@
 # 控件 · 进度与反馈
 
+> Language: [English](en/controls-feedback.md) | 简体中文 <!--lang-->
+
 本篇介绍 WpfUi.Common 中用于向用户传达状态与结果的控件：`FluentProgressBar`、`FluentProgressRing`、`FluentStepBar`、`FluentTaskbarProgress`、`FluentInfoBar`、`FluentBadge`、`FluentInfoBadge`、`FluentSnackbar`、`FluentErrorProvider`、`FluentLoadingScreen`、`FluentChatBubble`。
 
 - 所有类型位于命名空间 `WpfUi.Common.Controls`，程序集 `WpfUi.Common`。XAML 前缀统一用：
@@ -86,7 +88,7 @@ Fluent 进度环：用虚线数组在整圈描边上截出 270°（`ArcSweep` = 
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| IsActive | bool | true | 是否正在转。为 true 时模板触发器启动 `PART_Ring` 的旋转 Storyboard；为 false 时停止动画，并把 `PART_Ring` 的 `Visibility` 设为 `Collapsed`（控件不占位、不绘制）。 |
+| IsActive | bool | true | 是否正在转。为 true 时模板触发器启动 `PART_Ring` 的旋转 Storyboard；为 false 时停止动画，并把 `PART_Ring` 的 `Visibility` 设为 `Collapsed`（只有环本身不绘制，控件仍按原尺寸占位）。 |
 
 无公开的数值进度属性——本控件只有不确定态。需要百分比请用 `FluentProgressBar`。
 

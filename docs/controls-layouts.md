@@ -1,5 +1,7 @@
 # 控件 · 布局与容器
 
+> Language: [English](en/controls-layouts.md) | 简体中文 <!--lang-->
+
 本文档覆盖 WpfUi.Common 中卡片、容器与布局相关的十九个类型:`FluentCard`、`FluentCardAction`、`FluentCardColor`、`FluentExpander`、`FluentCardExpander`、`FluentElementGroup`、`FluentWatermark`、`FluentClientAreaBorder`、`FluentStatusStrip`(含条目类 `FluentStatusStripItem` / 排版面板 `FluentStatusStripPanel`)、`FluentSplitContainer`、`FluentFlexPanel`、`FluentRelativePanel`(含约束类 `FluentRelativePlacement`)、`FluentCirclePanel`、`FluentHoneycombPanel`、`FluentWaterfallPanel`、`FluentUniformGrid`、`FluentWrapPanel`、`FluentLayoutPanel`(面板公共基类)、`FluentArc`。全部位于命名空间 `WpfUi.Common.Controls`,构造时经 `ApplicationThemeManager.EnsureInstalled` 兜底注入主题令牌,换肤时自动重绘。属性、事件与默认值均以源码为准;默认圆角、控件高度等非颜色令牌见 `Theming/FluentMetrics.cs`(CardCornerRadius = 8、PageMargin = 12、ControlBorderThickness = 1 等)。
 
 XAML 示例统一使用命名空间声明:

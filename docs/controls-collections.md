@@ -1,5 +1,7 @@
 # 控件 · 集合与数据
 
+> Language: [English](en/controls-collections.md) | 简体中文 <!--lang-->
+
 本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑”的十个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成。
 
 XAML 统一使用：

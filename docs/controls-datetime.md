@@ -1,5 +1,7 @@
 # 控件 · 日期时间与颜色
 
+> Language: [English](en/controls-datetime.md) | 简体中文 <!--lang-->
+
 本章覆盖 WpfUi.Common 中日期 / 时间 / 颜色相关的八个控件：`FluentCalendar`、`FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker`、`FluentCalendarWithClock`、`FluentColorPicker`、`FluentClock`、`FluentFlipClock`。全部位于命名空间 `WpfUi.Common.Controls`，XAML 前缀统一用 `xmlns:ui="http://schemas.wpfui-common/2026/xaml"`（等价于 `clr-namespace:WpfUi.Common.Controls;assembly=WpfUi.Common`）。
 
 接入只需在 `App.xaml` 合并两本字典（`ControlsDictionary` 里已含 `Themes/Controls/FluentInput.xaml`、`FluentClock.xaml`、`FluentCalendarClock.xaml`、`FluentColor.xaml`）：

@@ -1,5 +1,7 @@
 # 控件 · 对话框与弹出
 
+> Language: [English](en/controls-dialogs.md) | 简体中文 <!--lang-->
+
 本文档覆盖 WpfUi.Common(`WpfUi.Common.Controls` 命名空间)的对话框与弹出层控件:`FluentMessageBox`(Fluent 风格消息框)、`FluentContentDialog`(窗体内模态内容对话框)、`FluentFlyout`(锚定浮出层)、`FluentPopup`(无边框浮层宿主)、`FluentDropDownList`(下拉候选列表)、`FluentToast` / `FluentToastHost`(应用内通知)与 `FluentDrawer`(滑入式侧面板)。所有 API 均与源码逐条一致,与蓝本 WinformUi 同名控件的对应关系在各节说明。XAML 示例统一使用命名空间:
 
 ```xml

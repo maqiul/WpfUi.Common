@@ -1,5 +1,7 @@
 # 窗口
 
+> Language: [English](en/window.md) | 简体中文 <!--lang-->
+
 `FluentWindow`(命名空间 `WpfUi.Common.Controls`)是 Fluent 风格的顶层窗口基类:自动把深浅色标题栏、Windows 11 系统背景(Mica / Acrylic / Tabbed)、DWM 圆角与描边配色一次性配齐,并跟随应用主题与系统主题变化重算。把 `FluentTitleBar` 放进内容顶部并把 `ExtendsContentIntoTitleBar` 置为 `true`,即可获得全屏宽、可延伸系统背景的自绘标题栏。
 
 XAML 中使用库的命名空间 URI(定义于 `Properties\AssemblyInfo.cs`,覆盖 `WpfUi.Common.Controls` / `.Theming` / `.Markup` / `.Converters`):

@@ -1,5 +1,7 @@
 # 控件 · 导航
 
+> Language: [English](en/controls-navigation.md) | 简体中文 <!--lang-->
+
 本章覆盖 WpfUi.Common 的导航类控件：`FluentNavigationView`（含 `NavigationViewItem`、`NavigationViewItemHeader`、`NavigationViewItemSeparator`）、`FluentTabControl`（含 `FluentTabItem`）、`FluentTabView`（含 `FluentTabViewItem`）、`FluentBreadcrumbBar`（含 `FluentBreadcrumbItem`）、`FluentPage`、`FluentFrame`。全部位于命名空间 `WpfUi.Common.Controls`，XAML 前缀统一为 `xmlns:ui="http://schemas.wpfui-common/2026/xaml"`（该映射声明在 `src\WpfUi.Common\Properties\AssemblyInfo.cs`）。下文 XAML 片段都假定宿主窗体或页面根元素已声明这一前缀；`demo:` 前缀指演示工程的 clr-namespace，实际使用时换成你自己的页型命名空间。
 
 源码位置：
@@ -76,7 +78,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Left | 收起（`IsPaneOpen=false`）时为 true | 展开 `PaneWidth`；收起 `CompactPaneWidth` | 左侧同宽，其余 0 | 否（顶开内容） | 标准左栏。汉堡按钮可用；收起态只留 16×16 图标、项文字隐藏、分区标题整行让位（高 0）、分隔线降到 12。 |
 | LeftCompact | 同上 | 同上 | 同上 | 否 | **代码路径与 `Left` 完全一致**：枚举值本身不会让栏子变窄，"默认收成图标条"要靠你在 XAML 里写 `IsPaneOpen="False"` 实现。差别只是设计意图（展开时把内容顶过去）。 |
-| LeftMinimal | 收起时为 true | 收起 0；展开 `PaneWidth` | 恒为 0（内容不让位） | 是（`IsPaneOverlay=true`） | 窄窗模式。默认不可见，点汉堡后以浮层盖在内容之上，同时显示 `PART_Scrim` 遮罩（`SmokeFillDefault`）；点遮罩把 `IsPaneOpen` 置回 false。 |
+| LeftMinimal | 收起时为 true | 收起 0；展开 `PaneWidth` | 恒为 0（内容不让位） | 恒为 true（`IsPaneOverlay=true`） | 窄窗模式。`IsPaneOpen` 默认 true 且切模式不改写它，所以本模式出厂就是展开态浮层：栏盖在内容之上并显示 `PART_Scrim` 遮罩（`SmokeFillDefault`）。想要"默认收起"必须自己在 XAML 写 `IsPaneOpen="False"`。点遮罩把 `IsPaneOpen` 置回 false。 |
 | Top | 恒为 false | 恒为 0 | `0, TopPaneHeight(48), 0, 0` | 否 | 顶部横向一行：`PART_Pane` 高 48、横向铺满，`PART_PaneToggle` 与 `PART_FooterItemsHost` 折叠，底部描边线折叠；项面板换成横向 `StackPanel`、横向滚动条自动、纵向关闭。项高 40、最小宽 72，选中指示条从左侧 3×16 变成底边居中的 16×3；分区标题高 0（不占位），分隔线变成 1×16 的竖线。 |
 
 要点：

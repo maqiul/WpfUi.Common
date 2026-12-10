@@ -1,0 +1,566 @@
+# Controls · Input
+
+> Language: English | [简体中文](../controls-inputs.md) <!--lang-->
+
+This document covers the text-input, numeric-input and choice controls of WpfUi.Common (namespace `WpfUi.Common.Controls`): their properties, events and usage. Every API matches the source line by line. XAML examples use the namespace:
+
+```xml
+xmlns:ui="http://schemas.wpfui-common/2026/xaml"
+```
+
+## Inheritance and shared conventions
+
+| Control | Base class | Description |
+| --- | --- | --- |
+| FluentTextBox | System.Windows.Controls.TextBox | Source of the shared properties used throughout this document |
+| FluentMaskedTextBox | FluentTextBox | Inherits all text box properties |
+| FluentNumberBox | FluentTextBox | Same as above |
+| FluentAutoSuggestBox | FluentTextBox | Same as above |
+| FluentSearchBar | TextBox | Registers the same shared properties independently |
+| FluentPasswordBox | Control | Composite structure (shell + embedded editor) |
+| FluentPinBox | FluentPasswordBox | Inherits all password box properties |
+| FluentRichTextBox | RichTextBox | Stands on its own |
+| FluentComboBox | ComboBox | ItemsControl/Selector family |
+| FluentCheckComboBox | ItemsControl | Multi-select, does not go through Selector |
+| FluentSlider | Slider | RangeBase family |
+| FluentRangeSlider | Control | Custom-drawn |
+| FluentTimeBar | Control | Custom-drawn |
+| FluentCheckBox | CheckBox | No new properties |
+| FluentRadioButton | RadioButton | No new properties |
+
+Data-binding convention: the input controls of this library do not use the blueprint WinformUi property names `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` (verified: these aliases do not exist on the input controls of this library); everything goes through native WPF binding properties. The mapping onto the blueprint:
+
+| WinformUi | WpfUi.Common |
+| --- | --- |
+| DataSource | `ItemsSource` (FluentComboBox / FluentCheckComboBox / FluentAutoSuggestBox) |
+| DisplayMember | `DisplayMemberPath` (ItemsControl family) / `TextMemberPath` (FluentAutoSuggestBox) |
+| ValueMember | `SelectedValuePath` (FluentComboBox) / `ValueMemberPath` (FluentCheckComboBox) |
+| DataMember | Not ported, flattening the data is the binding layer's job |
+
+## FluentTextBox
+
+A Fluent single-line text box: derived directly from the native `TextBox`, adding placeholder text, a leading icon and a rounded shell, with colors covering the normal/hover/focus/disabled states and a 2px accent underline on focus. For multi-line input set `AcceptsReturn="True"`.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "" | Placeholder text; shown while the text is empty, not part of the `Text` value |
+| Icon | IconElement | null | Leading icon; a symbol-name string can be written directly in XAML (such as `Icon="Search24"`), coerced through `IconElement.CoerceIcon`; takes no space when null |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius, taken from the metrics token by default |
+
+It also inherits every property of the native `TextBox`: `Text`, `MaxLength`, `AcceptsReturn`, `AcceptsTab`, `IsReadOnly`, `TextAlignment`, `VerticalScrollBarVisibility`, and so on; binding `Text` is two-way by default (`UpdateSourceTrigger=LostFocus`, write `UpdateSourceTrigger=PropertyChanged` explicitly for live updates).
+
+### Events
+
+No custom events; use the native routed events `TextChanged`, `PreviewTextInput`, `KeyDown`, and so on.
+
+### Examples
+
+```xml
+<ui:FluentTextBox PlaceholderText="Search" MaxLength="32" Icon="Search24" Width="240" />
+
+<ui:FluentTextBox AcceptsReturn="True" MinHeight="96"
+                  VerticalScrollBarVisibility="Auto"
+                  Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+```
+
+## FluentPasswordBox
+
+A Fluent password box. WPF's `PasswordBox` is sealed and cannot be derived from, so the control uses a "shell + embedded native editor" composite: plain text only enters and leaves through the `Password` property, masking is done by the inner control (WPF always uses dots, a custom mask character is not supported); the eye button on the right switches between plain text and mask, and both display modes share the same `Password`, so nothing is lost on a switch. The shell itself does not take focus; Tab and click focus land on whichever inner editor is currently visible.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Password | string | "" | The plain-text password; two-way binding by default, assignment refreshes the inner input box in sync |
+| HasPassword | bool | false | Whether anything has been typed (read-only dependency property, for templates/triggers) |
+| MaxLength | int | 0 | Maximum number of characters; 0 means unlimited, forwarded to the inner password box |
+| ShowRevealButton | bool | true | Whether the eye button on the right is shown |
+| IsPasswordRevealed | bool | false | Whether the password is shown in plain text; only the display changes, `Password` does not; two-way binding by default |
+| PlaceholderText | string | "" | Placeholder text |
+| Icon | IconElement | null | Leading icon, same as FluentTextBox |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
+
+Template parts: `PART_PasswordBox` (the embedded native PasswordBox), `PART_RevealBox` (the plain-text editor), `PART_RevealButton` (the eye button).
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| PasswordChanged | EventHandler | Raised after Password changes (typing, code assignment and clearing all do) |
+
+### Examples
+
+```xml
+<ui:FluentPasswordBox PlaceholderText="Enter password" MaxLength="16"
+                      Password="{Binding UserPassword}" />
+```
+
+```csharp
+FluentPasswordBox box = new FluentPasswordBox();
+box.ShowRevealButton = false;
+box.PasswordChanged += delegate
+{
+    loginButton.IsEnabled = box.HasPassword;
+};
+box.MoveFocusToText();   // hand keyboard focus to the currently visible inner editor
+box.Clear();             // clear the password
+```
+
+## FluentMaskedTextBox
+
+A masked input box with a Fluent shell, derived from FluentTextBox. WPF has no native MaskedTextBox like WinForms, so the mask is implemented by this control itself: each mask position is validated in turn, literals are filled in automatically, and backspace steps over literals. Suited to phone numbers, dates, postcodes and other input with fixed character positions and format.
+
+Supported mask characters: `0` required digit, `9` optional digit, `L` required letter, `?` optional letter, `A` required letter or digit, `a` optional letter or digit, `&` required non-whitespace, `C` optional any character, `<`/`>` switch subsequent characters to lower/upper case, `\` escapes the next character; any other character is shown as a literal. The blueprint's `ValidatingType` type checking was not ported; parse `Text` in the business layer instead.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Mask | string | "" (null normalized to an empty string) | Mask definition, such as `000-0000`, `(000) 000-0000`, `>LLLL \9` |
+| PromptChar | char | '_' | Character shown in unfilled positions |
+| BeepOnError | bool | true | Whether a beep sounds when invalid input is rejected |
+| TextMaskFormat | MaskFormat | ExcludePrompt | How MaskedText is taken: whether prompt characters/literals are included (enum values ExcludePrompt, IncludePrompt, ExcludePromptAndLiterals, IncludePromptAndLiterals) |
+| AsciiOnly | bool | false | Accept ASCII characters only |
+| MaskCompleted | bool | — (computed property) | Whether every required position is filled |
+| MaskFull | bool | — (computed property) | Whether both required and optional positions are all filled |
+| MaskedText | string | — (computed property) | The masked content, formatted per the current TextMaskFormat |
+
+Inherits FluentTextBox's `PlaceholderText` / `Icon` / `CornerRadius` and every property of the native `TextBox`. Note that `Text` is always the fixed-width display of "prompt characters + literals"; read `MaskedText` for the business value.
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| MaskInputRejected | EventHandler&lt;MaskInputRejectedEventArgs&gt; | Input was rejected at a given position; arguments carry `Position` (mask position index) and `RejectionHint` (MaskRejection: Success, InvalidCharacter, EndOfStringReached, DeadCharacter) |
+
+### Examples
+
+```xml
+<ui:FluentMaskedTextBox Mask="(000) 000-0000" PromptChar="_"
+                        PlaceholderText="Phone" Width="200" />
+```
+
+```csharp
+FluentMaskedTextBox date = new FluentMaskedTextBox();
+date.Mask = "00/00/0000";
+date.MaskInputRejected += delegate(object sender, MaskInputRejectedEventArgs e)
+{
+    errorText.Text = "Invalid input at position " + e.Position;
+};
+string value = date.MaskedText;   // business value per TextMaskFormat
+```
+
+## FluentRichTextBox
+
+A Fluent rich text box: the native `RichTextBox` engine in a Fluent rounded shell, the same 2px accent underline on focus, plus plain-text/RTF read-write and a "disable text selection" switch.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "" | Placeholder text; shown while the content is empty |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
+| IsTextSelectionEnabled | bool | true | Setting false blocks drag selection, double-click word selection, Shift extension and Ctrl+A, while caret placement and editing still work; independent of IsReadOnly |
+| HasText | bool | false | Whether there is content now (read-only dependency property) |
+| Text | string | — (computed property) | Plain text content (rich formatting not included); assigning null is treated as an empty string; line breaks are normalized to `\n` |
+| Rtf | string | — (computed property) | RTF content; get exports the current document, set replaces it wholesale |
+| SelectedText | string | — (computed property) | Text of the current selection; assigning null is treated as an empty string |
+
+Inherits every property of the native `RichTextBox`: `IsReadOnly`, `AcceptsTab`, `Document`, font and paragraph properties, and so on.
+
+### Events
+
+No custom events; use the native `TextChanged`, `SelectionChanged`, and so on.
+
+### Examples
+
+```xml
+<ui:FluentRichTextBox PlaceholderText="Enter notes" MinHeight="120"
+                      IsTextSelectionEnabled="False" />
+```
+
+```csharp
+FluentRichTextBox editor = new FluentRichTextBox();
+editor.Rtf = savedRtf;                    // restore the rich text
+string plain = editor.Text;               // read the plain text
+```
+
+## FluentNumberBox
+
+A Fluent number box: a text box with a pair of up/down spin buttons, the value always clamped between `Minimum` and `Maximum`, displayed in the current culture format. Typing does not change the value; it commits only on Enter, on losing focus, or on a button click, and a failed commit (empty string, garbage) restores the current value.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Value | double | 0.0 | Current numeric value; automatically clamped into [Minimum, Maximum], NaN/infinity keep the previous value; two-way binding by default |
+| Minimum | double | double.MinValue | Smallest allowed value |
+| Maximum | double | double.MaxValue | Largest allowed value |
+| SmallChange | double | 1.0 | Step for the spin buttons, the Up/Down arrows and one wheel notch |
+| LargeChange | double | 10.0 | Step for PageUp/PageDown |
+
+Inherits FluentTextBox's `PlaceholderText` / `Icon` / `CornerRadius`. Template parts: `PART_SpinUp` / `PART_SpinDown` (RepeatButton).
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| ValueChanged | EventHandler | The numeric value changed (including changes caused by clamping) |
+
+Method: `CommitText()` — parses the current text with `NumberStyles.Number` in the current culture and commits it, restoring the display when parsing fails.
+
+### Examples
+
+```xml
+<ui:FluentNumberBox Value="{Binding Quantity}" Minimum="0" Maximum="99"
+                    SmallChange="1" LargeChange="10" Width="140" />
+```
+
+```csharp
+FluentNumberBox count = new FluentNumberBox();
+count.Minimum = 0;
+count.Maximum = 500;
+count.ValueChanged += delegate
+{
+    totalText.Text = count.Value.ToString(CultureInfo.CurrentCulture);
+};
+```
+
+## FluentSearchBar
+
+A search box: derived directly from the native `TextBox`, with a leading magnifier and a clear button on the right once there is content. `EnterKey` mode raises `SearchInvoked` on Enter only (the default); `Suggest` mode raises it automatically after typing pauses for `SuggestDelay` milliseconds; Esc clears the content (as in the blueprint).
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "Search" | Placeholder text (the constructor sets the default wording to "Search" as well) |
+| Icon | IconElement | null (when not set in XAML the constructor injects the Search24 magnifier) | Leading icon |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
+| ShowClearButton | bool | true | Whether the clear button on the right appears when there is content |
+| SearchMode | FluentSearchMode | EnterKey | When the search fires: EnterKey on Enter/button click only, Suggest as soon as typing pauses |
+| SuggestDelay | int | 300 | Milliseconds that count as a "pause" in suggest mode, automatically clamped to the floor of 50 (MinSuggestDelay) |
+
+Constants: `ClearButtonWidth = 28` (space taken by the clear button). Inherits every property of the native `TextBox`. Template parts: `PART_ClearButton`.
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| SearchInvoked | EventHandler&lt;FluentSearchEventArgs&gt; | The keyword is settled (Enter, the search button, or a suggest pause); arguments carry `Keyword` |
+| SearchCleared | EventHandler | Content was cleared by the clear button or by Esc |
+
+Method: `ClearText()` — clears the content, raises `SearchCleared` and cancels a pending suggestion.
+
+### Examples
+
+```xml
+<ui:FluentSearchBar Width="260" SearchMode="Suggest" SuggestDelay="250"
+                    PlaceholderText="Search contacts" />
+```
+
+```csharp
+FluentSearchBar bar = new FluentSearchBar();
+bar.SearchInvoked += delegate(object sender, FluentSearchEventArgs e)
+{
+    DoSearch(e.Keyword);
+};
+```
+
+## FluentAutoSuggestBox
+
+An auto-suggest box: reuses the FluentTextBox shell and input semantics, opening a candidate list below while you type. The list does not steal focus; ↑/↓ move the highlight, Enter confirms, Esc closes; it collapses when nothing matches or when focus is lost.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| ItemsSource | IEnumerable | null | Full candidate set, filtered live against the input (corresponds to the blueprint DataSource) |
+| TextMemberPath | string | "" | Name of the property supplying each candidate's display text; when empty `ToString()` is used (corresponds to the blueprint DisplayMember) |
+| FilterMode | AutoSuggestFilterMode | Contains | Contains substring match (case-insensitive) / StartsWith prefix match |
+| MaxSuggestionsOpened | int | 8 | Maximum candidates shown at once, the rest reached by scrolling the list (overall popup height capped at 280) |
+| IsSuggestionOpen | bool | false | Whether the candidate list is currently open (read-only dependency property) |
+| SelectedSuggestion | object | — (computed property) | The currently highlighted candidate; null when closed or when there are no candidates |
+| SuggestionCount | int | — (computed property) | Number of candidates produced by the current filter |
+
+Inherits FluentTextBox's `PlaceholderText` / `Icon` / `CornerRadius`. This control is not an ItemsControl, so there is no `DisplayMemberPath`; the chosen item is not written into the binding automatically — subscribe to `SuggestionChosen` and read `SelectedSuggestion`.
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| SuggestionChosen | EventHandler | Raised after a candidate is chosen and filled back in (typed input does not raise it) |
+
+### Examples
+
+```xml
+<ui:FluentAutoSuggestBox ItemsSource="{Binding CityNames}"
+                         FilterMode="StartsWith" MaxSuggestionsOpened="6"
+                         PlaceholderText="City" />
+```
+
+```csharp
+FluentAutoSuggestBox suggest = new FluentAutoSuggestBox();
+suggest.ItemsSource = contacts;
+suggest.TextMemberPath = "Name";
+suggest.SuggestionChosen += delegate
+{
+    object picked = suggest.SelectedSuggestion;
+};
+```
+
+## FluentComboBox
+
+A Fluent drop-down: derived directly from the native `ComboBox`, with the same shell as the text box (four-state colors + focus underline) plus placeholder text — shown when nothing is selected (`SelectedIndex = -1`).
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| PlaceholderText | string | "" | Placeholder text shown while nothing is selected |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | Corner radius of the drop-down |
+
+Inherits the full binding capability of `Selector` / `ItemsControl`: `ItemsSource` (corresponds to the blueprint DataSource), `DisplayMemberPath` (corresponds to DisplayMember), `SelectedValuePath` (corresponds to ValueMember), `SelectedItem` / `SelectedValue` / `SelectedIndex` (two-way binding by default), `ItemTemplate`, `IsEditable` (editable mode, template part `PART_EditableTextBox`), `IsDropDownOpen`. The blueprint `DataMember` was not ported. Drop-down item containers are switched to `FluentComboBoxItem` automatically.
+
+### Events
+
+No custom events; use the native `SelectionChanged`, `DropDownOpened`, `DropDownClosed`.
+
+### Examples
+
+```xml
+<ui:FluentComboBox ItemsSource="{Binding Provinces}"
+                   DisplayMemberPath="Name" SelectedValuePath="Code"
+                   SelectedValue="{Binding SelectedProvinceCode}"
+                   PlaceholderText="Select a province" Width="200" />
+```
+
+## FluentCheckComboBox
+
+A multi-select drop-down: a Fluent input shell with an arrow that opens a list of checkable items, the checked ones summarized inside the shell behind a separator. Derived from `ItemsControl` (multi-selection has no "single selected item" semantics, so Selector is not used); the checked set is stored per item object, so inserting or removing in the middle cannot shift it, and swapping the data source drops items no longer in the list automatically.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| IsDropDownOpen | bool | false | Whether the drop-down is open; two-way binding by default |
+| DroppedDown | bool | — (computed property) | The blueprint's read-only property of the same name, equivalent to IsDropDownOpen |
+| Separator | string | ", " | Separator between entries in the shell's summary text |
+| PlaceholderText | string | "" | Placeholder text shown when nothing is checked |
+| MaxDropDownHeight | double | 320 | Maximum height of the drop-down overlay (DIP), floor 32, content scrolls beyond it |
+| MaxSelectedItemsDisplay | int | 0 | How many items are listed at most inside the shell, the rest folded into "+N"; 0 lists them all |
+| KeepDropDownOpen | bool | true | Whether the drop-down stays open after a check |
+| ValueMemberPath | string | "" | Property path for the values of checked items, equivalent to the blueprint ValueMember |
+| TextSelector | Func&lt;object, string&gt; | null | Code-side text selector, takes precedence over DisplayMemberPath |
+| CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
+| SummaryText | string | "" | Summary text inside the shell (read-only dependency property) |
+| CheckedItems / CheckedValues / CheckedIndices | IList / IList / IEnumerable&lt;int&gt; | — (computed properties) | Snapshot of the currently checked items / their values on ValueMemberPath (the item itself when no path is set) / their indices |
+
+Binding usage: `ItemsSource` + `DisplayMemberPath` / `ItemTemplate` (inherited from ItemsControl) + `ValueMemberPath`; the blueprint's `DataSource` / `DisplayMember` / `ValueMember` map onto exactly this, `DataMember` is not ported. The item container is `FluentCheckComboBoxItem` (derived from `FluentCheckedListBoxItem`); template parts: `PART_Popup`.
+
+Methods: `GetItemChecked(index)`, `SetItemChecked(index, value)` (goes through the ItemCheck veto path), `SelectAll()`, `ClearSelection()` (neither goes through the veto), `OpenDropDown()` (ignored when disabled or the list is empty), `CloseDropDown()`, `GetItemText(item)`.
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| CheckedItemsChanged | EventHandler | Raised after the checked set changes (DefaultEvent) |
+| DropDownOpened | EventHandler | Raised after the drop-down opens |
+| DropDownClosed | EventHandler | Raised after the drop-down closes |
+| ItemCheck | EventHandler&lt;FluentItemCheckEventArgs&gt; | Raised before a single item is checked; setting `Cancel` vetoes it, or override `NewValue` (not in the blueprint, added here) |
+
+### Examples
+
+```xml
+<ui:FluentCheckComboBox ItemsSource="{Binding Tags}"
+                        DisplayMemberPath="Name" ValueMemberPath="Id"
+                        PlaceholderText="Select tags" Separator=", "
+                        MaxSelectedItemsDisplay="3" Width="260" />
+```
+
+```csharp
+FluentCheckComboBox picker = new FluentCheckComboBox();
+picker.SetItemChecked(0, true);
+IList chosen = picker.CheckedValues;
+picker.ItemCheck += delegate(object sender, FluentItemCheckEventArgs e)
+{
+    e.Cancel = !CanToggle(e.Index);
+};
+```
+
+## FluentPinBox
+
+A PIN / verification-code box: derived from FluentPasswordBox, masked on focus loss and shown in plain text while the caret is inside, with an eye button on the right that can "pin" the plain text. Masking rule: `Masked = IsPassword && !(IsPinned || (RevealOnFocus && has focus))`, written inverted into the base class's `IsPasswordRevealed`, which the template uses to switch the two editors. The lock glyph follows the masked state and alternates between LockClosed24 / LockOpen24 on its own; once `Icon` is set explicitly in XAML it stops changing.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| IsPassword | bool | true | Whether the content is masked on focus loss; false turns it into a plain text box (corresponds to the blueprint IsPassword) |
+| RevealOnFocus | bool | true | Whether plain text is shown temporarily while focused |
+| IsPinned | bool | false | Whether the eye button "pins" the plain text so it stays visible after focus loss; two-way binding by default (read-only in the blueprint, bindable here) |
+| IsMasked | bool | — (computed property) | Whether the box is currently masked |
+
+Inherits every property of FluentPasswordBox: `Password`, `MaxLength`, `PlaceholderText`, `Icon`, `CornerRadius`, `ShowRevealButton`, `IsPasswordRevealed`, and so on. Method: `TogglePinned()` — equivalent to clicking the eye button.
+
+### Events
+
+Reuses the base class `PasswordChanged` (EventHandler); the masked state itself has no dedicated event, so watch `IsPinned` / `IsMasked` or bind `IsPasswordRevealed` instead.
+
+### Examples
+
+```xml
+<ui:FluentPinBox Password="{Binding PinCode}" MaxLength="6"
+                 RevealOnFocus="True" Width="220" />
+```
+
+## FluentSlider
+
+A Fluent slider: a 4 DIP track plus a 20 DIP composite handle (a solid outer ring around an accent dot that narrows while pressed). Derived directly from the native `Slider`, so arrow keys, Home/End, PageUp/PageDown, tick marks, RTL and accessibility are all native; this class only adjusts the default range, step and wheel behavior to match the blueprint.
+
+### Properties
+
+Native `RangeBase` / `Slider` defaults are adjusted through metadata override, with no new dependency properties:
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Minimum | double | 0.0 | Lower bound of the range (overrides the native default) |
+| Maximum | double | 100.0 | Upper bound of the range (overrides the native default) |
+| Value | double | — (native) | Current value; two-way binding by default |
+| SmallChange | double | 1.0 | Initial value 1; while never set explicitly it follows the range as (Maximum-Minimum)/100, and stops following once set explicitly |
+| TickPlacement | TickPlacement | BottomRight | Default tick placement (overrides the native None) |
+| TickFrequency | double | 0.0 | Overrides the native 0.1 so a slider without an explicit interval does not sprout ticks; ticks are drawn only above 0 |
+| IsMoveToPointEnabled | bool | true | Pressing the track moves the value to the click point (overrides the native False) |
+
+Constants: `ThumbSize = 20`, `TrackHeight = 4`, `PreferredWidth = 200`, `PreferredHeight = 32`. Also inherits native properties such as `Orientation` and `TickBarPlacement`.
+
+### Events
+
+No custom events; use the native `ValueChanged` (RoutedPropertyChangedEventHandler&lt;double&gt;), `ThumbDragStarted` / `ThumbDragCompleted`. One wheel notch moves 3 small steps (=(Maximum-Minimum)/100×3), matching the blueprint.
+
+### Examples
+
+```xml
+<ui:FluentSlider Minimum="0" Maximum="100" Value="{Binding Volume}"
+                 TickFrequency="10" Width="240" />
+```
+
+## FluentRangeSlider
+
+A two-handle range selector (custom-drawn `Control`): the track between the handles is tinted with the accent color, which is the selected range. Dragging, the wheel and keyboard stepping are supported, all colors come from the theme palette, and a theme switch triggers a repaint.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Minimum | double | 0.0 | Value at the left end of the track; lowering it pushes Maximum up as well |
+| Maximum | double | 100.0 | Value at the right end of the track, may not be below Minimum |
+| LowerValue | double | 25.0 | Range start, clamped between Minimum and UpperValue (DefaultProperty) |
+| UpperValue | double | 75.0 | Range end, clamped between LowerValue and Maximum |
+| TickFrequency | double | 0.0 | Spacing between tick marks; 0 draws no ticks, negative values clamp to 0 |
+| ActiveThumb | int | 1 | Which handle the arrow keys and wheel move: 1 the first one, 2 the second; pressing a handle or clicking the track selects the nearest one automatically |
+| Range | double | — (computed property) | Width of the range (UpperValue - LowerValue) |
+
+Constants: `ThumbSize = 20`, `TrackHeight = 4`, `PreferredWidth = 220`, `PreferredHeight = 32`. Method: `Select(lower, upper)` sets both ends in one call. Keyboard: an arrow key steps (Maximum-Minimum)/100, Home/End jump to the endpoints, the wheel steps 3 times that, Tab switches the active handle (Shift+Tab is left for moving focus out).
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| ValueChanged | EventHandler | Any value changed (dragging, wheel, keyboard or code assignment all raise it) |
+
+### Examples
+
+```xml
+<ui:FluentRangeSlider Minimum="0" Maximum="100"
+                      LowerValue="{Binding PriceMin, Mode=TwoWay}"
+                      UpperValue="{Binding PriceMax, Mode=TwoWay}"
+                      TickFrequency="10" Width="260" />
+```
+
+## FluentTimeBar
+
+A horizontal time ruler (custom-drawn `Control`) with a draggable, resizable selection in the middle, for circling out a slice of a whole span (corresponds to the blueprint FluentTimeBar, i.e. the TimeBar from the WinUI reference sample). Labels are formatted as "total hours:minutes", and the end of a one-day ruler reads 24:00.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Minimum | double | 0.0 | Value at the left end of the ruler |
+| Maximum | double | 24.0 | Value at the right end of the ruler, must be greater than Minimum (otherwise raised to Minimum+1 automatically) |
+| SelectionStart | double | 6.0 | Selection start, aligned to Step and clamped inside the range (DefaultProperty) |
+| SelectionEnd | double | 12.0 | Selection end, aligned to Step and clamped inside the range |
+| TickInterval | double | 3.0 | Span between adjacent tick marks; 0 hides ticks, negative values clamp to 0 |
+| ShowLabels | bool | true | Whether each tick is labeled with its value underneath |
+| Step | double | 0.25 | Smallest granularity a selection edge can land on (floor 0.0001) |
+| ReadOnly | bool | false | Read-only: the selection may only be changed by code, mouse and keyboard are disabled |
+| SelectionRange | double | — (computed property) | Length of the selection (SelectionEnd - SelectionStart) |
+
+Constants: `TrackHeight = 6`, `HandleSize = 16`, `PreferredWidth = 420`, `PreferredHeight = 56`. Methods: `ShiftSelection(delta)` moves the whole span (length unchanged), `Select(start, end)` sets the selection in one call. Keyboard: an arrow key steps `Step` (Shift multiplies it by 4), Home/End jump to the endpoints, Tab switches the active edge (Start/End).
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| SelectionChanged | EventHandler | The selection changed (dragging, keyboard or code assignment all raise it) |
+
+### Examples
+
+```xml
+<ui:FluentTimeBar Minimum="0" Maximum="24" TickInterval="3"
+                  SelectionStart="9" SelectionEnd="17.5"
+                  Step="0.5" Width="480" />
+```
+
+## FluentCheckBox
+
+A Fluent check box: derived directly from the native `CheckBox`, a 20 DIP rounded square that draws a tick when checked and a dash in the third state.
+
+### Properties
+
+No new dependency properties. Use the native `IsChecked` (`bool?`, two-way binding by default), `IsThreeState` (false by default), `Content`, `IsEnabled`, and so on; the constant `BoxSize = 20` is the side length of the box.
+
+### Events
+
+No custom events; use the native `Checked` / `Unchecked` routed events and the `Command` command.
+
+### Examples
+
+```xml
+<ui:FluentCheckBox Content="Accept the user agreement" IsChecked="{Binding Agreed}" />
+
+<ui:FluentCheckBox Content="Select all" IsThreeState="True"
+                   IsChecked="{Binding AllSelected}" />
+```
+
+## FluentRadioButton
+
+A Fluent radio button: derived directly from the native `RadioButton`, a 20 DIP circular frame plus a solid dot (which narrows while pressed). Grouping follows the WPF rules: exclusive within the same parent container, and across containers use `GroupName` to group explicitly.
+
+### Properties
+
+No new dependency properties. Use the native `IsChecked` (two-way binding by default), `GroupName`, `Content`, and so on; the constant `CircleSize = 20` is the diameter of the outer frame.
+
+### Events
+
+No custom events; use the native `Checked` / `Unchecked` routed events and the `Command` command.
+
+### Examples
+
+```xml
+<StackPanel>
+    <!-- Mutually exclusive inside the same parent container -->
+    <ui:FluentRadioButton Content="By day" IsChecked="True" />
+    <ui:FluentRadioButton Content="By week" />
+</StackPanel>
+
+<StackPanel>
+    <!-- Across containers, group explicitly with GroupName -->
+    <ui:FluentRadioButton Content="Sound" GroupName="notify" IsChecked="{Binding Sound, Mode=TwoWay}" />
+</StackPanel>
+<StackPanel>
+    <ui:FluentRadioButton Content="Popup" GroupName="notify" />
+</StackPanel>
+```

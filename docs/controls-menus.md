@@ -1,5 +1,7 @@
 # 控件 · 菜单与功能区
 
+> Language: [English](en/controls-menus.md) | 简体中文 <!--lang-->
+
 本章覆盖 WpfUi.Common 的菜单体系与功能区：`FluentMenu`（菜单栏）、`FluentMenuItem`（菜单项）、`FluentContextMenu`（右键菜单）、`FluentToolBar`（工具条）及其条目类 `FluentToolBarButton` / `FluentToolBarToggleButton` / `FluentToolBarSplitButton` / `FluentToolBarSeparator` / `FluentToolBarLabel`、排版面板 `FluentToolBarPanel`，以及 `FluentRibbon`（选项卡式命令功能区）和它的模型类 `FluentRibbonTab` / `FluentRibbonGroup` / `FluentRibbonItem` / `FluentRibbonItemKind` / `FluentRibbonItemView`。全部位于命名空间 `WpfUi.Common.Controls`，源码在 `src\WpfUi.Common\Controls\Menu\`（`FluentMenu.cs`、`FluentToolBar.cs`）与 `src\WpfUi.Common\Controls\Ribbon\`（`FluentRibbon.cs`、`FluentRibbonModels.cs`）；外观样式在 `src\WpfUi.Common\Themes\Controls\FluentMenu.xaml`、`FluentToolBar.xaml`、`FluentRibbon.xaml`。
 
 与蓝本 WinformUi 的对应关系：蓝本靠「保留原生 `MenuStrip` / `ContextMenuStrip` / `ToolStrip` + 替换 GDI+ 渲染层」实现 Fluent 外观；WPF 有可视树、样式与 `DynamicResource` 令牌，因此本库把渲染层下沉为样式字典，控件类只负责排版、溢出计算与容器生成。所有控件构造时都会调用 `ApplicationThemeManager.EnsureInstalled(this)`，主题切换无需任何重绘代码。
@@ -155,7 +157,7 @@ target.ContextMenu = contextMenu;
 
 ### 备注
 
-- 本体即浮层外壳，直接套用 `UiMenuPopupBorder`（亚克力底、飞行描边、8 DIP 圆角、投影），内部再包一层 `ScrollViewer`（`CanContentScroll = True`、纵向条隐藏）。
+- 本体即浮层外壳，直接套用 `UiMenuPopupBorder`（亚克力底、`SurfaceStrokeFlyoutBrush` 描边、8 DIP 圆角、投影），内部再包一层 `ScrollViewer`（`CanContentScroll = True`、纵向条隐藏）。
 - 菜单项与 `FluentMenu` 共用同一份 `MenuItem` 样式，两处外观一致。
 - 原生 `ContextMenu` 与 `FluentContextMenu` 都能拿到这套外观，区别只在样式键。
 
@@ -343,7 +345,7 @@ Fluent 功能区：对应蓝本 `FluentRibbon`，一行标签头压在分组的�
 | SelectedTabChanged | `EventHandler` | 展示页变化后触发（引发点在 `OnSelectedTabChanged`）。重排过程中的值收敛、以及重排内部改值不会额外引发 |
 | ItemClicked | `EventHandler&lt;FluentRibbonItemEventArgs&gt;` | 任一命令项被激活时触发，负载 `FluentRibbonItemEventArgs.Item` 是被点的项；发生在该项自身 `Click` 之后 |
 
-公开方法：`SelectNext(int step)`（按步长换页，两端取模回绕；当前下标为负时从 0 开始）、`SelectTab(FluentRibbonTab tab)`（选中属于本页且未隐藏的标签页，隐藏页或外来页不生效）。
+公开方法：`SelectNext(int step)`（按步长换页，两端取模回绕；当前下标为负时从 0 开始）、`SelectTab(FluentRibbonTab tab)`（选中属于本功能区且未隐藏的标签页，隐藏页或外来页不生效）。
 
 ### 示例
 

@@ -1,5 +1,7 @@
 # 控件 · 输入
 
+> Language: [English](en/controls-inputs.md) | 简体中文 <!--lang-->
+
 本文档覆盖 WpfUi.Common(`WpfUi.Common.Controls` 命名空间)中文本输入、数值输入与选择类控件的属性、事件和用法,所有 API 均与源码逐条一致。XAML 示例统一使用命名空间:
 
 ```xml

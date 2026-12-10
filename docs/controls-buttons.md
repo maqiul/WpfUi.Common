@@ -1,5 +1,7 @@
 # 控件 · 按钮与基础
 
+> Language: [English](en/controls-buttons.md) | 简体中文 <!--lang-->
+
 本文覆盖 WpfUi.Common 中按钮家族(`FluentButton` 及其派生类)与轻量基础控件的属性、事件与用法,所有 API 均与 `WpfUi.Common.Controls` 命名空间下的源码一致,控件名与蓝本 WinformUi 的同名控件一一对应。
 
 XAML 示例统一使用库的 XML 命名空间:
