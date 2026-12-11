@@ -1011,7 +1011,7 @@
                             <ui:FluentShield Margin="0,0,8,8"
                                              Appearance="Primary"
                                              Subject="version"
-                                             Status="1.0.1" />
+                                             Status="1.0.2" />
                             <ui:FluentShield Margin="0,0,8,8"
                                              Appearance="Dark"
                                              Icon="AppsList24"
