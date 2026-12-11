@@ -4679,6 +4679,19 @@ namespace WpfUi.Common.Smoke
                 AreEqual(null, view.View, "没有标题时不出表头");
             });
 
+            Check("原生滚动条也吃本库隐式样式（不再退回经典箭头条）", delegate
+            {
+                var native = Host(new ScrollBar { Orientation = Orientation.Vertical });
+                native.UpdateLayout();
+                AreEqual(14.0, native.Width, "竖向原生条按本库度量给宽");
+                Thumb thumb = FindByType(native, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(thumb != null && Math.Abs(thumb.Width - 6.0) < 0.01, "套的是本库的细条模板（滑块 6 DIP）");
+
+                var wide = Host(new ScrollBar { Orientation = Orientation.Horizontal });
+                wide.UpdateLayout();
+                AreEqual(14.0, wide.Height, "横向原生条按本库度量给高");
+            });
+
 
 
             Console.WriteLine();

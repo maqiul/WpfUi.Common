@@ -303,7 +303,11 @@ Multi-target builds need the matching .NET SDK versions (`net46` needs the .NET 
   deviation notes of each manual chapter. The blueprint's `FluentToolTip` is a **deliberate** non-port: the look already comes from the implicit
   `ToolTip` style, and in WPF the three delays are `ToolTipService` attached properties on the owning element, which a subclass cannot read and a
   style must not set — see the menus chapter.
-- The smoke suite grew to 154 checks.
+- Scrollbar theming gap closed: the two templates in `Themes/Controls/FluentScroll.xaml` now declare the base class `ScrollBar` as their
+  `TargetType` and an implicit style for the native scrollbar is registered, so the bars inside control templates — a multiline `FluentTextBox`,
+  a native `ListBox` / `DataGrid` — use the same thin design instead of falling back to the classic Win32 arrow bar (previously that could only be
+  patched locally in a host's own `Resources`).
+- The smoke suite grew to 155 checks.
 
 ### 1.0.0
 

@@ -450,6 +450,7 @@ bar.Timeout = 1200;
 - While dragging the thumb the pointer may leave the track, so `OnMouseLeave` checks `IsMouseCaptured` and does not start the fade timer.
 - Template parts of the style: `PART_Track`, `Thumb` (`MinWidth` / `MinHeight` both 24), `LineUp` / `LineDown` (`LineLeft` / `LineRight` horizontally), with arrow glyphs `&#xE70E;` / `&#xE70D;` and `&#xE76B;` / `&#xE76C;` respectively; arrows are hidden when disabled.
 - The constructor calls `ApplicationThemeManager.EnsureInstalled(this)`; all colors come from token resources.
+- The same dictionary also registers an implicit style for the **native `ScrollBar`** (both templates in `Themes/Controls/FluentScroll.xaml` declare the base class `ScrollBar` as their `TargetType`, so one template serves both), which means the bars inside control templates — a multiline `FluentTextBox`, a native `ListBox` / `DataGrid` — get the same thin design (14 track, 6 thumb, 8 on hover) instead of falling back to the classic Win32 arrow bar. `FluentScrollBar` still resolves its own exact-type style, so the fade-out behaviour is untouched. A host that wants the system look back only has to override the `TargetType="ScrollBar"` style in its own `Resources`.
 
 ## FluentScrollViewer
 

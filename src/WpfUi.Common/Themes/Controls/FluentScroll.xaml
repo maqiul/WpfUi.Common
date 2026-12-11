@@ -9,6 +9,8 @@
     <!--
       滚动条度量与 WinformUi 对齐：轨道 14、滑块 6（悬停 / 拖动 8）、最短 24、两端按钮 12。
       轨道底色用两个翻页 RepeatButton 铺出来，这样点击空白处翻页与配色是同一份实现。
+      两份模板的 TargetType 刻意写基类 ScrollBar（不是 FluentScrollBar）：同一份模板既能喂给
+      FluentScrollBar，也能喂给下面那条原生 ScrollBar 的隐式样式，不必复制一遍。
     -->
 
     <Style x:Key="FluentScrollBarChannelStyle" TargetType="{x:Type RepeatButton}">
@@ -68,7 +70,7 @@
         </Setter>
     </Style>
 
-    <ControlTemplate x:Key="FluentScrollBarVerticalTemplate" TargetType="{x:Type ui:FluentScrollBar}">
+    <ControlTemplate x:Key="FluentScrollBarVerticalTemplate" TargetType="{x:Type ScrollBar}">
         <Grid Background="Transparent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -114,7 +116,7 @@
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
-    <ControlTemplate x:Key="FluentScrollBarHorizontalTemplate" TargetType="{x:Type ui:FluentScrollBar}">
+    <ControlTemplate x:Key="FluentScrollBarHorizontalTemplate" TargetType="{x:Type ScrollBar}">
         <Grid Background="Transparent">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -157,6 +159,21 @@
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
+
+    <Style TargetType="{x:Type ScrollBar}">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="MinWidth" Value="14" />
+        <Setter Property="Template" Value="{StaticResource FluentScrollBarVerticalTemplate}" />
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Height" Value="14" />
+                <Setter Property="MinHeight" Value="14" />
+                <Setter Property="Template" Value="{StaticResource FluentScrollBarHorizontalTemplate}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
 
     <Style TargetType="{x:Type ui:FluentScrollBar}">
         <Setter Property="Width" Value="14" />

@@ -450,6 +450,7 @@ bar.Timeout = 1200;
 - 拖动滑块时指针可能滑出轨道，此时 `OnMouseLeave` 检查 `IsMouseCaptured`，不启动淡出计时。
 - 样式模板部件：`PART_Track`、`Thumb`（`MinWidth` / `MinHeight` 均 24）、`LineUp` / `LineDown`（横向为 `LineLeft` / `LineRight`），箭头字形分别为 `&#xE70E;` / `&#xE70D;` 与 `&#xE76B;` / `&#xE76C;`，禁用时箭头隐藏。
 - 构造函数调用 `ApplicationThemeManager.EnsureInstalled(this)`，取色全走令牌资源。
+- 本章的样式字典同时给**原生 `ScrollBar`** 注册了隐式样式（`Themes/Controls/FluentScroll.xaml` 里两份模板的 `TargetType` 写的是基类 `ScrollBar`，一套模板喂两边），所以多行 `FluentTextBox`、原生 `ListBox` / `DataGrid` 这类「控件模板内部」的滚动条也是同款细条（轨道 14、滑块 6、悬停 8），不会退回 Win32 经典箭头条。`FluentScrollBar` 按精确类型仍取自己那条样式，淡出行为不受影响。宿主想退回系统外观，在自己的 `Resources` 里覆盖一条 `TargetType="ScrollBar"` 的样式即可。
 
 ## FluentScrollViewer
 

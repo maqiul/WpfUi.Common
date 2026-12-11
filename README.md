@@ -293,7 +293,10 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
   MaskedTextBox 透传项 / RichTextBox 附加项 / `TaskbarProgress.Form` 等），逐条记在手册各章的差异说明里。
   蓝本的 `FluentToolTip` 属**刻意不移植**：外观已由隐式 `ToolTip` 样式统一提供，三段延迟在 WPF 是宿主元素上的
   `ToolTipService` 附加属性，子类读不到也不该由样式代设，详见「菜单与功能区」一章。
-- 冒烟自检扩到 154 项。
+- 滚动条换肤补漏：`Themes/Controls/FluentScroll.xaml` 的两份模板把 `TargetType` 放开到基类 `ScrollBar` 并注册了原生滚动条的隐式样式，
+  多行 `FluentTextBox`、原生 `ListBox` / `DataGrid` 模板内部的滚动条从此也是同款细条，不再退回 Win32 经典箭头条
+  （此前只能在宿主自己的 `Resources` 里局部覆盖）。
+- 冒烟自检扩到 155 项。
 
 ### 1.0.0
 
