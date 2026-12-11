@@ -126,6 +126,15 @@ namespace WpfUi.Common.Controls
             set { SelectedItem = value; }
         }
 
+        /// <summary>蓝本命名的别名，与 <see cref="SelectedTab"/> 同一个页签（蓝本的 <c>FluentTabViewPage</c> 在本库是 <see cref="FluentTabViewItem"/>）。</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public FluentTabViewItem SelectedPage
+        {
+            get { return SelectedTab; }
+            set { SelectedTab = value; }
+        }
+
         /// <summary>
         /// 新增一个页签：先抛 <see cref="TabAdding"/>，处理程序可以取消、也可以塞进自己的页签；
         /// 没页签时按 <c>title</c>（或「页签 N」）建一个，加完立刻选中它。
@@ -144,20 +153,11 @@ namespace WpfUi.Common.Controls
             if (target == null)
             {
                 target = new FluentTabViewItem();
-                target.Title = title != null ? title : "页签 " + (Items.Count + 1);
                 args.Tab = target;
-            }
-            else if (title != null)
-            {
-                target.Title = title;
+                title = title ?? "页签 " + (Items.Count + 1);
             }
 
-            if (!target.IsClosableExplicit)
-            {
-                target.ApplyClosablePolicy(CanCloseTabs);
-            }
-
-            Items.Add(target);
+            RegisterPage(target, title);
             SelectedItem = target;
             return target;
         }
@@ -166,6 +166,60 @@ namespace WpfUi.Common.Controls
         public FluentTabViewItem AddTab()
         {
             return AddTab(null, null);
+        }
+
+        /// <summary>
+        /// 页签集合，命名对齐 WinformUi 的 <c>Pages</c>（蓝本的 <c>FluentTabViewPage</c> 在本库是 <see cref="FluentTabViewItem"/>）。
+        /// 返回的就是 WPF 的 <see cref="ItemsControl.Items"/>，可直接枚举与增删。
+        /// </summary>
+        [Browsable(false)]
+        [Description("页签集合，等价于 Items。")]
+        public ItemCollection Pages
+        {
+            get { return Items; }
+        }
+
+        /// <summary>
+        /// 蓝本的 <c>AddPage(page, title)</c>：只登记页签、不抛 <see cref="TabAdding"/>，
+        /// 用于在事件处理程序之外自己造好页签再塞进来。页签已存在或传 null 时什么都不做；
+        /// 当前没有任何选中项时，新页签会被选中（本库沿用 WPF 规则，不会自动抢选已有选中项）。
+        /// </summary>
+        /// <param name="page">要登记的页签。</param>
+        /// <param name="title">页签标题；传 null 保留页签自己的 <see cref="FluentTabViewItem.Title"/>。</param>
+        public void AddPage(FluentTabViewItem page, string title)
+        {
+            RegisterPage(page, title);
+            if (SelectedIndex < 0)
+            {
+                SelectedItem = page;
+            }
+        }
+
+        /// <summary><see cref="AddPage(FluentTabViewItem,string)"/> 的省略标题重载。</summary>
+        public void AddPage(FluentTabViewItem page)
+        {
+            AddPage(page, null);
+        }
+
+        /// <summary>把页签加进条带：套用标题、继承可关闭策略，重复登记直接跳过。</summary>
+        private void RegisterPage(FluentTabViewItem page, string title)
+        {
+            if (page == null || Items.Contains(page))
+            {
+                return;
+            }
+
+            if (title != null)
+            {
+                page.Title = title;
+            }
+
+            if (!page.IsClosableExplicit)
+            {
+                page.ApplyClosablePolicy(CanCloseTabs);
+            }
+
+            Items.Add(page);
         }
 
         /// <summary>派生类可在此拦截新增：改 <c>args.Tab</c> 换页签，或置 <c>args.Cancel</c> 取消。</summary>
@@ -429,6 +483,13 @@ namespace WpfUi.Common.Controls
 
         /// <summary>即将加入的页签；处理程序可以换成自己的实例。</summary>
         public FluentTabViewItem Tab { get; internal set; }
+
+        /// <summary>蓝本命名的别名，与 <see cref="Tab"/> 同一个对象。</summary>
+        public FluentTabViewItem Page
+        {
+            get { return Tab; }
+            internal set { Tab = value; }
+        }
     }
 
     /// <summary><see cref="FluentTabView.TabClosing"/> 的负载。</summary>
@@ -441,5 +502,11 @@ namespace WpfUi.Common.Controls
 
         /// <summary>即将关闭的页签。</summary>
         public FluentTabViewItem Tab { get; private set; }
+
+        /// <summary>蓝本命名的别名，与 <see cref="Tab"/> 同一个对象。</summary>
+        public FluentTabViewItem Page
+        {
+            get { return Tab; }
+        }
     }
 }

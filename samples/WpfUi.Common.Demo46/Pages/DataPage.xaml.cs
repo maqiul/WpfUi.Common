@@ -87,6 +87,13 @@ namespace WpfUi.Common.Demo46.Pages
             Tiles.DataSource = BuildTileNames();
             Tiles.IconSelector = new Func<object, SymbolRegular>(SelectTileIcon);
 
+            // 蓝本同款：DetailsView + Columns 走 XAML，逐列文字由 SubItemSelector 给（委托是代码，只能在这儿挂）
+            DetailList.SubItemSelector = new Func<object, string[]>(delegate (object item)
+            {
+                CityInfo city = item as CityInfo;
+                return city == null ? new string[0] : new string[] { city.Name, city.Code };
+            });
+
             BuildTreeGrid();
             BuildTransfer();
 

@@ -2,7 +2,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -86,6 +85,17 @@ namespace WpfUi.Common.Controls
         {
             get { return (IEnumerable)GetValue(ItemsSourceProperty); }
             set { SetValue(ItemsSourceProperty, value); }
+        }
+
+        /// <summary>
+        /// 候选项集合，对应蓝本同名的 <c>Items</c>；底层即 <see cref="ItemsSource"/>（主用法仍是原生名，此属性为蓝本兼容别名）。
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IEnumerable Items
+        {
+            get { return ItemsSource; }
+            set { ItemsSource = value; }
         }
 
         /// <summary>取候选项显示文本的属性名；留空则用 ToString()。</summary>
@@ -358,13 +368,7 @@ namespace WpfUi.Common.Controls
                 return item.ToString() ?? string.Empty;
             }
 
-            PropertyInfo property = item.GetType().GetProperty(path, BindingFlags.Public | BindingFlags.Instance);
-            if (property == null || !property.CanRead)
-            {
-                return item.ToString() ?? string.Empty;
-            }
-
-            object value = property.GetValue(item, null);
+            object value = FluentListBinding.ReadValue(item, path);
             return value == null ? string.Empty : value.ToString();
         }
 

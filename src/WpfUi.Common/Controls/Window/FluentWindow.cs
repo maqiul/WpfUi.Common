@@ -46,6 +46,16 @@ namespace WpfUi.Common.Controls
             set { SetValue(WindowBackdropProperty, value); }
         }
 
+        /// <summary>蓝本命名的别名，与 <see cref="WindowBackdrop"/> 同一个属性（主用法仍是 <c>WindowBackdrop</c>）。</summary>
+        [Category("Fluent UI")]
+        [Description("系统背景板类型，等价于 WindowBackdrop。")]
+        [DefaultValue(WindowBackdropType.Mica)]
+        public WindowBackdropType BackdropType
+        {
+            get { return WindowBackdrop; }
+            set { WindowBackdrop = value; }
+        }
+
         /// <summary>窗口圆角偏好（映射到 DWMWA_WINDOW_CORNER_PREFERENCE）。</summary>
         [Category("Fluent UI")]
         [Description("系统默认 / 方角 / 大圆角 / 小圆角。")]

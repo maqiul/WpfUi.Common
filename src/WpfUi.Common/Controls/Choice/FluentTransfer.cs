@@ -186,6 +186,18 @@ namespace WpfUi.Common.Controls
             set { SetValue(SourceItemsProperty, value); }
         }
 
+        /// <summary>
+        /// 蓝本命名的别名，等价于 <see cref="SourceItems"/>（蓝本的 <c>Items</c> 就是待选项那一侧，
+        /// 已选侧同样是原生的 <see cref="TargetItems"/>）。
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IList Items
+        {
+            get { return SourceItems; }
+            set { SourceItems = value; }
+        }
+
         /// <summary>目标侧条目集合（蓝本同名属性）。</summary>
         [Category("Fluent UI")]
         [Description("目标列表（已选择）的条目集合。")]

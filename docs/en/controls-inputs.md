@@ -25,17 +25,19 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 | FluentSlider | Slider | RangeBase family |
 | FluentRangeSlider | Control | Custom-drawn |
 | FluentTimeBar | Control | Custom-drawn |
-| FluentCheckBox | CheckBox | No new properties |
+| FluentCheckBox | CheckBox | Only the `ThreeState` alias, no new dependency properties |
 | FluentRadioButton | RadioButton | No new properties |
 
-Data-binding convention: the input controls of this library do not use the blueprint WinformUi property names `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` (verified: these aliases do not exist on the input controls of this library); everything goes through native WPF binding properties. The mapping onto the blueprint:
+Data-binding convention: the native WPF properties are the primary entry points; the blueprint WinformUi names `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` are kept as same-named aliases on `FluentComboBox` and `FluentCheckComboBox`, and `FluentAutoSuggestBox` keeps an `Items` alias; the remaining input controls have no aliases. The aliases exist only so blueprint code can be moved over as-is, the native names remain the primary usage. The mapping onto the blueprint:
 
 | WinformUi | WpfUi.Common |
 | --- | --- |
-| DataSource | `ItemsSource` (FluentComboBox / FluentCheckComboBox / FluentAutoSuggestBox) |
-| DisplayMember | `DisplayMemberPath` (ItemsControl family) / `TextMemberPath` (FluentAutoSuggestBox) |
-| ValueMember | `SelectedValuePath` (FluentComboBox) / `ValueMemberPath` (FluentCheckComboBox) |
-| DataMember | Not ported, flattening the data is the binding layer's job |
+| DataSource | `ItemsSource` (FluentComboBox / FluentCheckComboBox / FluentAutoSuggestBox); the first two also carry a same-named `DataSource` alias, the FluentAutoSuggestBox alias is `Items` |
+| DisplayMember | `DisplayMemberPath` (ItemsControl family) / `TextMemberPath` (FluentAutoSuggestBox); FluentComboBox / FluentCheckComboBox also carry a same-named `DisplayMember` alias |
+| ValueMember | `SelectedValuePath` (FluentComboBox) / `ValueMemberPath` (FluentCheckComboBox); both carry a same-named `ValueMember` alias |
+| DataMember | the same-named property on FluentComboBox / FluentCheckComboBox, picking a table by name when the source is a DataSet; not kept on the other controls |
+
+The aliases share one resolution implementation, `FluentListBinding.Resolve` / `ReadValue`: `DataSource` accepts a plain `IEnumerable`, an `IListSource`, and a reflectively expanded `DataTable` / `DataSet` + `DataMember` (taking `Tables[name].DefaultView`; a table name that does not exist counts as no match and the other resolution paths are tried instead); reading a member first reflects over CLR properties and falls back to `TypeDescriptor`, so dynamic columns such as `DataRowView` resolve too. This library does not reference `System.Data`, so `DataTable` / `DataSet` are handled entirely through reflection.
 
 ## FluentTextBox
 
@@ -135,6 +137,12 @@ Inherits FluentTextBox's `PlaceholderText` / `Icon` / `CornerRadius` and every p
 | --- | --- | --- |
 | MaskInputRejected | EventHandler&lt;MaskInputRejectedEventArgs&gt; | Input was rejected at a given position; arguments carry `Position` (mask position index) and `RejectionHint` (MaskRejection: Success, InvalidCharacter, EndOfStringReached, DeadCharacter) |
 
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| ValidateText | `object ValidateText()` | The blueprint method of the same name: returns `null` while a required position is still unfilled, otherwise returns `MaskedText` formatted per the current `TextMaskFormat`. The boxed `object` return matches the blueprint signature so its null-check logic ports unchanged. |
+
 ### Examples
 
 ```xml
@@ -167,12 +175,22 @@ A Fluent rich text box: the native `RichTextBox` engine in a Fluent rounded shel
 | Text | string | — (computed property) | Plain text content (rich formatting not included); assigning null is treated as an empty string; line breaks are normalized to `\n` |
 | Rtf | string | — (computed property) | RTF content; get exports the current document, set replaces it wholesale |
 | SelectedText | string | — (computed property) | Text of the current selection; assigning null is treated as an empty string |
+| SelectionStart | int | — (computed property) | Index of the selection start within `Text` (the caret itself when nothing is selected), corresponding to the blueprint name; assigning is equivalent to calling `Select` with the current `SelectionLength`, the two are interlinked |
+| SelectionLength | int | — (computed property) | Length of the selection (counted in `Text` characters, a paragraph separator counts as one character), corresponding to the blueprint name; assigning is equivalent to calling `Select` with the current `SelectionStart` |
+| SelectedRtf | string | — (computed property) | RTF of the selection, corresponding to the blueprint name; only the selection is serialized and an empty selection returns an empty string. Assigning swaps the RTF into the selection and keeps the rest; assigning null or an empty string does nothing |
 
 Inherits every property of the native `RichTextBox`: `IsReadOnly`, `AcceptsTab`, `Document`, font and paragraph properties, and so on.
 
 ### Events
 
 No custom events; use the native `TextChanged`, `SelectionChanged`, and so on.
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| Select | `void Select(int start, int length)` | The blueprint method of the same name: offsets use the same coordinate system as `Text` (a paragraph separator counts as one line-break character), a negative `start` or `length` throws `ArgumentOutOfRangeException`, and an out-of-range request leaves the selection untouched; it deliberately does not move the caret, because in WPF moving the caret collapses the selection to zero width. The native `RichTextBox` only offers `SelectAll`, so offset-based selection is filled in here. |
+| Clear | `void Clear()` | Empties the whole document, matching the blueprint method of the same name (the native `RichTextBox` has no such method). |
 
 ### Examples
 
@@ -278,6 +296,7 @@ An auto-suggest box: reuses the FluentTextBox shell and input semantics, opening
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | ItemsSource | IEnumerable | null | Full candidate set, filtered live against the input (corresponds to the blueprint DataSource) |
+| Items | IEnumerable | null | The blueprint's same-named `Items`, a read-write alias of `ItemsSource` (an ordinary CLR property, not a dependency property); `ItemsSource` remains the primary usage |
 | TextMemberPath | string | "" | Name of the property supplying each candidate's display text; when empty `ToString()` is used (corresponds to the blueprint DisplayMember) |
 | FilterMode | AutoSuggestFilterMode | Contains | Contains substring match (case-insensitive) / StartsWith prefix match |
 | MaxSuggestionsOpened | int | 8 | Maximum candidates shown at once, the rest reached by scrolling the list (overall popup height capped at 280) |
@@ -321,12 +340,26 @@ A Fluent drop-down: derived directly from the native `ComboBox`, with the same s
 | --- | --- | --- | --- |
 | PlaceholderText | string | "" | Placeholder text shown while nothing is selected |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | Corner radius of the drop-down |
+| DataSource | object | null | Blueprint compatibility alias: on set the source is flattened through `FluentListBinding.Resolve` and written to `ItemsSource`; the getter returns the original object that was assigned (not `ItemsSource`). Accepts plain collections, `IListSource`, DataTable / DataSet (with `DataMember`); `ItemsSource` remains the primary usage. |
+| DataMember | string | "" (null normalized to an empty string) | Blueprint compatibility alias: the table name to use when the data source is a DataSet; changing it resolves the source again. |
+| DisplayMember | string | "" | Blueprint compatibility alias, backed by the native `DisplayMemberPath` (the native name stays the primary usage). |
+| ValueMember | string | "" | Blueprint compatibility alias, backed by the native `SelectedValuePath`, which decides the member `SelectedValue` reads. |
+| TextSelector | Func&lt;object, string&gt; | null | Per-item display-text delegate (an ordinary CLR property, not a dependency property, so it is awkward to write in XAML). Resolution order: an explicit `ItemTemplate` / `ItemTemplateSelector` > `TextSelector` > `DisplayMemberPath` > `ToString()`; the drop-down rows and the selection box share this one order, and swapping the delegate re-renders the generated rows and makes the selection box re-select its template. |
+| DroppedDown | bool | — (read-only) | The blueprint's read-only property of the same name, equivalent to `IsDropDownOpen`. Open and close in code with `OpenDropDown()` / `CloseDropDown()`; for two-way binding use the native `IsDropDownOpen`. |
+| SelectedText | string | — (read-only) | The display text of the selected item, computed with that same resolution order; an empty string when nothing is selected. Note this is not the text of a selection range, unlike WinForms' `TextBox.SelectedText`. |
 
-Inherits the full binding capability of `Selector` / `ItemsControl`: `ItemsSource` (corresponds to the blueprint DataSource), `DisplayMemberPath` (corresponds to DisplayMember), `SelectedValuePath` (corresponds to ValueMember), `SelectedItem` / `SelectedValue` / `SelectedIndex` (two-way binding by default), `ItemTemplate`, `IsEditable` (editable mode, template part `PART_EditableTextBox`), `IsDropDownOpen`. The blueprint `DataMember` was not ported. Drop-down item containers are switched to `FluentComboBoxItem` automatically.
+Inherits the full binding capability of `Selector` / `ItemsControl`: `ItemsSource` (corresponds to the blueprint DataSource), `DisplayMemberPath` (corresponds to DisplayMember), `SelectedValuePath` (corresponds to ValueMember), `SelectedItem` / `SelectedValue` / `SelectedIndex` (two-way binding by default), `ItemTemplate`, `IsEditable` (editable mode, template part `PART_EditableTextBox`), `IsDropDownOpen`. The same-named blueprint aliases `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` are listed above; flattening and text resolution follow the data-binding convention at the top of this document. Drop-down item containers are switched to `FluentComboBoxItem` automatically.
 
 ### Events
 
 No custom events; use the native `SelectionChanged`, `DropDownOpened`, `DropDownClosed`.
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| OpenDropDown | `void OpenDropDown()` | Opens the drop-down, the blueprint method of the same name; sets the native `IsDropDownOpen` to true. |
+| CloseDropDown | `void CloseDropDown()` | Closes the drop-down, the blueprint method of the same name; sets `IsDropDownOpen` to false. |
 
 ### Examples
 
@@ -354,11 +387,15 @@ A multi-select drop-down: a Fluent input shell with an arrow that opens a list o
 | KeepDropDownOpen | bool | true | Whether the drop-down stays open after a check |
 | ValueMemberPath | string | "" | Property path for the values of checked items, equivalent to the blueprint ValueMember |
 | TextSelector | Func&lt;object, string&gt; | null | Code-side text selector, takes precedence over DisplayMemberPath |
+| DataSource | object | null (the getter returns the original object) | Blueprint compatibility alias: on set the source is flattened through `FluentListBinding.Resolve` and written to `ItemsSource`; the getter returns the object that was assigned. Accepts plain collections, `IListSource`, DataTable / DataSet (with `DataMember`); `ItemsSource` remains the primary usage |
+| DataMember | string | "" (null normalized to an empty string) | Blueprint compatibility alias: the table name to use when the data source is a DataSet; changing it resolves the source again |
+| DisplayMember | string | "" | Blueprint compatibility alias, backed by the native `DisplayMemberPath` (its text resolution ranks below `TextSelector`) |
+| ValueMember | string | "" | Blueprint compatibility alias, backed by this control's own `ValueMemberPath` rather than the native `SelectedValuePath` — checking is multi-valued, so there is no single selected item to speak of |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
 | SummaryText | string | "" | Summary text inside the shell (read-only dependency property) |
 | CheckedItems / CheckedValues / CheckedIndices | IList / IList / IEnumerable&lt;int&gt; | — (computed properties) | Snapshot of the currently checked items / their values on ValueMemberPath (the item itself when no path is set) / their indices |
 
-Binding usage: `ItemsSource` + `DisplayMemberPath` / `ItemTemplate` (inherited from ItemsControl) + `ValueMemberPath`; the blueprint's `DataSource` / `DisplayMember` / `ValueMember` map onto exactly this, `DataMember` is not ported. The item container is `FluentCheckComboBoxItem` (derived from `FluentCheckedListBoxItem`); template parts: `PART_Popup`.
+Binding usage: `ItemsSource` + `DisplayMemberPath` / `ItemTemplate` (inherited from ItemsControl) + `ValueMemberPath`; the blueprint's `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` map onto exactly this through the same-named aliases (see the property table), where `ValueMember` lands on `ValueMemberPath`, and the native names remain the primary usage. Flattening and text resolution follow the data-binding convention at the top of this document. The item container is `FluentCheckComboBoxItem` (derived from `FluentCheckedListBoxItem`); template parts: `PART_Popup`.
 
 Methods: `GetItemChecked(index)`, `SetItemChecked(index, value)` (goes through the ItemCheck veto path), `SelectAll()`, `ClearSelection()` (neither goes through the veto), `OpenDropDown()` (ignored when disabled or the list is empty), `CloseDropDown()`, `GetItemText(item)`.
 
@@ -402,6 +439,7 @@ A PIN / verification-code box: derived from FluentPasswordBox, masked on focus l
 | RevealOnFocus | bool | true | Whether plain text is shown temporarily while focused |
 | IsPinned | bool | false | Whether the eye button "pins" the plain text so it stays visible after focus loss; two-way binding by default (read-only in the blueprint, bindable here) |
 | IsMasked | bool | — (computed property) | Whether the box is currently masked |
+| Text | string | "" | The code that has been typed, named after the `Text` the blueprint overrides (in WinForms the code is simply the control text); backed by `FluentPasswordBox.Password`, masking does not affect the value and assigning null is treated as an empty string. An ordinary CLR property, not a dependency property; `Password` remains the primary usage |
 
 Inherits every property of FluentPasswordBox: `Password`, `MaxLength`, `PlaceholderText`, `Icon`, `CornerRadius`, `ShowRevealButton`, `IsPasswordRevealed`, and so on. Method: `TogglePinned()` — equivalent to clicking the eye button.
 
@@ -520,7 +558,7 @@ A Fluent check box: derived directly from the native `CheckBox`, a 20 DIP rounde
 
 ### Properties
 
-No new dependency properties. Use the native `IsChecked` (`bool?`, two-way binding by default), `IsThreeState` (false by default), `Content`, `IsEnabled`, and so on; the constant `BoxSize = 20` is the side length of the box.
+No new dependency properties; `ThreeState` is the blueprint compatibility alias that reads and writes the same switch as the native `IsThreeState` (false by default) — an ordinary CLR property, not a dependency property, and the native name stays the primary usage. Use the native `IsChecked` (`bool?`, two-way binding by default), `Content`, `IsEnabled`, and so on; the blueprint expresses the three states with a `CheckState` enum while WPF represents them all through the `bool?` of `IsChecked`; the constant `BoxSize = 20` is the side length of the box.
 
 ### Events
 

@@ -266,10 +266,14 @@ startupSwitch.IsChecked = true;
 | SelectedItem | object | null | 选中段对应的数据项,默认双向绑定 |
 | SelectedValue | object | null | 选中段按 `ValueMemberPath` 取出的值,默认双向绑定 |
 | ValueMemberPath | string | string.Empty | 取值属性路径,等价蓝本的 `ValueMember` |
+| ValueMember | string | string.Empty | 蓝本同名兼容别名,底层即本控件的 `ValueMemberPath`(主用法仍是原生名)。本控件自己维护 `SelectedValue`,所以它**不映射到原生的 `SelectedValuePath`**,那是单选 `Selector` 的口径,与这里的多值选中不符 |
 | TextSelector | Func&lt;object, string&gt; | null | 代码侧段文字选择器,非空时覆盖 `DisplayMemberPath` / `ItemTemplate` 的取字方式 |
 | Items | ItemCollection | — | 继承 `ItemsControl.Items`;XAML 里直接写子元素,数据项会自动套上 `FluentButtonGroupItem` 段容器 |
 | ItemsSource | IEnumerable | null | 继承 `ItemsControl.ItemsSource`,数据源形式的段 |
+| DataSource | object | null | 蓝本同名兼容别名:set 时按蓝本语义展平后写进 `ItemsSource`,get 返回当初赋的原始对象(不是 `ItemsSource`);普通 `IEnumerable`、`IListSource`、DataTable / DataSet(配 `DataMember`)都吃,本库不引 `System.Data`,靠反射展开。主用法仍是 `ItemsSource` |
+| DataMember | string | string.Empty | 蓝本同名兼容别名:数据源是 DataSet 时要用的表名,改动即按新表名重新解析一次 |
 | DisplayMemberPath | string | null | 继承 `ItemsControl.DisplayMemberPath`,取段文字的属性路径 |
+| DisplayMember | string | string.Empty | 蓝本同名兼容别名,底层即原生 `DisplayMemberPath`(主用法仍是原生名);优先级低于 `TextSelector` |
 | ActiveIndices | IEnumerable&lt;int&gt; | — | 只读,当前选中段下标(按顺序) |
 | ActiveItems | IList | — | 只读,选中段对应的数据项 |
 
@@ -451,6 +455,7 @@ private void OnUploadClick(object sender, RoutedEventArgs e)
 | --- | --- | --- | --- |
 | Subject | string | "build" | 左段文字:被报告的对象 |
 | Status | string | "passing" | 右段文字:结论,也是 `DefaultProperty` |
+| Text | string | 同 `Status` | 蓝本同名兼容别名:蓝本明确把它写成 `Status` 的别名(蓝本继承自控件基类的 `Text`),读写都转接 `Status`,即右段结论文字。带 `[Browsable(false)]` + `DesignerSerializationVisibility.Hidden`,不进属性面板;主用法仍是 `Status` |
 | Icon | IconElement(依赖属性登记为 object) | null | 画在最左的图标;蓝本默认带盾牌字形,这里默认留空 |
 | Appearance | ControlAppearance | Success | 右段配色:Danger 严重、Caution 注意、Success 成功、Primary / Secondary 强调、Info 信息,其余中性强填充 |
 | CornerRadius | double | 4(FluentMetrics.ControlCornerRadius) | 整枚胶囊圆角,模板按左右各圆一半 |
@@ -576,6 +581,7 @@ gotoTop.PerformGoto();
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Content | object | null | 芯片文字或任意内容 |
+| Text | string | ""(内容非字符串时取其 `ToString()`) | 蓝本同名兼容别名:按字符串读写 `Content` 的别名。`Content` 为 null 给空串,非字符串内容走 `ToString()`;赋值直接写回 `Content`(用 `SetCurrentValue`,不破坏外部绑定)。放图像源一类富内容仍用原生 `Content`,主用法也是 `Content` |
 | Icon | IconElement | null | 前置图标,可写符号名字符串 |
 | Appearance | ControlAppearance | Secondary | 配色外观,走库统一的外观令牌矩阵 |
 | CanRemove | bool | true | 是否显示「×」并允许按钮 / Delete 键移除 |
@@ -634,6 +640,7 @@ private void OnTagRemoving(object sender, FluentTagCancelEventArgs e)
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Items | ObservableCollection&lt;FluentTag&gt; | 空集合 | 只读依赖属性,同时是 `ContentProperty`,XAML 里直接写子元素 |
+| Tags | ReadOnlyCollection&lt;FluentTag&gt; | — | 蓝本同名兼容别名:`Items` 的只读视图(蓝本同样是 `ReadOnlyCollection`)。每次取用现包一层包装,内容始终跟 `Items` 同步;增删仍走 `AddTag` / `RemoveTag` / `ClearTags` 或直接改 `Items`,这样容器才来得及重排并抛 `TagAdded` / `TagRemoved`。主用法仍是 `Items` |
 | ItemsSource | IEnumerable | null | 数据源形式的芯片,赋值即覆盖 `Items` |
 | Gap | double | 6(FluentTagContainer.DefaultGap) | 芯片之间的水平 / 垂直间距,负值按 0 |
 | MaxRows | int | 0 | 行数上限,0 表示全部显示;负值按 0 |

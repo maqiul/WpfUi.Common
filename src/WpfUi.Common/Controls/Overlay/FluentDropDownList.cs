@@ -1,7 +1,6 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.ComponentModel;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -211,7 +210,7 @@ namespace WpfUi.Common.Controls
             string path = DisplayMemberPath;
             if (item != null && !string.IsNullOrEmpty(path))
             {
-                object value = ReadPath(item, path);
+                object value = FluentListBinding.ReadValue(item, path);
                 return value == null ? string.Empty : value.ToString();
             }
 
@@ -282,97 +281,7 @@ namespace WpfUi.Common.Controls
 
         private static IEnumerable ResolveSource(object source, string dataMember)
         {
-            if (source == null)
-            {
-                return null;
-            }
-
-            if (!string.IsNullOrEmpty(dataMember))
-            {
-                object view = ReadDefaultView(source, dataMember);
-                IEnumerable named = view as IEnumerable;
-                if (named != null)
-                {
-                    return named;
-                }
-            }
-
-            IEnumerable enumerable = source as IEnumerable;
-            if (enumerable != null)
-            {
-                return enumerable;
-            }
-
-            IListSource listSource = source as IListSource;
-            if (listSource != null)
-            {
-                IList inner = listSource.GetList();
-                if (inner != null)
-                {
-                    return inner;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>DataSet.Tables[member].DefaultView 的反射版（不硬引用 System.Data 类型，DataTable 亦可命中 Tables-less 分支失败后走 IListSource）。</summary>
-        private static object ReadDefaultView(object source, string dataMember)
-        {
-            PropertyInfo tables = source.GetType().GetProperty("Tables");
-            if (tables == null)
-            {
-                return null;
-            }
-
-            object collection = tables.GetValue(source, null);
-            if (collection == null)
-            {
-                return null;
-            }
-
-            PropertyInfo indexer = collection.GetType().GetProperty("Item", new Type[] { typeof(string) });
-            if (indexer == null)
-            {
-                return null;
-            }
-
-            object table;
-            try
-            {
-                table = indexer.GetValue(collection, new object[] { dataMember });
-            }
-            catch (TargetInvocationException)
-            {
-                // DataTableCollection 按名找不到表时抛异常，与蓝本一致地退回其它解析路径
-                return null;
-            }
-
-            if (table == null)
-            {
-                return null;
-            }
-
-            PropertyInfo view = table.GetType().GetProperty("DefaultView");
-            return view == null ? null : view.GetValue(table, null);
-        }
-
-        private static object ReadPath(object source, string path)
-        {
-            object current = source;
-            string[] segments = path.Split('.');
-            for (int i = 0; i < segments.Length && current != null; i++)
-            {
-                PropertyInfo property = current.GetType().GetProperty(segments[i]);
-                if (property == null || !property.CanRead)
-                {
-                    return null;
-                }
-
-                current = property.GetValue(current, null);
-            }
-
-            return current;
+            return FluentListBinding.Resolve(source, dataMember);
         }
 
         private static void OnTextSelectorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

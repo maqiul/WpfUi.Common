@@ -50,6 +50,19 @@ namespace WpfUi.Common.Controls
             set { SetValue(TabHeightProperty, value); }
         }
 
+        /// <summary>
+        /// 页签集合，命名对齐 WinformUi 的 <c>TabPages</c>。
+        /// 返回的就是 WPF 的 <see cref="ItemsControl.Items"/>（同一实例，不是快照），蓝本的
+        /// <c>tabControl.TabPages.Add(page)</c> 可直接写成 <c>tabControl.TabPages.Add(new FluentTabItem(...))</c>。
+        /// 蓝本的 <c>FluentTabPage</c> 在本库对应 <see cref="FluentTabItem"/>。
+        /// </summary>
+        [Browsable(false)]
+        [Description("页签集合，等价于 Items。")]
+        public ItemCollection TabPages
+        {
+            get { return Items; }
+        }
+
         /// <summary>追加一个页签并返回它，对应蓝本 <c>AddTab(text, content)</c>；
         /// 首个页签会自动成为选中项（WPF 的 <c>Selector.SelectedIndex</c> 规则）。</summary>
         public FluentTabItem AddTab(string text, object content)

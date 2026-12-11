@@ -461,6 +461,7 @@ Fluent 滚动查看器：派生自原生 `ScrollViewer`，默认把细滚动条�
 | --- | --- | --- | --- |
 | IsOverlayScrollBars | bool | true | 滚动条是否浮在内容之上（模板里让内容 `Grid.RowSpan` / `ColumnSpan` 均为 2）。 |
 | CornerRadius | CornerRadius | new CornerRadius(0) | 外壳 Border 的圆角。 |
+| ScrollOffset | double | 0（等同只读的 `VerticalOffset`） | 蓝本命名的别名：读即 `VerticalOffset`，写即 `ScrollToVerticalOffset`（蓝本那份是 `int`，WPF 的偏移量是 `double`）。赋值自动夹到 `[0, ScrollableHeight]`，与蓝本的钳位一致。普通 CLR 属性（`[Browsable(false)]` + 隐藏序列化），不是依赖属性；主用法仍是原生名。 |
 
 ### 常量 / 事件
 
@@ -484,6 +485,7 @@ Fluent 滚动查看器：派生自原生 `ScrollViewer`，默认把细滚动条�
 
 - 样式把 `HorizontalScrollBarVisibility` 与 `VerticalScrollBarVisibility` 都设为 `Auto`、`Background` 设为 `Transparent`，模板内部使用两枚 `ui:FluentScrollBar`（`PART_VerticalScrollBar` / `PART_HorizontalScrollBar`，均 `Dynamic="True"`，单向绑定 `VerticalOffset` / `HorizontalOffset` 与 `ScrollableHeight` / `ScrollableWidth`）。
 - 构造函数调用 `ApplicationThemeManager.EnsureInstalled(this)`。
+- 纵向滚动位置另有蓝本同名入口 `ScrollOffset`（`VerticalOffset` / `ScrollToVerticalOffset` 的别名）；原生名与 `ScrollChanged` 仍是主用法，横向没有对应别名。
 
 ## FluentCarousel
 
@@ -1225,7 +1227,7 @@ tray.Register();
 | SymbolExtensions.GetGlyph / GetString | 同名扩展 | 本库没有 `ToGlyph()`；取字符走 `GetGlyph()`，取字符串走 `GetString()`。 |
 | SymbolRegular / SymbolFilled（各 9235 员） | 同名枚举 | 同一份 Fluent System Icons v.1.1.316 码位表，内嵌 TTF 随包发布。 |
 | FluentCodeBlock | FluentCodeBlock | 蓝本改 RichTextBox 选区颜色；这里以 `Code` 为唯一存储重建文档着色。 |
-| FluentScrollBar / FluentScrollViewer | FluentScrollBar / 面板滚动 | 蓝本自绘细长条；这里 `Dynamic` + `DispatcherTimer` + `Opacity` 动画等价。 |
+| FluentScrollBar / FluentScrollViewer | FluentScrollBar / 面板滚动 | 蓝本自绘细长条；这里 `Dynamic` + `DispatcherTimer` + `Opacity` 动画等价。蓝本的 `ScrollOffset` 在 `FluentScrollViewer` 上保留为同名别名（转接原生 `VerticalOffset` / `ScrollToVerticalOffset`，类型由 `int` 变 `double`）。 |
 | FluentCarousel / FluentCarouselItem | FluentCarousel / CarouselItem | 蓝本全自绘热区；这里改成模板控件，圆点是真按钮，Tab / 悬停 / 可访问性白拿。 |
 | FluentTransitioningContentControl | FluentTransitioningContentControl | 蓝本是 `Panel` + 位图快照；这里 `ContentControl` + `Storyboard`，旧页不再同时参与动画。 |
 | FluentCoverView / FluentCoverFlow / FluentCoverItem | 同名控件 | 逐条照搬矩形表、衰减与钳位算法；GDI+ 剪切 / 调色矩阵换成 `PushClip` / `PushOpacity` / `MatrixTransform`。 |

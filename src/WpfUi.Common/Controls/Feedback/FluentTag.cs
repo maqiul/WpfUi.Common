@@ -93,6 +93,30 @@ namespace WpfUi.Common.Controls
             ApplicationThemeManager.EnsureInstalled(this);
         }
 
+        /// <summary>
+        /// 芯片文字，命名对齐蓝本的 <c>Text</c>（蓝本继承 WinForms 控件基类的 <c>Text</c> 并重写）。
+        /// WPF 侧文字本来就是 <see cref="ContentControl.Content"/>，因此该属性是「按字符串读写 Content」的别名：
+        /// 读取时非字符串内容走 <c>ToString()</c>，<c>null</c> 给空串；赋值直接写回 <c>Content</c>，
+        /// 所以放图像源等富内容仍用原生的 <see cref="ContentControl.Content"/>。
+        /// </summary>
+        [Category("Fluent UI")]
+        [Description("芯片文字，等价于按字符串读写 Content。")]
+        public string Text
+        {
+            get
+            {
+                object content = Content;
+                if (content == null)
+                {
+                    return string.Empty;
+                }
+
+                string text = content as string;
+                return text ?? content.ToString();
+            }
+            set { SetCurrentValue(ContentProperty, value); }
+        }
+
         /// <summary>前置图标，可直接赋值 <c>SymbolRegular</c> 枚举；留空则不显示。</summary>
         [Category("Fluent UI")]
         [Description("芯片前置图标，可直接赋值 SymbolRegular 枚举。")]
@@ -517,6 +541,18 @@ namespace WpfUi.Common.Controls
         public ObservableCollection<FluentTag> Items
         {
             get { return GetValue(ItemsProperty) as ObservableCollection<FluentTag>; }
+        }
+
+        /// <summary>
+        /// 芯片集合的只读视图，命名对齐 WinformUi 的 <c>Tags</c>（蓝本同样是 <c>ReadOnlyCollection</c>）。
+        /// 增删仍走 <see cref="AddTag(FluentTag)"/> / <see cref="RemoveTag"/> / <see cref="ClearTags"/> 或直接改 <see cref="Items"/>，
+        /// 这样容器才来得及重排并抛 <see cref="TagAdded"/> / <see cref="TagRemoved"/>。
+        /// </summary>
+        [Browsable(false)]
+        [Description("芯片集合的只读视图。")]
+        public ReadOnlyCollection<FluentTag> Tags
+        {
+            get { return new ReadOnlyCollection<FluentTag>(Items); }
         }
 
         /// <summary>数据源形式的芯片；赋值即覆盖 <see cref="Items"/>。</summary>

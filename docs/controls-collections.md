@@ -16,13 +16,15 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 
 | 蓝本写法 | WPF 原生入口 | 本章哪些控件用原生 |
 | --- | --- | --- |
-| `DataSource` | `ItemsSource`（`ItemsControl.ItemsSourceProperty`） | FluentListBox / FluentCheckedListBox / FluentListView / FluentTreeView / FluentDataGrid / FluentGridView（另有别名） |
-| `DisplayMember` | `DisplayMemberPath` + `ItemTemplate` | 同上（FluentGridView 例外，见其小节） |
+| `DataSource` | `ItemsSource`（`ItemsControl.ItemsSourceProperty`） | FluentCheckedListBox / FluentListView / FluentTreeView / FluentDataGrid 走原生；FluentListBox 与 FluentGridView 另有同名别名 |
+| `DisplayMember` | `DisplayMemberPath` + `ItemTemplate` | 同上（FluentListBox 提供别名；FluentGridView 例外，见其小节） |
 | `ValueMember` | `SelectedValuePath`（配 `SelectedValue`） | 同上 |
-| `Items` 直接 Add | `Items` 集合项 / XAML 隐式集合 | 全部 |
-| `DataMember` | 绑定层展开（`DataView` / `Binding Source`） | 本章控件均未保留该别名 |
+| `Items` 直接 Add | `Items` 集合项 / XAML 隐式集合 | 全部；FluentTreeView 另有 `RootNodes`、FluentTransfer 另有 `Items` 两个同名别名 |
+| `DataMember` | 绑定层展开（`DataView` / `Binding Source`） | FluentListBox / FluentGridView 保留同名别名，其余控件走绑定层 |
 
-按源码逐条核实后，本章范围内**只有 `FluentGridView` 保留了蓝本同名别名** `DataSource` / `DisplayMember` / `ValueMember`（外加 `TextSelector` / `IconSelector`），且明确**未移植 `DataMember`**；`FluentTransfer` 用 `SourceItems` / `TargetItems`（`IList`）对应蓝本的 `Items` / `TargetItems`；其余控件一律走原生 `ItemsSource` / `ItemTemplate` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem`，没有别名字段。带 `DataMember` 全套装的是另一章的 `FluentDropDownList`。
+按源码逐条核实后，本章保留蓝本同名绑定别名的有：`FluentListBox`（`DataSource` / `DataMember` / `DisplayMember` / `ValueMember` / `MultiSelect` / `SelectedIndices` / `TextSelector` / `GetItemText`，派生的 `FluentCheckedListBox` 一并继承）与 `FluentGridView`（`DataSource` / `DataMember` / `DisplayMember` / `ValueMember` / `TextSelector` / `IconSelector`）；`FluentListView` 用 `DetailsView` / `Columns` / `SubItemSelector` 提供蓝本那套多列快捷入口；`FluentTreeView` 补 `RootNodes` / `Rebuild()`；`FluentTransfer` 用 `SourceItems` / `TargetItems`（`IList`）对应蓝本的 `Items` / `TargetItems`，并把 `Items` 作为别名直接转发 `SourceItems`。**原生名仍是主用法**，别名只为蓝本代码平移。其余控件一律走原生 `ItemsSource` / `ItemTemplate` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem`，没有别名字段。带 `DataMember` 全套装的还有另一章的 `FluentDropDownList`。
+
+别名的解析逻辑集中在同一个内部工具 `FluentListBinding`（`Controls/ListBinding.cs`）：`DataSource` 接受普通 `IEnumerable`、`IListSource`，以及按名字展开的 `DataTable` / `DataSet` + `DataMember`（取 `Tables[name].DefaultView`），三条路都走不通就当作没有数据源；取字先按 CLR 属性反射，失败再走 `TypeDescriptor`，所以 `DataRowView` 这种动态列也能取到值。本库**不引用 `System.Data` 程序集**，DataTable / DataSet 全程靠反射。另需注意 `DataSet` 自身就是 `IEnumerable`，不给 `DataMember` 时枚举出来的是**表**而不是行，这一点与蓝本一致。
 
 ## FluentListBox
 
@@ -30,7 +32,7 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 
 ### 属性
 
-本类只新增两个依赖属性，其余（`Items` / `ItemsSource` / `ItemTemplate` / `ItemContainerStyle` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` / `SelectedItems` / `SelectedIndex` / `SelectionMode` / `ScrollViewer.CanContentScroll` 等）全部继承自原生 `ListBox` 与 `ItemsControl`。
+本类只新增 `CornerRadius` 与 `ItemHeight` 两个依赖属性，加上一组蓝本同名的绑定别名（表末几行）；其余（`Items` / `ItemsSource` / `ItemTemplate` / `ItemContainerStyle` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` / `SelectedItems` / `SelectedIndex` / `SelectionMode` / `ScrollViewer.CanContentScroll` 等）全部继承自原生 `ListBox` 与 `ItemsControl`。
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -38,6 +40,13 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 | ItemHeight | double | `32.0` | 单行条目高度；条目容器样式用 `MinHeight` + `RelativeSource AncestorType={x:Type ListBox}` 读取本值，派生控件可改默认值。 |
 | ItemsSource | IEnumerable | null（继承） | 数据源绑定入口，等价蓝本 `DataSource`；`ItemTemplate` 或 `DisplayMemberPath` 决定每行文字。 |
 | SelectionMode | SelectionMode | 原生默认 `Extended` | 单选用 `Single`，Ctrl/Shift 多选保留 `Extended`，方块多选可用 `Multiple`。 |
+| DataSource | object | null（普通 CLR 属性） | 蓝本 `DataSource` 的别名：赋值经 `FluentListBinding` 展平后写进 `ItemsSource`；**getter 返回原始赋值对象**，不是解析结果。接受 `IEnumerable` / `IListSource` / DataTable / DataSet（配 `DataMember`）；解析不出集合时按「没有数据源」处理（置空 `ItemsSource`），不像 `FluentGridView` 那样抛异常。主用法仍是 `ItemsSource`。 |
+| DataMember | string | `string.Empty` | 蓝本同名属性：数据源是 DataSet 时的表名，取 `Tables[name].DefaultView`；表名不存在时与蓝本一致当作没命中。换名会重新解析一次 `DataSource`。 |
+| DisplayMember | string | `string.Empty` | 蓝本 `DisplayMember` 别名，读写直接落到原生 `DisplayMemberPath`（原生名仍是主用法）。 |
+| ValueMember | string | `string.Empty` | 蓝本 `ValueMember` 别名，读写直接落到原生 `Selector.SelectedValuePath`，配合原生 `SelectedValue` 取值。 |
+| MultiSelect | bool | `[DefaultValue(false)]`，实际读值随 `SelectionMode` | 蓝本 `MultiSelect` 别名，映射到原生 `SelectionMode`：写 `false` 即 `Single`、写 `true` 即 `Multiple`；读取按 `SelectionMode != Single` 判定，因此原生默认的 `Extended` 也读回 `true`。 |
+| SelectedIndices | IEnumerable&lt;int&gt; | 只读，`[Browsable(false)]` | 蓝本同名属性：每次取值**现场遍历** `Items` 比对 `SelectedItems` 得出下标列表（WPF 的选中态存在 `SelectedItems` 里，本类不另存一份），多选切换后立刻读到新值；单选模式下最多一项。 |
+| TextSelector | Func&lt;object, string&gt; | null，`[Browsable(false)]` | 蓝本同名取字委托：设了它即由代码给出每行文字，在生成条目容器时直接把文字写进容器内容，换委托会重刷已生成的容器，撤掉委托则回填条目本身。优先级与蓝本一致：显式 `ItemTemplate` / `ItemTemplateSelector` &gt; `TextSelector` &gt; `DisplayMemberPath` &gt; `ToString()`，即用户自带模板时本委托不参与渲染。 |
 
 ### 事件
 
@@ -46,6 +55,12 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 | 事件 | 签名 | 说明 |
 | --- | --- | --- |
 | SelectionChanged | `EventHandler<System.Windows.Controls.SelectionChangedEventArgs>` | `Selector` 提供；点选、键盘导航、代码赋值皆触发，蓝本 `SelectedIndexChanged` 的等价物。 |
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| GetItemText | `string GetItemText(object item)` | 蓝本同名方法：按 `TextSelector` → `DisplayMemberPath`（点分路径，先反射 CLR 属性再走 `TypeDescriptor`）→ `ToString()` 的优先级取字；`item` 为 null 或委托/路径给出 null 都回空串。注意本方法**只看委托与路径**，即使设了 `ItemTemplate`（此时渲染不走委托）它仍按 `TextSelector` 计算，适合拿来做「复制文字」之类的场合。 |
 
 ### 示例
 
@@ -124,7 +139,8 @@ public sealed class ListDemoPanel : StackPanel
 
 - 行内左右留白与文本缩进（`Margin="12,4,8,4"`）、指示条尺寸都在样式里，改外观优先替换 `ItemContainerStyle` 或整块 `Template`；外壳模板为 `FluentListShellTemplate`，条目样式为 `FluentListBoxItemStyle`。
 - 虚拟化沿用原生 `VirtualizingStackPanel`（样式里 `ScrollViewer.CanContentScroll="True"`），大数据量下只生成可见容器。
-- 条目文字默认走 `ToString()`；需要自定义时用 `DisplayMemberPath`、`ItemTemplate` 或 `ItemTemplateSelector`，本类没有 `TextSelector` 之类的委托属性。
+- 条目文字默认走 `ToString()`；要按成员取字用 `DisplayMemberPath`（或别名 `DisplayMember`），要逐条算文字用 `TextSelector`，要完全自定义用 `ItemTemplate` / `ItemTemplateSelector`。四者优先级见上表，模板优先，`TextSelector` 只在没有自带模板时改写行内容。
+- `DataSource` / `DataMember` 走 `FluentListBinding` 反射展开，本库不引 `System.Data`；`DataSet` 不给 `DataMember` 时枚举到的是表而非行（与蓝本一致）。换 `DataSource` 或 `DataMember` 才会重挂 `ItemsSource`，同一实例（`Equals` 相等）赋值不重解析。
 - 禁用态由模板触发器统一换成 `ControlFillDisabled` 底与 `TextFillDisabled` 文字色。
 
 ## FluentCheckedListBox
@@ -223,6 +239,9 @@ Fluent 列表视图：继承原生 `ListView`，挂上 `GridView` 时按列呈�
 | ItemHeight | double | `32.0` | 单行高度；本类对 DP 追加了变化回调。**未手工改过行高时**，挂上 `GridView` 自动改 30、摘掉自动回 32；一旦外部赋过值即视为用户意图，之后不再跟随 `View` 变化。 |
 | View | GridView | `null`（DP 元数据覆盖为 null 并挂回调） | 列视图；赋值后自动把 `FluentGridViewHeaderStyle` 贴到 `GridView.ColumnHeaderContainerStyle`（若用户未显式设置该样式）。 |
 | ItemsSource / DisplayMemberPath / ItemTemplate | 继承 | 同原生 | 列单元格用 `GridViewColumn.DisplayMemberBinding` 或 `CellTemplate` 描述。 |
+| DetailsView | bool | `false`（DP） | 蓝本同名的多列开关：置 `true` 且 `Columns` 里有标题时，自动生成一个按标题建列的 `GridView` 挂到 `View`（表头 30 高，行高随之变 30，与蓝本 `DetailsView` 同尺寸）；置 `false` 或标题清空则摘掉这个自动视图。 |
+| Columns | Collection&lt;string&gt; | 构造时创建的空集合 | 蓝本 `Columns`（蓝本是 `List<string>`）的落点：只放列标题，增删改即重建多列视图；属性本身只读，XAML 里用属性元素语法往里加标题即可。要绑字段、定列宽仍用原生 `GridViewColumn`。 |
+| SubItemSelector | Func&lt;object, string[]&gt; | null（DP） | 蓝本同名委托：给行数据返回与 `Columns` 对齐的文字数组，自动视图的第 n 列取数组第 n 项（越界或返回 null 给空串）。留空时单元格退回条目自身文字：有 `DisplayMemberPath` 按它取，否则 `ToString()`，与蓝本一致。 |
 
 ### 事件
 
@@ -263,6 +282,9 @@ view.SelectionChanged += OnViewSelectionChanged;
 - 外壳模板 `FluentListViewShellTemplate` 用 `DockPanel` 把表头固定在顶部：表头所在的 `HeaderScroll` 与内容 `ListScroll` 是两个 `FluentScrollViewer`，代码在 `ListScroll.ScrollChanged` 里把横向偏移转授给表头，保证列与单元格左右对齐；`View` 为 null 时整条表头收起。
 - 有 `GridView` 列时行内容走 `GridViewRowPresenter`，无列时退回 `ContentPresenter`（模板里由 `GridView.ColumnCollection` 触发器切换）。
 - 表头样式命中键为 `FluentGridViewHeaderStyle`，控件通过 `TryFindResource` 查找，找不到时保持 `GridView` 默认表头，不抛异常。
+- `DetailsView` + `Columns` + `SubItemSelector` 是给蓝本代码平移用的**便捷入口**，只给标题、不给 `DisplayMemberBinding`：列宽按蓝本 `ColumnWidths()` 的口径把可视宽度均分（`(ActualWidth − 8) ÷ 列数`，下限 40，控件改变尺寸时重算）。之所以必须显式给宽：单元格文字要等绑定生效才有尺寸，交给 `GridView` 自动量只会量到表头宽度，正文被截断。要列宽、排序、模板列这些真正的表格能力，仍直接写 `View = new GridView { Columns = { new GridViewColumn(...) } }`（见上方示例）。
+- 摘视图时只摘自己生成的那一个（内部记下引用并按 `ReferenceEquals` 比对），手工设的 `View` 不会被 `DetailsView` 置空；但反过来说，`DetailsView` 为 `true` 期间改 `Columns` 会重建并**覆盖**当前 `View`（含手工视图），所以两套写法别混着用。
+- `DetailsView = true` 但 `Columns` 为空时既不生成表头也不挂视图（蓝本 `HasHeader` 的同款条件），界面退回普通列表行样式。
 
 ## FluentTreeView
 
@@ -275,6 +297,7 @@ Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP
 | CornerRadius | CornerRadius | `4` | 外壳圆角。 |
 | ItemHeight | double | `30.0` | 单行节点高度；`TreeViewItem` 样式经 `AncestorType={x:Type TreeView}` 绑定读取。 |
 | Items / ItemsSource | 继承 | — | 蓝本的 `RootNodes` 在这里就是往 `Items` / `ItemsSource` 放 `FluentTreeNode` 实例。 |
+| RootNodes | ItemCollection | 同 `Items`（只读，`[Browsable(false)]`） | 蓝本 `RootNodes` 的同名别名：返回的就是 `ItemsControl.Items` **本身**，同一实例而非快照，`Items.Add` 与 `RootNodes.Add` 完全等价，蓝本的 `treeView.RootNodes.Add(node)` 可原样搬过来。原生名 `Items` 仍是主用法，XAML 隐式集合也写 `Items`。 |
 | ItemTemplate | DataTemplate | 构造时预置内置层级模板 | 模板内容为「图标 + 文字」的水平 `StackPanel`，子层级绑定 `FluentTreeNode.Nodes`；用户在 XAML 或代码里另赋 `ItemTemplate` / `ItemTemplateSelector` 即覆盖。 |
 | SelectedNode | FluentTreeNode | null | 类型化的选中节点，对应蓝本同名属性（`[Browsable(false)]`，不参与设计器）。读取时把 `SelectedItem` 归一为节点数据：数据绑定形态下 `SelectedItem` 直接就是 `FluentTreeNode`，往 `Items` 里塞 `TreeViewItem` 时取其 `DataContext`。**写入**会沿数据树定位该节点、逐层展开祖先容器并选中；节点不在树里或容器生成不出来时是空操作；赋 null 取消当前选中。 |
 
@@ -292,6 +315,7 @@ Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP
 | 方法 | 说明 |
 | --- | --- |
 | void SelectNode(FluentTreeNode node) | 选中指定节点：先在数据树里找到从根到该节点的路径，再逐层取出（必要时补排版生成）条目容器、把各级祖先展开，最后把末级容器置为选中。传 null 取消当前选中。等价于给 `SelectedNode` 赋值。 |
+| void Rebuild() | 蓝本同名方法：把数据树重新灌进条目容器——挂了 `ItemsSource` 就摘掉再挂回，否则按 `Items` 当前内容清空重填，随后补一次排版。WPF 下 `FluentTreeNode` 自带属性通知、`Nodes` 是可通知集合，**正常改数据不需要调用**；只在换绑了不支持通知的数据源、或复用同一批对象改完内容界面没跟上时兜底。调用后按**对象引用**还原原先选中的节点（走 `SelectNode`，祖先链会被展开），不会像重新赋值 `ItemsSource` 那样把选择丢掉。 |
 
 ### 示例
 
@@ -424,7 +448,8 @@ Fluent 图块网格：派生 `ListBox` + `WrapPanel` 面板，圆角图块（默
 | IconSelector | Func&lt;object, SymbolRegular&gt; | null | 图块图标委托；返回 `SymbolRegular.Empty` 时该行收起不画。 |
 | DisplayMember | string | `string.Empty` | 取字属性路径（支持点分路径，内部反射读属性）。**不走原生 `DisplayMemberPath`**，以免与自定义图块模板互斥。 |
 | ValueMember | string | `string.Empty` | 取值属性路径，赋值时写穿到原生 `Selector.SelectedValuePath`；`SelectedValue` 由原生 `Selector` 提供。 |
-| DataSource | object | null（getter 返回 `ItemsSource`） | 蓝本 `DataSource` 别名：赋 `IEnumerable` 或 null 即写 `ItemsSource`；赋其他类型抛 `InvalidOperationException`。`Browsable(false)`。 |
+| DataSource | object | null（getter 返回**原始赋值对象**） | 蓝本 `DataSource` 别名：普通集合转交 `ItemsSource`，DataTable / DataSet 配合 `DataMember` 反射展平；赋了值却解析不出集合时按蓝本语义抛 `InvalidOperationException`（提示 WPF 下请直接用 `ItemsSource`），赋 null 等价清空数据源、不抛。`Browsable(false)`。 |
+| DataMember | string | `string.Empty`（CLR 属性） | 蓝本同名属性，本类此前未移植、现已补齐：数据源是 DataSet 时的表名，取 `Tables[name].DefaultView`；换名即按新名重解析一次 `DataSource`，解析不出集合同样抛 `InvalidOperationException`。 |
 | ComputedTileWidth | double | `88.0`，只读 | 当前布局下每块图块的实际宽度，由条目容器样式消费。 |
 | ComputedTileHeight | double | `88.0`，只读 | 图块实际高度。 |
 | ComputedTileMargin | Thickness | `3`（即 `Spacing / 2`），只读 | 图块四周外边距。 |
@@ -494,7 +519,8 @@ grid.IconSelector = new Func<object, SymbolRegular>(delegate (object item)
 - 样式：外壳 `FluentGridViewShellTemplate`（像素滚动，`ScrollViewer.CanContentScroll="False"`）、条目 `FluentGridViewItemStyle` 并另有一份隐式样式供手工写进 XAML 的容器使用。选中态为强调色 2 宽描边 + `ControlFillSecondary` 底。
 - `WrapPanel` 面板**不做条目虚拟化**，极端数据量下比列表族更贵；这是与蓝本“只画可见行”的主要差异。
 - 度量在 `SizeChanged`、`ItemsSource` 变化与主题切换时重算，因此初次布局前 `ComputedTileWidth` 为默认 88。
-- `DataMember` 未移植，DataTable/DataSet 请在绑定层展开成集合。
+- `DataSource` 现在**原始持有**赋值对象（getter 不再回读 `ItemsSource`），并新增同名 `DataMember`；给了值却解析不出集合时抛 `InvalidOperationException`，消息点明 WPF 下请直接用 `ItemsSource`。`FluentListBox` 的同名别名更宽松，解析不出来只是空列表。
+- DataTable / DataSet 的展平与 `FluentListBox` 共用 `FluentListBinding`：本库不引 `System.Data`，全程反射；`DisplayMember` 取字也先反射 CLR 属性、失败再走 `TypeDescriptor`，因此 `DataRowView` 这种动态列同样取得到。`DataSet` 不给 `DataMember` 时枚举到的是表而非行（与蓝本一致）。
 
 ## FluentTreeGrid
 
@@ -592,6 +618,7 @@ grid.SelectedNodeChanged += OnProcessSelected;
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | SourceItems | IList | `null`（getter 回落为内置空列表） | 源列条目（蓝本的 `Items`）；DP 标记 `BindsTwoWayByDefault`。赋 `IsReadOnly` 或定长集合时内部复制成可搬移的 `List<object>`，赋 null 回到内置列表。 |
+| Items | IList | 转发 `SourceItems` | 蓝本 `Items` 的同名别名：读写都直接转给 `SourceItems`（蓝本的 `Items` 就是待选项那一侧，已选侧仍叫原生名 `TargetItems`）。普通 CLR 属性、`[Browsable(false)]` 且对设计器隐藏，因此不参与数据绑定与 XAML 隐式集合，那两种场合请用 `SourceItems`。 |
 | TargetItems | IList | `null`（同上） | 目标列条目；行为与 `SourceItems` 相同。 |
 | SourceTitle | string | `"Available"` | 源列标题，绘制时自动追加 `" (数量)"`；为空串时整串为空（不显示计数）。 |
 | TargetTitle | string | `"Selected"` | 目标列标题，同样带计数后缀。 |
@@ -661,7 +688,7 @@ private void OnFontsTransferred(object sender, FluentTransferEventArgs e)
 - `SourceItems` / `TargetItems` 是**活引用**：按钮的增删直接落在你传入的列表上，不是拷贝；移动后你的 `List<T>` 自身就被改了。
 - 移动算法照搬蓝本：移动选中项时按下标**降序**摘取、逐个 `Insert(0, item)` 到对侧首位，因此一批移动后仍保持原有相对顺序；“全部移动”则按源列顺序追加到对侧末尾。
 - 集合刷新策略：数据源实现 `INotifyCollectionChanged`（如 `ObservableCollection<T>`）时交给视图自行刷新，普通 `List<T>` 则通过重挂一次 `ItemsSource` 反映原地增删。
-- 两侧列表是真实的 `FluentListBox`（32 DIP 行高、卡片外壳）；条目文字走 `ToString()`，本控件未暴露 `TextSelector` / `DisplayMember`。需要自定义每行外观时请换用列表族控件。
+- 两侧列表是真实的 `FluentListBox`（32 DIP 行高、卡片外壳），行文字机制与列表族一致：显式 `ItemTemplate` / `ItemTemplateSelector` > `TextSelector` > `DisplayMemberPath` > `ToString()`。但本控件没有把这三个入口转发给内部列表，两个 `FluentListBox` 也不对外暴露，所以实际效果仍是按条目的 `ToString()` 取字；对外暴露的条目相关入口只有 `Items` / `SourceItems` / `TargetItems` 与两侧标题。需要按成员或委托取字、自定义每行外观时，请换用独立的列表族控件。
 - 中间四枚按钮为 `ControlAppearance.Secondary` 外观的 `FluentButton`，图标依次是 `ArrowRight24`、`ArrowStepOver20`、`ArrowLeft24`、`ArrowStepBack20`，`IsTabStop = false`，键盘焦点由两个列表承担。
 - 标题取色随 `IsEnabled` 在 `TextFillPrimary` / `TextFillDisabled` 间切换，主题变化时自动重取。
 

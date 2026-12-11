@@ -17,7 +17,7 @@ Source locations:
 | Tab styles | `src\WpfUi.Common\Themes\Controls\FluentTab.xaml` |
 | Breadcrumb styles | `src\WpfUi.Common\Themes\Controls\FluentMisc.xaml` |
 
-The structural differences from the blueprint (WinformUi) are stated up front: the blueprint's `FluentNavigationView` custom-draws its menu from two `List<NavigationViewItem>` collections, `MenuItems`/`FooterMenuItems`; the WPF version renames them `Items`/`FooterItems`, and navigation items are themselves `ContentControl` instances that can be written directly in XAML. The blueprint's `FluentTabPage` does not exist in the WPF version — a tab is a `FluentTabItem`/`FluentTabViewItem` and the content goes through `ContentControl.Content`.
+The structural differences from the blueprint (WinformUi) are stated up front: the blueprint's `FluentNavigationView` custom-draws its menu from two `List<NavigationViewItem>` collections, `MenuItems`/`FooterMenuItems`; the WPF version renames them `Items`/`FooterItems`, and navigation items are themselves `ContentControl` instances that can be written directly in XAML. The blueprint's `FluentTabPage` does not exist in the WPF version — a tab is a `FluentTabItem`/`FluentTabViewItem` and the content goes through `ContentControl.Content`. The tab collections keep the blueprint's naming: `FluentTabControl.TabPages` and `FluentTabView.Pages` are both aliases of `Items` itself.
 
 ## FluentNavigationView
 
@@ -188,6 +188,7 @@ A Fluent appearance layer directly over WPF's `TabControl`: the data semantics o
 | --- | --- | --- | --- |
 | TabHeight | double | 36 (`DefaultTabHeight`) | Height of a single header. `AffectsMeasure`; carries a forced callback so anything below 24 takes effect as 24. On change it is pushed down to each `FluentTabItem`'s read-only property `StripHeight`, and it runs again after an `ItemsSource` change. |
 | DefaultTabHeight | const double | 36 | Public constant for the default header height. |
+| TabPages | ItemCollection | — | The tab collection, named after the blueprint: what is returned is WPF's own `Items` (the very same instance, not a snapshot), so the blueprint's `tabControl.TabPages.Add(page)` translates directly to `tabControl.TabPages.Add(new FluentTabItem(...))`. `[Browsable(false)]`; the native `Items` remains the primary usage. |
 
 All the commonly used public properties inherited from `TabControl` are available: `Items`, `ItemsSource`, `SelectedItem`, `SelectedIndex`, `DisplayMemberPath`, `ContentTemplate`, `TabStripPlacement` (the style has triggers for both `Top` and `Bottom`, implementing `Bottom` by swapping row order — the tab itself is not redrawn), `Padding`, `Background`, `BorderBrush`. The style presets `Background = SolidBackgroundFillTertiaryBrush`, `BorderBrush = CardStrokeDefaultBrush`, and a `TabPanel` header panel (wraps automatically when it does not fit).
 
@@ -240,6 +241,7 @@ private void BuildTabs()
 ### Notes
 
 - Tab containers are produced by `GetContainerForItemOverride` as `FluentTabItem`, so any object placed in `Items` still gets an icon-bearing Fluent header.
+- Adding a page versus selecting it: putting a tab straight into `Items`/`TabPages` never touches the selection (an empty control still reads `SelectedIndex = -1` after the add, so the first page stays hidden); only `AddTab(text, content)` sets the index to 0 when there was no selection. Use `AddTab` for the blueprint's "selected as soon as it is added" behaviour, which is what it does.
 - The content panel has a 1px border and `ControlCornerRadius` rounding; the whole content panel collapses when `Items` is empty; when the control is disabled overall opacity is 0.6.
 - Header height affects only the container `FluentTabItem`; if you replace the template yourself, bind `Height` to `StripHeight`.
 
@@ -271,6 +273,8 @@ Browser-style tabs: inherits `FluentTabControl` and adds "closable tabs + a plus
 | CanReorderTabs | bool | true | Whether holding a header and dragging left/right reorders tabs. |
 | CanCloseTabs | bool | true | Default closability policy for tabs. On change the value is pushed to every `FluentTabViewItem` whose `IsClosable` **was never explicitly set by the user**; it also runs again after `Items` changes (XAML tabs enter the collection as a batch). |
 | SelectedTab | FluentTabViewItem | null when nothing is selected | Plain CLR property (`[Browsable(false)]`); reads and writes forward to `SelectedItem`. |
+| SelectedPage | FluentTabViewItem | null when nothing is selected | Named after the blueprint (which calls a page `FluentTabViewPage`): reads and writes forward to `SelectedTab`, so the two are always the same tab. Writable, and assigning null clears the selection. `[Browsable(false)]`; `SelectedTab`/`SelectedItem` remain the primary usage. |
+| Pages | ItemCollection | — | The page collection, named after the blueprint: what is returned is `Items` itself, so it can be enumerated and edited directly. `[Browsable(false)]`; the native `Items` remains the primary usage. |
 
 Inherits `TabHeight` (also default 36, lower bound 24) and the full set of `TabControl` properties; the style presets `Background=Transparent`, `BorderBrush=DividerStrokeDefaultBrush`.
 
@@ -286,8 +290,8 @@ Event arguments:
 
 | Type | Member | Description |
 | --- | --- | --- |
-| TabViewTabAddingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read/write), Cancel (inherited) | With `AddTab(null, title)` the initial `Tab` is null and the view creates one, setting its title to `title` (when `title` is null, `"Tab " + (Items.Count + 1)` is used). |
-| TabViewTabClosingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read-only), Cancel (inherited) | The tab about to close. |
+| TabViewTabAddingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read/write), Page (blueprint-named alias, the very same object as `Tab`, also read/write), Cancel (inherited) | With `AddTab(null, title)` the initial `Tab` is null and the view creates one, setting its title to `title` (when `title` is null, `"Tab " + (Items.Count + 1)` is used). |
+| TabViewTabClosingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read-only), Page (blueprint-named alias, read-only, the very same object as `Tab`), Cancel (inherited) | The tab about to close. |
 
 Public methods:
 
@@ -297,6 +301,8 @@ Public methods:
 | FluentTabViewItem AddTab(FluentTabViewItem tab, string title) | Raises `TabAdding` first; returns null when cancelled. Creates a new tab when none is given, taking the title from `title` or "Tab N"; when a tab is given and `title` is non-empty its `Title` is rewritten. A new tab that was not explicitly assigned `IsClosable` inherits the current `CanCloseTabs`. It is selected immediately after being added, and the tab actually added is returned. |
 | bool CloseTab(FluentTabViewItem tab) | Removes from `Items` after going through `TabClosing`. Returns false when tab is null, does not belong to this view, or the close is cancelled. |
 | bool CloseSelectedTab() | Closes `SelectedTab`. |
+| void AddPage(FluentTabViewItem page) | The blueprint's `AddPage(page)`: equivalent to `AddPage(page, null)`. |
+| void AddPage(FluentTabViewItem page, string title) | The registration entry point named after the blueprint; it **does not raise `TabAdding`** (only `AddTab` does). Nothing is registered twice when `page` is null or already in `Items`; a non-empty `title` rewrites its `Title` while null keeps the tab's own. A tab that was not explicitly assigned `IsClosable` inherits the current `CanCloseTabs`. When nothing was selected the new tab becomes selected (the blueprint's "first page is selected automatically"); an existing selection is never taken over. |
 
 ### Examples
 

@@ -260,6 +260,7 @@ private void OnToolBarItemClick(object sender, System.Windows.RoutedEventArgs e)
 - 焦点：条身本身不占 Tab 位，键盘焦点交给条目自己。
 - 蓝本 `GripStyle`（抓取把手）未移植——WPF 工具条没有这个概念；蓝本 `AutoSize` / `Dock = Top` 交给宿主面板（`DockPanel` / `RowDefinition`）处理。
 - 蓝本的 `ToolStripItem.ToolTipText` 直接写 WPF 的 `ToolTip`；`Enabled = false` 的置灰由条目禁用态令牌 `TextFillDisabled` 承担。
+- 蓝本的 `FluentToolTip`（自绘主题提示）本库没有同名类，属**刻意不移植**：外观已由 `Themes/Controls/Common.xaml` 的隐式 `ToolTip` 样式统一提供（亚克力底 + 悬浮描边 + 圆角 + `Padding = 8,6`），而蓝本的 `InitialDelay = 400` / `ReshowDelay = 100` / `AutoPopDelay = 8000` 在 WPF 里对应**宿主元素**上的 `ToolTipService.InitialShowDelay` / `ReshowDelay` / `ShowDuration` 附加属性——`ToolTip` 派生类读不到宿主之外的这三项，样式也无法代设，再包一层只会得到空壳。需要同款节奏时在宿主上写 `ToolTipService.InitialShowDelay="400"` 即可。
 
 ---
 

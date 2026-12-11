@@ -275,7 +275,25 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
   `CheckedChanged` 与三态 `CheckStateChanged`、`FluentTabControl.AddTab(text, content)` 与 `FluentTabItem(text, content)`、
   `FluentTreeView.SelectedNode` / `SelectedNodeChanged` / `SelectNode`（可写，赋值会展开祖先链）。
 - 修正 `FluentProgressButton` 的非正总量：从回落到 100 改为按蓝本回落到 1，手册同步更新。
-- 冒烟自检扩到 134 项。
+- 数据源口径收口到一处：新增内部 `FluentListBinding`，`DataSource` / `DataMember` 一律按蓝本语义展平
+  （普通集合、`IListSource`、反射取 `DataTable` / `DataSet` 的 `Tables[name].DefaultView`——本库不引 `System.Data`），
+  取字先按 CLR 属性反射、失败再走 `TypeDescriptor`，因此 `DataRowView` 的动态列也能取到值。
+  `FluentListBox` / `FluentComboBox` / `FluentCheckComboBox` / `FluentButtonGroup` / `FluentGridView` / `FluentDropDownList` 共用这一套。
+- 再补一批蓝本成员别名，让蓝本代码能原样平移：`FluentComboBox` 的 `DroppedDown` / `SelectedText` / `OpenDropDown()` / `CloseDropDown()`、
+  `FluentListBox` 的 `SelectedIndices` / `MultiSelect`、`FluentTreeView` 的 `RootNodes` / `Rebuild()`、
+  `FluentTabControl.TabPages`、`FluentTabView` 的 `Pages` / `AddPage()` / `SelectedPage`、`FluentTagContainer.Tags`、
+  `FluentMaskedTextBox.ValidateText()`、`FluentRichTextBox` 的 `Select()` / `Clear()` / `SelectionStart` / `SelectionLength` / `SelectedRtf`、
+  `FluentAutoSuggestBox.Items`、`FluentScrollViewer.ScrollOffset`、`FluentWindow.BackdropType`、`FluentTransfer.Items`、
+  `FluentPinBox.Text` / `FluentTag.Text` / `FluentShield.Text` / `FluentCheckBox.ThreeState`。
+- 补齐蓝本的逐条取字入口：`FluentListBox` / `FluentComboBox` 的 `TextSelector`（下拉框的选择框与下拉行同一口径），
+  以及 `FluentListView` 的 `DetailsView` / `Columns` / `SubItemSelector` 便捷多列（只给列标题与取字委托，内部自动生成 `GridView`，
+  列宽按蓝本 `ColumnWidths()` 均分可视宽度、随控件改尺寸重算）。
+- 反射比对蓝本的成员缺口收敛到 16 个类，且全是 WinForms 专属管道（`GetPreferredSize` / `SizeToContent` / `AutoSize` /
+  `CheckState` 枚举 / `System.Drawing.Image` / `ContentPanel` / 卡片配色 / `MenuItems` 与 `FooterMenuItems` /
+  MaskedTextBox 透传项 / RichTextBox 附加项 / `TaskbarProgress.Form` 等），逐条记在手册各章的差异说明里。
+  蓝本的 `FluentToolTip` 属**刻意不移植**：外观已由隐式 `ToolTip` 样式统一提供，三段延迟在 WPF 是宿主元素上的
+  `ToolTipService` 附加属性，子类读不到也不该由样式代设，详见「菜单与功能区」一章。
+- 冒烟自检扩到 154 项。
 
 ### 1.0.0
 

@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -45,7 +44,7 @@ namespace WpfUi.Common.Controls
     /// <c>DataSource</c> 保留为同名别名属性。蓝本的 <c>Items</c> 赋值在 WPF 里即 <c>Items</c>/<c>ItemsSource</c> 本体。</description></item>
     /// <item><description><c>DisplayMember</c> → 同名依赖属性（自取属性路径，不与 <c>ItemTemplate</c> 冲突）；
     /// <c>ValueMember</c> → 同名依赖属性，写穿到原生 <see cref="Selector.SelectedValuePathProperty"/>；
-    /// <c>SelectedValue</c> 由原生 <see cref="Selector"/> 直接提供；<c>DataMember</c> 未移植（数据源展平交给绑定层）。</description></item>
+    /// <c>SelectedValue</c> 由原生 <see cref="Selector"/> 直接提供；<c>DataMember</c> → 同名依赖属性，数据源是 DataSet 时按表名选表。</description></item>
     /// <item><description><c>TextSelector</c> / <c>IconSelector</c> → 同名依赖属性；取字优先级与蓝本一致：
     /// TextSelector &gt; DisplayMember 路径反射 &gt; <c>ToString()</c>。</description></item>
     /// <item><description><c>TileSize</c>（&lt; 24 收敛）/ <c>Spacing</c>（&lt; 0 收敛）/ <c>StretchTiles</c> → 同名依赖属性；
@@ -211,24 +210,57 @@ namespace WpfUi.Common.Controls
             set { SetValue(ValueMemberProperty, value ?? string.Empty); }
         }
 
-        /// <summary>数据源别名，对应蓝本的 <c>DataSource</c>：赋 <see cref="IEnumerable"/>（或 null）即写
-        /// <see cref="ItemsControl.ItemsSourceProperty"/>；其余类型按蓝本语义抛 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>
+        /// 数据源别名，对应蓝本的 <c>DataSource</c>：普通集合转交 <see cref="ItemsControl.ItemsSourceProperty"/>，
+        /// DataTable / DataSet 配合 <see cref="DataMember"/> 展平；解析不出集合的类型按蓝本语义抛 <see cref="InvalidOperationException"/>。
+        /// </summary>
         [Category("Data")]
         [Browsable(false)]
-        [Description("数据源；等价于 ItemsSource 别名。")]
+        [Description("数据源；按蓝本语义解析后写入 ItemsSource。")]
         public object DataSource
         {
-            get { return ItemsSource; }
+            get { return _rawDataSource; }
             set
             {
-                IEnumerable source = value as IEnumerable;
-                if (value != null && source == null)
+                if (!Equals(_rawDataSource, value))
                 {
-                    throw new InvalidOperationException("DataSource 必须是 IEnumerable（WPF 下请直接使用 ItemsSource）。");
+                    _rawDataSource = value;
+                    Rebind();
                 }
-
-                SetCurrentValue(ItemsSourceProperty, source);
             }
+        }
+
+        private object _rawDataSource;
+        private string _dataMember = string.Empty;
+
+        /// <summary>数据源是 DataSet 时要用的表名，对应蓝本的 <c>DataMember</c>。</summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string DataMember
+        {
+            get { return _dataMember; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_dataMember != next)
+                {
+                    _dataMember = next;
+                    Rebind();
+                }
+            }
+        }
+
+        /// <summary>按 <see cref="DataSource"/> / <see cref="DataMember"/> 重新解析一次并写回 ItemsSource。</summary>
+        private void Rebind()
+        {
+            IEnumerable resolved = FluentListBinding.Resolve(_rawDataSource, _dataMember);
+            if (_rawDataSource != null && resolved == null)
+            {
+                throw new InvalidOperationException("DataSource 必须是 IEnumerable / IListSource / DataTable / DataSet（WPF 下请直接使用 ItemsSource）。");
+            }
+
+            SetCurrentValue(ItemsSourceProperty, resolved);
         }
 
         private static readonly DependencyPropertyKey ComputedTileWidthPropertyKey = DependencyProperty.RegisterReadOnly(
@@ -520,23 +552,10 @@ namespace WpfUi.Common.Controls
             return value < 0 ? 0 : value;
         }
 
-        /// <summary>按点分属性路径反射取值（与蓝本 ListBinding 的取字路径语义一致）。</summary>
+        /// <summary>按点分属性路径取值（与蓝本 ListBinding 的取字路径语义一致）。</summary>
         private static object ReadPath(object source, string path)
         {
-            object current = source;
-            string[] segments = path.Split('.');
-            for (int i = 0; i < segments.Length && current != null; i++)
-            {
-                PropertyInfo property = current.GetType().GetProperty(segments[i]);
-                if (property == null || !property.CanRead)
-                {
-                    return null;
-                }
-
-                current = property.GetValue(current, null);
-            }
-
-            return current;
+            return FluentListBinding.ReadValue(source, path);
         }
     }
 

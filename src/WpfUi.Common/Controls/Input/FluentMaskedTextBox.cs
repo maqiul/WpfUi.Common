@@ -181,6 +181,15 @@ namespace WpfUi.Common.Controls
             get { return RenderWith(TextMaskFormat); }
         }
 
+        /// <summary>
+        /// 蓝本的 <c>ValidateText()</c>：必填位没填齐返回 <c>null</c>，填齐则按当前
+        /// <see cref="TextMaskFormat"/> 返回内容（装箱成 <c>object</c>，与蓝本签名一致，方便原样搬运判空逻辑）。
+        /// </summary>
+        public object ValidateText()
+        {
+            return MaskCompleted ? (object)MaskedText : null;
+        }
+
         /// <summary>外部给 Text 赋值时，把可识别的字符逐个填进掩码位。</summary>
         protected override void OnTextChanged(TextChangedEventArgs e)
         {

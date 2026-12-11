@@ -53,5 +53,18 @@ namespace WpfUi.Common.Controls
             get { return (CornerRadius)GetValue(CornerRadiusProperty); }
             set { SetValue(CornerRadiusProperty, value); }
         }
+
+        /// <summary>
+        /// 纵向滚动位置，对应蓝本的 <c>ScrollOffset</c>（蓝本是 <c>int</c>，WPF 的偏移量是 <c>double</c>）。
+        /// 底层即 <see cref="ScrollViewer.VerticalOffset"/> / <see cref="ScrollViewer.ScrollToVerticalOffset"/>，
+        /// 赋值会自动夹到 <c>[0, ScrollableHeight]</c>，与蓝本的钳位一致。
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public double ScrollOffset
+        {
+            get { return VerticalOffset; }
+            set { ScrollToVerticalOffset(value); }
+        }
     }
 }

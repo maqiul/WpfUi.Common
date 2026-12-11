@@ -16,7 +16,7 @@ namespace WpfUi.Common.Controls
     /// <para>WPF 化取舍：那边是自绘标签（TabStop=false、不可交互），这里派生自
     /// <see cref="ButtonBase"/>，点击语义直接走原生 <c>Click</c> 路由事件；
     /// 尺寸自适应由模板的自然测量承担，不再需要 <c>SizeToContent</c> /
-    /// <c>GetPreferredSize</c>；<c>Text</c> 别名也不再保留（ButtonBase 的 Content
+    /// <c>GetPreferredSize</c>；<c>Text</c> 保留为 <see cref="Status"/> 的同名别名（ButtonBase 的 Content
     /// 在模板里不渲染，结论段一律写 <see cref="Status"/>）。</para>
     /// </summary>
     [ToolboxItem(true)]
@@ -65,6 +65,18 @@ namespace WpfUi.Common.Controls
         {
             get { return (string)GetValue(StatusProperty); }
             set { SetValue(StatusProperty, value); }
+        }
+
+        /// <summary>
+        /// <see cref="Status"/> 的蓝本别名：蓝本继承自控件基类的 <c>Text</c>，
+        /// 并明确写成「Alias of Status」，所以 <c>shield.Text = "passing"</c> 与本库的 <c>Status</c> 同一份文字。
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string Text
+        {
+            get { return Status; }
+            set { Status = value; }
         }
 
         /// <summary>

@@ -461,6 +461,7 @@ Fluent scroll viewer: derived from the native `ScrollViewer`, by default floatin
 | --- | --- | --- | --- |
 | IsOverlayScrollBars | bool | true | Whether the scroll bars float over the content (the template gives the content `Grid.RowSpan` / `ColumnSpan` of 2). |
 | CornerRadius | CornerRadius | new CornerRadius(0) | Corner radius of the outer Border. |
+| ScrollOffset | double | 0 (same as the read-only `VerticalOffset`) | Named after the blueprint: reading returns `VerticalOffset` and writing calls `ScrollToVerticalOffset` (the blueprint value is an `int`, a WPF offset is a `double`). Assignments are clamped to `[0, ScrollableHeight]`, matching the blueprint's clamping. A plain CLR property (`[Browsable(false)]` plus hidden serialization), not a dependency property; the native names remain the primary usage. |
 
 ### Constants / events
 
@@ -484,6 +485,7 @@ Fluent scroll viewer: derived from the native `ScrollViewer`, by default floatin
 
 - The style sets both `HorizontalScrollBarVisibility` and `VerticalScrollBarVisibility` to `Auto` and `Background` to `Transparent`; the template hosts two `ui:FluentScrollBar` instances (`PART_VerticalScrollBar` / `PART_HorizontalScrollBar`, both with `Dynamic="True"`, one-way bound to `VerticalOffset` / `HorizontalOffset` and `ScrollableHeight` / `ScrollableWidth`).
 - The constructor calls `ApplicationThemeManager.EnsureInstalled(this)`.
+- The vertical scroll position also has the blueprint-named entry point `ScrollOffset` (an alias over `VerticalOffset` / `ScrollToVerticalOffset`); the native names and `ScrollChanged` remain the primary usage, and there is no counterpart alias for the horizontal offset.
 
 ## FluentCarousel
 
@@ -1225,7 +1227,7 @@ The blueprint `WinformUi.FluentNotifyIcon` wrapped `System.Windows.Forms.NotifyI
 | SymbolExtensions.GetGlyph / GetString | Same-named extensions | This library has no `ToGlyph()`; use `GetGlyph()` for the character and `GetString()` for the string. |
 | SymbolRegular / SymbolFilled (9235 members each) | Same-named enums | The same Fluent System Icons v.1.1.316 code point table, with the TTFs embedded and shipped in the package. |
 | FluentCodeBlock | FluentCodeBlock | The blueprint recolors the RichTextBox selection; here the document is rebuilt from `Code` as the single store. |
-| FluentScrollBar / FluentScrollViewer | FluentScrollBar / panel scrolling | The blueprint custom-draws a thin bar; here `Dynamic` + `DispatcherTimer` + an `Opacity` animation give the equivalent. |
+| FluentScrollBar / FluentScrollViewer | FluentScrollBar / panel scrolling | The blueprint custom-draws a thin bar; here `Dynamic` + `DispatcherTimer` + an `Opacity` animation give the equivalent. The blueprint's `ScrollOffset` is kept on `FluentScrollViewer` under the same name (forwarding to the native `VerticalOffset` / `ScrollToVerticalOffset`, with the type widened from `int` to `double`). |
 | FluentCarousel / FluentCarouselItem | FluentCarousel / CarouselItem | The blueprint custom-draws the hit areas; here it is a templated control with real dot buttons, so Tab / hover / accessibility come for free. |
 | FluentTransitioningContentControl | FluentTransitioningContentControl | The blueprint is a `Panel` plus bitmap snapshots; here `ContentControl` + `Storyboard`, and the outgoing page no longer animates at the same time. |
 | FluentCoverView / FluentCoverFlow / FluentCoverItem | Same-named controls | Rectangle table, falloff and clamping algorithms copied item by item; GDI+ clipping / color matrices replaced by `PushClip` / `PushOpacity` / `MatrixTransform`. |

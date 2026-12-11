@@ -37,22 +37,22 @@
                 </StackPanel>
             </ui:FluentCard>
 
-            <!-- 二、详情视图（蓝本 ListPage s2；WPF 无 SubItemSelector，用原生 GridView 列定义 + ItemsSource 等效） -->
+            <!-- 二、详情视图（蓝本 ListPage s2：DetailsView + Columns + DisplayMember + SubItemSelector 同名一套入口） -->
             <ui:FluentCard Padding="16" Margin="0,0,0,14">
                 <StackPanel>
                     <ui:FluentLabel Text="FluentListView（详情视图）" FontSize="14" UseSecondaryColor="False" />
-                    <ui:FluentLabel Text="Columns（原生 GridView 列）+ ItemsSource 绑定渲染多列" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentLabel Text="Columns + SubItemSelector 渲染多列" UseSecondaryColor="True" Margin="0,3,0,0" />
                     <ui:FluentListView x:Name="DetailList"
                                        Width="360"
                                        Height="150"
                                        Margin="0,10,0,0"
+                                       DetailsView="True"
+                                       DisplayMemberPath="Name"
                                        ItemsSource="{Binding CityRows}">
-                        <ui:FluentListView.View>
-                            <GridView>
-                                <GridViewColumn Header="城市" Width="140" DisplayMemberBinding="{Binding Name}" />
-                                <GridViewColumn Header="代码" Width="90" DisplayMemberBinding="{Binding Code}" />
-                            </GridView>
-                        </ui:FluentListView.View>
+                        <ui:FluentListView.Columns>
+                            <sys:String>城市</sys:String>
+                            <sys:String>代码</sys:String>
+                        </ui:FluentListView.Columns>
                     </ui:FluentListView>
                 </StackPanel>
             </ui:FluentCard>

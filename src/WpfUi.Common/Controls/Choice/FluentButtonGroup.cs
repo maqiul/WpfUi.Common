@@ -70,7 +70,7 @@ namespace WpfUi.Common.Controls
     /// <item><description><c>DataSource</c> → <see cref="ItemsControl.ItemsSource"/>。</description></item>
     /// <item><description><c>DisplayMember</c> → <see cref="ItemsControl.DisplayMemberPath"/>（还可直接用 <see cref="ItemsControl.ItemTemplate"/>，蓝本没有这个能力）。</description></item>
     /// <item><description><c>ValueMember</c> / <c>SelectedValue</c> → <see cref="ValueMemberPath"/> / <see cref="SelectedValue"/>。</description></item>
-    /// <item><description><c>DataMember</c> → 未移植：WPF 的数据源由绑定层解析，控件只面对一个已展平的 <see cref="System.Collections.IEnumerable"/>。</description></item>
+    /// <item><description><c>DataMember</c> → <see cref="DataMember"/>：数据源是 DataSet 时指定表名，取字统一走 <c>FluentListBinding</c>。</description></item>
     /// <item><description><c>GetPreferredSize</c> 里的分段宽度分配（内容驱动 + 余量按比例摊分）→ <see cref="FluentButtonGroupPanel"/>。</description></item>
     /// <item><description>悬停 / 按下 / 焦点高亮 → 交给 <see cref="FluentButtonGroupItem"/>（一枚 <see cref="ToggleButton"/>）的原生状态机，不再手画。</description></item>
     /// </list>
@@ -248,6 +248,71 @@ namespace WpfUi.Common.Controls
         {
             get { return (string)GetValue(ValueMemberPathProperty); }
             set { SetValue(ValueMemberPathProperty, value); }
+        }
+
+        private object _rawDataSource;
+        private string _dataMember = string.Empty;
+
+        /// <summary>
+        /// 蓝本的 <c>DataSource</c>：普通集合直接转交 WPF 的 <see cref="ItemsControl.ItemsSource"/>，
+        /// DataTable / DataSet（配合 <see cref="DataMember"/>）按蓝本语义展平。主用法仍是 <c>ItemsSource</c>，此处是兼容别名。
+        /// </summary>
+        [Category("Data")]
+        [DefaultValue(null)]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public object DataSource
+        {
+            get { return _rawDataSource; }
+            set
+            {
+                if (!Equals(_rawDataSource, value))
+                {
+                    _rawDataSource = value;
+                    ItemsSource = FluentListBinding.Resolve(_rawDataSource, _dataMember);
+                }
+            }
+        }
+
+        /// <summary>数据源是 DataSet 时要用的表名，对应蓝本的 <c>DataMember</c>。</summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string DataMember
+        {
+            get { return _dataMember; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_dataMember != next)
+                {
+                    _dataMember = next;
+                    ItemsSource = FluentListBinding.Resolve(_rawDataSource, _dataMember);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 段文字的成员名，对应蓝本的 <c>DisplayMember</c>；底层即 WPF 原生的
+        /// <see cref="ItemsControl.DisplayMemberPath"/>（优先级低于 <see cref="TextSelector"/>）。
+        /// </summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        public string DisplayMember
+        {
+            get { return DisplayMemberPath ?? string.Empty; }
+            set { DisplayMemberPath = value ?? string.Empty; }
+        }
+
+        /// <summary>
+        /// 选中段取值的成员名，对应蓝本的 <c>ValueMember</c>；底层即本库的 <see cref="ValueMemberPath"/>
+        /// （WPF 原生的 <c>SelectedValuePath</c> 在这里不适用，本控件自己维护 <see cref="SelectedValue"/>）。
+        /// </summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        public string ValueMember
+        {
+            get { return ValueMemberPath; }
+            set { ValueMemberPath = value ?? string.Empty; }
         }
 
         /// <summary>
@@ -706,25 +771,7 @@ namespace WpfUi.Common.Controls
                 return item;
             }
 
-            object current = item;
-            string[] segments = path.Split('.');
-            for (int i = 0; i < segments.Length && current != null; i++)
-            {
-                current = ReadProperty(current, segments[i]);
-            }
-
-            return current;
-        }
-
-        private static object ReadProperty(object source, string name)
-        {
-            System.Reflection.PropertyInfo property = source.GetType().GetProperty(name);
-            if (property == null || !property.CanRead)
-            {
-                return null;
-            }
-
-            return property.GetValue(source, null);
+            return FluentListBinding.ReadValue(item, path);
         }
 
         private void SyncContainers()

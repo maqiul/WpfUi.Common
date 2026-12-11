@@ -31,6 +31,20 @@ namespace WpfUi.Common.Controls
             ApplicationThemeManager.EnsureInstalled(this);
         }
 
+        /// <summary>
+        /// 是否启用三态，命名对齐蓝本的 <c>ThreeState</c>；底层即 WPF 原生的
+        /// <see cref="ToggleButton.IsThreeState"/>（主用法仍是原生名，此属性为蓝本兼容别名）。
+        /// 三态值本身蓝本用 <c>CheckState</c> 枚举，WPF 统一由 <see cref="ToggleButton.IsChecked"/> 的 <c>bool?</c> 表达。
+        /// </summary>
+        [Category("Fluent UI")]
+        [DefaultValue(false)]
+        [Description("是否启用三态，等价于 IsThreeState。")]
+        public bool ThreeState
+        {
+            get { return IsThreeState; }
+            set { IsThreeState = value; }
+        }
+
         /// <summary>勾选态变化后触发，命名对齐 WinformUi 的 <c>CheckedChanged</c>。</summary>
         [Category("Fluent UI")]
         [Description("勾选态变化后触发。")]

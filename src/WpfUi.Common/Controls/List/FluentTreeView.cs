@@ -154,6 +154,57 @@ namespace WpfUi.Common.Controls
         }
 
         /// <summary>
+        /// 根节点集合，命名对齐 WinformUi 的 <c>RootNodes</c>。
+        /// 就是 WPF 的 <see cref="ItemsControl.Items"/>（同一个实例，不是快照），蓝本代码里的
+        /// <c>treeView.RootNodes.Add(node)</c> 可以原样搬过来。
+        /// </summary>
+        [Browsable(false)]
+        [Description("根节点集合，等价于 Items。")]
+        public ItemCollection RootNodes
+        {
+            get { return Items; }
+        }
+
+        /// <summary>
+        /// 蓝本的 <c>Rebuild()</c>：把数据树重新灌进条目容器。
+        /// WPF 侧 <see cref="FluentTreeNode"/> 自带属性通知、<see cref="FluentTreeNode.Nodes"/> 是可通知集合，
+        /// 正常改数据不需要调用；只有在换绑了不支持通知的数据源、或复用同一批对象改完内容界面没跟上时兜底。
+        /// 调用后按对象引用还原选中项，不会像重新赋值 <see cref="ItemsControl.ItemsSource"/> 那样丢掉选择。
+        /// </summary>
+        public void Rebuild()
+        {
+            FluentTreeNode selected = SelectedNode;
+
+            if (ItemsSource != null)
+            {
+                var source = ItemsSource;
+                ItemsSource = null;
+                ItemsSource = source;
+            }
+            else
+            {
+                var snapshot = new System.Collections.Generic.List<object>();
+                for (int i = 0; i < Items.Count; i++)
+                {
+                    snapshot.Add(Items[i]);
+                }
+
+                Items.Clear();
+                for (int i = 0; i < snapshot.Count; i++)
+                {
+                    Items.Add(snapshot[i]);
+                }
+            }
+
+            PulseLayout();
+
+            if (selected != null)
+            {
+                SelectNode(selected);
+            }
+        }
+
+        /// <summary>
         /// 展开一层后需要再走一次排版，子容器才会被生成。<see cref="UIElement.UpdateLayout" /> 只在
         /// 元素已接到呈现源（窗口已 Show）时起作用，未显示的宿主里得自己按现有尺寸补排一次。
         /// </summary>

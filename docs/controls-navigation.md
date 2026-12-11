@@ -17,7 +17,7 @@
 | 选项卡样式 | `src\WpfUi.Common\Themes\Controls\FluentTab.xaml` |
 | 面包屑样式 | `src\WpfUi.Common\Themes\Controls\FluentMisc.xaml` |
 
-与蓝本（WinformUi）的结构差异先说明清楚：蓝本的 `FluentNavigationView` 用 `MenuItems`/`FooterMenuItems` 两个 `List<NavigationViewItem>` 自绘菜单；WPF 版改名 `Items`/`FooterItems`，且导航项本身是 `ContentControl`，可以直接写在 XAML 里。蓝本的 `FluentTabPage` 在 WPF 版不存在——页签就是 `FluentTabItem`/`FluentTabViewItem`，内容走 `ContentControl.Content`。
+与蓝本（WinformUi）的结构差异先说明清楚：蓝本的 `FluentNavigationView` 用 `MenuItems`/`FooterMenuItems` 两个 `List<NavigationViewItem>` 自绘菜单；WPF 版改名 `Items`/`FooterItems`，且导航项本身是 `ContentControl`，可以直接写在 XAML 里。蓝本的 `FluentTabPage` 在 WPF 版不存在——页签就是 `FluentTabItem`/`FluentTabViewItem`，内容走 `ContentControl.Content`。页签集合则保留了蓝本的命名：`FluentTabControl.TabPages` 与 `FluentTabView.Pages` 都是 `Items` 本身的别名。
 
 ## FluentNavigationView
 
@@ -188,6 +188,7 @@ private void HookNavigation()
 | --- | --- | --- | --- |
 | TabHeight | double | 36（`DefaultTabHeight`） | 单个表头高度。`AffectsMeasure`；带强制回调，小于 24 一律按 24 生效。变化时下发给每个 `FluentTabItem` 的只读属性 `StripHeight`，`ItemsSource` 变更后也会重跑一遍。 |
 | DefaultTabHeight | const double | 36 | 默认表头高的公开常量。 |
+| TabPages | ItemCollection | — | 页签集合，蓝本命名的别名：返回的就是 WPF 的 `Items` 本身（同一实例，不是快照），蓝本的 `tabControl.TabPages.Add(page)` 可直接写成 `tabControl.TabPages.Add(new FluentTabItem(...))`。`[Browsable(false)]`；主用法仍是原生 `Items`。 |
 
 继承 `TabControl` 的常用公开属性都可用：`Items`、`ItemsSource`、`SelectedItem`、`SelectedIndex`、`DisplayMemberPath`、`ContentTemplate`、`TabStripPlacement`（样式对 `Top`/`Bottom` 都有触发器，把 `Bottom` 设为行序互换，页签本身不重画）、`Padding`、`Background`、`BorderBrush`。样式预设 `Background = SolidBackgroundFillTertiaryBrush`、`BorderBrush = CardStrokeDefaultBrush`、表头面板为 `TabPanel`（放不下自动换行）。
 
@@ -240,6 +241,7 @@ private void BuildTabs()
 ### 备注
 
 - 页签容器由 `GetContainerForItemOverride` 生成为 `FluentTabItem`，因此把任意对象放进 `Items` 也能得到带图标的 Fluent 表头。
+- 加页与选中的分工：直接往 `Items`/`TabPages` 里放页签不会碰选中项（空集合加完仍是 `SelectedIndex = -1`，首页不显示），只有 `AddTab(text, content)` 会在"此前没有选中项"时把索引置 0。要蓝本那种"加完即选中"的行为就走 `AddTab`，这与蓝本一致。
 - 内容面板带 1px 描边与 `ControlCornerRadius` 圆角；`Items` 为空时整个内容面板折叠；控件禁用时整体不透明度 0.6。
 - 表头高只影响容器 `FluentTabItem`，若你自己换模板，请把 `Height` 绑定到 `StripHeight`。
 
@@ -271,6 +273,8 @@ private void BuildTabs()
 | CanReorderTabs | bool | true | 是否允许按住表头左右拖动换序。 |
 | CanCloseTabs | bool | true | 页签默认关闭策略。变化时把值下发给每个**没有被用户显式设过** `IsClosable` 的 `FluentTabViewItem`；`Items` 变化后也会重跑一遍（XAML 页签是整批进集合的）。 |
 | SelectedTab | FluentTabViewItem | 无选中时为 null | 普通 CLR 属性（`[Browsable(false)]`），读写都转接到 `SelectedItem`。 |
+| SelectedPage | FluentTabViewItem | 无选中时为 null | 蓝本命名的别名（蓝本管页签叫 `FluentTabViewPage`），读写都转接 `SelectedTab`，两者始终是同一个页签；可写，赋 null 即清空选中。`[Browsable(false)]`；主用法仍是 `SelectedTab`/`SelectedItem`。 |
+| Pages | ItemCollection | — | 页签集合，蓝本命名的别名：返回的就是 `Items` 本身，可直接枚举与增删。`[Browsable(false)]`；主用法仍是原生 `Items`。 |
 
 继承 `TabHeight`（同样默认 36、下限 24）与 `TabControl` 的全套属性；样式预设 `Background=Transparent`、`BorderBrush=DividerStrokeDefaultBrush`。
 
@@ -286,8 +290,8 @@ private void BuildTabs()
 
 | 类型 | 成员 | 说明 |
 | --- | --- | --- |
-| TabViewTabAddingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，可读可改）、Cancel（继承） | `AddTab(null, title)` 时 `Tab` 初值为 null，视图会自建一个并把标题设为 `title`（`title` 为 null 时用 `"页签 " + (Items.Count + 1)`）。 |
-| TabViewTabClosingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，只读）、Cancel（继承） | 即将关闭的页签。 |
+| TabViewTabAddingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，可读可改）、Page（蓝本命名的别名，与 `Tab` 同一个对象，同样可读可改）、Cancel（继承） | `AddTab(null, title)` 时 `Tab` 初值为 null，视图会自建一个并把标题设为 `title`（`title` 为 null 时用 `"页签 " + (Items.Count + 1)`）。 |
+| TabViewTabClosingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，只读）、Page（蓝本命名的别名，只读，与 `Tab` 同一个对象）、Cancel（继承） | 即将关闭的页签。 |
 
 公开方法：
 
@@ -297,6 +301,8 @@ private void BuildTabs()
 | FluentTabViewItem AddTab(FluentTabViewItem tab, string title) | 先抛 `TabAdding`；被取消返回 null。未指定页签则新建，标题取 `title` 或"页签 N"；指定了页签且 `title` 非空则改写其 `Title`。新页签若未被显式设过 `IsClosable`，套用当前 `CanCloseTabs`。加入后立刻选中，返回实际加入的页签。 |
 | bool CloseTab(FluentTabViewItem tab) | 走 `TabClosing` 后从 `Items` 移除。tab 为 null、不属于本视图、或被取消时返回 false。 |
 | bool CloseSelectedTab() | 关掉 `SelectedTab`。 |
+| void AddPage(FluentTabViewItem page) | 蓝本的 `AddPage(page)`：等价于 `AddPage(page, null)`。 |
+| void AddPage(FluentTabViewItem page, string title) | 蓝本命名的登记入口，**不抛 `TabAdding`**（`AddTab` 才会抛）：`page` 为 null 或已在 `Items` 里时不重复登记；`title` 非空改写其 `Title`，传 null 保留页签自己的。未被显式设过 `IsClosable` 时套用当前 `CanCloseTabs`。此前没有选中项时新页签会被选中（首个页自动选中的蓝本行为），已有选中项则不去抢。 |
 
 ### 示例
 

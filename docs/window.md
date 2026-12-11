@@ -33,6 +33,7 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 | --- | --- | --- | --- |
 | WindowBackdrop | WindowBackdropType | Mica | 系统背景效果类型。`DependencyProperty.Register("WindowBackdrop", …, new PropertyMetadata(WindowBackdropType.Mica, OnWindowBackdropChanged))`;成员上的 `DefaultValueAttribute` 亦为 `Mica`。Windows 10 上申请失败,自动退回纯色背景。句柄已建立(`IsInitialized`)时修改立即重算全部效果。 |
 | CornerPreference | WindowCornerPreference | Default | 窗口圆角偏好,映射到 `DWMWA_WINDOW_CORNER_PREFERENCE`(属性号 33)。改动同样走 `OnWindowBackdropChanged` → `RefreshEffects()`。 |
+| BackdropType | WindowBackdropType | Mica | 蓝本命名的同名别名:蓝本那份窗口控件叫 `BackdropType`,这里读写都转接 `WindowBackdrop`,两者始终同一个值。普通 CLR 属性(不是依赖属性,没有 `BackdropTypeProperty`),带 `[Category("Fluent UI")]` 与 `[Description(...)]`、`[DefaultValue(Mica)]`;主用法仍是 `WindowBackdrop`。 |
 | ExtendsContentIntoTitleBar | bool | false | 把内容延伸到标题栏区域:启用后挂 `WindowChrome`,由 `FluentTitleBar` 承担标题栏绘制,系统背景才可能铺满客户区。改动回调 `OnExtendsContentIntoTitleBarChanged` 先 `ApplyChrome()` 再(已初始化时)`RefreshEffects()`。 |
 | UseDarkTitleBar | bool? | null | 是否强制深色标题栏(`DWMWA_USE_IMMERSIVE_DARK_MODE`)。`null` 表示跟随应用主题,取值为 `UseDarkTitleBar ?? ApplicationThemeManager.EffectiveTheme == ApplicationTheme.Dark`。 |
 | CaptionColor | Color? | null | 系统标题栏区域配色(`DWMWA_CAPTION_COLOR`,属性号 35)。`null` = 系统默认;`A == 0` 的颜色 = `DWMWA_COLOR_NONE`;其余按 `0x00BBGGRR` 下发。 |

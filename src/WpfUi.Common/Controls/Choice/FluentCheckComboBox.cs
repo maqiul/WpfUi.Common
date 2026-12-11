@@ -189,6 +189,71 @@ namespace WpfUi.Common.Controls
             set { SetValue(ValueMemberPathProperty, value ?? string.Empty); }
         }
 
+        private object _rawDataSource;
+        private string _dataMember = string.Empty;
+
+        /// <summary>
+        /// 蓝本的 <c>DataSource</c>：普通集合直接转交 WPF 的 <see cref="ItemsControl.ItemsSource"/>，
+        /// DataTable / DataSet（配合 <see cref="DataMember"/>）按蓝本语义展平。主用法仍是 <c>ItemsSource</c>，此处是兼容别名。
+        /// </summary>
+        [Category("Data")]
+        [DefaultValue(null)]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public object DataSource
+        {
+            get { return _rawDataSource; }
+            set
+            {
+                if (!Equals(_rawDataSource, value))
+                {
+                    _rawDataSource = value;
+                    ItemsSource = FluentListBinding.Resolve(_rawDataSource, _dataMember);
+                }
+            }
+        }
+
+        /// <summary>数据源是 DataSet 时要用的表名，对应蓝本的 <c>DataMember</c>。</summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        [RefreshProperties(RefreshProperties.Repaint)]
+        public string DataMember
+        {
+            get { return _dataMember; }
+            set
+            {
+                string next = value ?? string.Empty;
+                if (_dataMember != next)
+                {
+                    _dataMember = next;
+                    ItemsSource = FluentListBinding.Resolve(_rawDataSource, _dataMember);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 显示文字的成员名，对应蓝本的 <c>DisplayMember</c>；底层即 WPF 原生的
+        /// <see cref="ItemsControl.DisplayMemberPath"/>（优先级低于 <see cref="TextSelector"/>）。
+        /// </summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        public string DisplayMember
+        {
+            get { return DisplayMemberPath ?? string.Empty; }
+            set { DisplayMemberPath = value ?? string.Empty; }
+        }
+
+        /// <summary>
+        /// 勾选项取值的成员名，对应蓝本的 <c>ValueMember</c>；底层即本库的 <see cref="ValueMemberPath"/>
+        /// （WPF 原生的 <c>SelectedValuePath</c> 在这里不适用，勾选是多值的）。
+        /// </summary>
+        [Category("Data")]
+        [DefaultValue("")]
+        public string ValueMember
+        {
+            get { return ValueMemberPath; }
+            set { ValueMemberPath = value ?? string.Empty; }
+        }
+
         /// <summary>代码侧的文字选择器，对应蓝本的 <c>TextSelector</c>；置非空即覆盖 <see cref="ItemsControl.DisplayMemberPath"/> 的取字方式。</summary>
         [Category("Fluent UI")]
         [Description("条目文字的委托选择器。")]
@@ -383,7 +448,7 @@ namespace WpfUi.Common.Controls
             string path = DisplayMemberPath;
             if (item != null && !string.IsNullOrEmpty(path))
             {
-                object value = ReadPath(item, path);
+                object value = FluentListBinding.ReadValue(item, path);
                 return value == null ? string.Empty : value.ToString();
             }
 
@@ -642,25 +707,7 @@ namespace WpfUi.Common.Controls
                 return item;
             }
 
-            return ReadPath(item, path);
-        }
-
-        private static object ReadPath(object source, string path)
-        {
-            object current = source;
-            string[] segments = path.Split('.');
-            for (int i = 0; i < segments.Length && current != null; i++)
-            {
-                System.Reflection.PropertyInfo property = current.GetType().GetProperty(segments[i]);
-                if (property == null || !property.CanRead)
-                {
-                    return null;
-                }
-
-                current = property.GetValue(current, null);
-            }
-
-            return current;
+            return FluentListBinding.ReadValue(item, path);
         }
 
         private static object CoerceMaxDropDownHeight(DependencyObject d, object baseValue)

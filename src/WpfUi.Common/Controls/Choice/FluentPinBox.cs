@@ -114,6 +114,18 @@ namespace WpfUi.Common.Controls
             get { return !IsPasswordRevealed; }
         }
 
+        /// <summary>
+        /// 已输入的码值，命名对齐蓝本重写的 <c>Text</c>（WinForms 里码值就是控件文本）；
+        /// 底层即 <see cref="FluentPasswordBox.Password"/>，打码与否不影响取值。
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string Text
+        {
+            get { return Password ?? string.Empty; }
+            set { Password = value ?? string.Empty; }
+        }
+
         /// <summary>切换「钉住明文」状态，等价于蓝本点一下眼睛按钮。</summary>
         public void TogglePinned()
         {

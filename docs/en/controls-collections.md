@@ -16,13 +16,15 @@ This library is a WPF control library. The blueprint's (WinformUi) WinForms bind
 
 | Blueprint spelling | Native WPF entry point | Which controls in this chapter use the native route |
 | --- | --- | --- |
-| `DataSource` | `ItemsSource` (`ItemsControl.ItemsSourceProperty`) | FluentListBox / FluentCheckedListBox / FluentListView / FluentTreeView / FluentDataGrid / FluentGridView (plus an alias) |
-| `DisplayMember` | `DisplayMemberPath` + `ItemTemplate` | Same as above (FluentGridView is the exception, see its section) |
+| `DataSource` | `ItemsSource` (`ItemsControl.ItemsSourceProperty`) | FluentCheckedListBox / FluentListView / FluentTreeView / FluentDataGrid use the native route; FluentListBox and FluentGridView additionally keep an alias of the same name |
+| `DisplayMember` | `DisplayMemberPath` + `ItemTemplate` | Same as above (FluentListBox offers an alias; FluentGridView is the exception, see its section) |
 | `ValueMember` | `SelectedValuePath` (together with `SelectedValue`) | Same as above |
-| `Items` with direct Add | `Items` collection entries / XAML implicit collection | All |
-| `DataMember` | Expanded at the binding layer (`DataView` / `Binding Source`) | No control in this chapter keeps this alias |
+| `Items` with direct Add | `Items` collection entries / XAML implicit collection | All; FluentTreeView adds the same-named `RootNodes` and FluentTransfer the same-named `Items` alias |
+| `DataMember` | Expanded at the binding layer (`DataView` / `Binding Source`) | FluentListBox / FluentGridView keep the same-named alias, every other control goes through the binding layer |
 
-After checking against the source line by line, **`FluentGridView` is the only control in this chapter that keeps the blueprint's same-named aliases** `DataSource` / `DisplayMember` / `ValueMember` (plus `TextSelector` / `IconSelector`), and it explicitly **does not port `DataMember`**; `FluentTransfer` maps `SourceItems` / `TargetItems` (`IList`) onto the blueprint's `Items` / `TargetItems`; every other control goes through native `ItemsSource` / `ItemTemplate` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` and has no alias fields. The control that does carry the full `DataMember` set is `FluentDropDownList`, covered in another chapter.
+Checked against the source line by line, the controls in this chapter that keep blueprint-named binding aliases are: `FluentListBox` (`DataSource` / `DataMember` / `DisplayMember` / `ValueMember` / `MultiSelect` / `SelectedIndices` / `TextSelector` / `GetItemText`, inherited wholesale by the derived `FluentCheckedListBox`) and `FluentGridView` (`DataSource` / `DataMember` / `DisplayMember` / `ValueMember` / `TextSelector` / `IconSelector`); `FluentListView` offers the blueprint's shortcut multi-column entry through `DetailsView` / `Columns` / `SubItemSelector`; `FluentTreeView` adds `RootNodes` / `Rebuild()`; `FluentTransfer` maps `SourceItems` / `TargetItems` (`IList`) onto the blueprint's `Items` / `TargetItems` and additionally exposes `Items` as an alias that forwards straight to `SourceItems`. **The native spelling remains the primary usage**; the aliases exist so blueprint code can be ported as-is. Every other control goes through native `ItemsSource` / `ItemTemplate` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` and has no alias fields. The control that does carry the full `DataMember` set is `FluentDropDownList`, covered in another chapter.
+
+The alias resolution logic lives in one internal helper, `FluentListBinding` (`Controls/ListBinding.cs`): `DataSource` accepts a plain `IEnumerable`, an `IListSource`, and a reflection-expanded `DataTable` / `DataSet` plus `DataMember` (reading `Tables[name].DefaultView`); when none of those paths yield a collection the source is treated as absent. Reading a value first reflects the CLR property and falls back to `TypeDescriptor`, so dynamic columns such as `DataRowView` resolve too. This library **does not reference the `System.Data` assembly**, so DataTable / DataSet are handled entirely through reflection. Note also that a `DataSet` is itself an `IEnumerable`: without a `DataMember` it enumerates **tables**, not rows, which matches the blueprint.
 
 ## FluentListBox
 
@@ -30,7 +32,7 @@ A Fluent list box derived from the native `ListBox`: 32 DIP item row height, a 3
 
 ### Properties
 
-The class adds only two dependency properties; everything else (`Items` / `ItemsSource` / `ItemTemplate` / `ItemContainerStyle` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` / `SelectedItems` / `SelectedIndex` / `SelectionMode` / `ScrollViewer.CanContentScroll`, and so on) is inherited from the native `ListBox` and `ItemsControl`.
+The class adds only two dependency properties, `CornerRadius` and `ItemHeight`, plus a set of blueprint-named binding aliases (the last rows of the table below); everything else (`Items` / `ItemsSource` / `ItemTemplate` / `ItemContainerStyle` / `DisplayMemberPath` / `SelectedValuePath` / `SelectedItem` / `SelectedItems` / `SelectedIndex` / `SelectionMode` / `ScrollViewer.CanContentScroll`, and so on) is inherited from the native `ListBox` and `ItemsControl`.
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -38,6 +40,13 @@ The class adds only two dependency properties; everything else (`Items` / `Items
 | ItemHeight | double | `32.0` | Height of a single item row; the item container style reads the value through `MinHeight` + `RelativeSource AncestorType={x:Type ListBox}`, and derived controls may change the default. |
 | ItemsSource | IEnumerable | null (inherited) | Data-source binding entry point, equivalent to the blueprint `DataSource`; `ItemTemplate` or `DisplayMemberPath` decides the text of each row. |
 | SelectionMode | SelectionMode | native default `Extended` | Use `Single` for single selection, keep `Extended` for Ctrl/Shift multi-selection, use `Multiple` for checkbox-style multi-selection. |
+| DataSource | object | null (plain CLR property) | Alias for the blueprint `DataSource`: the assigned value is flattened through `FluentListBinding` and written to `ItemsSource`; the **getter returns the original object you assigned**, not the resolved collection. Accepts `IEnumerable` / `IListSource` / DataTable / DataSet (with `DataMember`). When no collection can be resolved it is treated as "no data source" (`ItemsSource` is left empty) rather than throwing the way `FluentGridView` does. `ItemsSource` is still the primary usage. |
+| DataMember | string | `string.Empty` | The blueprint property of the same name: the table to use when the source is a `DataSet`, reading `Tables[name].DefaultView`; a missing table name counts as a miss, exactly as in the blueprint. Changing the name reparses the `DataSource`. |
+| DisplayMember | string | `string.Empty` | Alias for the blueprint `DisplayMember`; reads and writes straight through to native `DisplayMemberPath` (the native name is still the primary usage). |
+| ValueMember | string | `string.Empty` | Alias for the blueprint `ValueMember`; reads and writes straight through to native `Selector.SelectedValuePath`, paired with the native `SelectedValue`. |
+| MultiSelect | bool | `[DefaultValue(false)]`, actual read follows `SelectionMode` | Alias for the blueprint `MultiSelect`, mapped onto native `SelectionMode`: writing `false` means `Single` and writing `true` means `Multiple`; reads test `SelectionMode != Single`, so the native default `Extended` also reads back `true`. |
+| SelectedIndices | IEnumerable&lt;int&gt; | read-only, `[Browsable(false)]` | The blueprint property of the same name: every read **walks `Items` on the spot** and compares against `SelectedItems` to produce the index list (under WPF the selection lives in `SelectedItems` and the class keeps no second copy), so a multi-selection change is visible immediately; at most one entry in single-selection mode. |
+| TextSelector | Func&lt;object, string&gt; | null, `[Browsable(false)]` | The blueprint delegate of the same name: once set, code produces the row text, written directly into the item container as it is prepared; swapping the delegate repaints already generated containers and clearing it restores the item itself as the content. Precedence matches the blueprint: an explicit `ItemTemplate` / `ItemTemplateSelector` &gt; `TextSelector` &gt; `DisplayMemberPath` &gt; `ToString()`, meaning the delegate does not take part in rendering when the user supplies a template. |
 
 ### Events
 
@@ -46,6 +55,12 @@ The class adds no events; selection and clicking use the native routed/CLR event
 | Event | Signature | Description |
 | --- | --- | --- |
 | SelectionChanged | `EventHandler<System.Windows.Controls.SelectionChangedEventArgs>` | Provided by `Selector`; fires for mouse selection, keyboard navigation and code assignment alike. The equivalent of the blueprint's `SelectedIndexChanged`. |
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| GetItemText | `string GetItemText(object item)` | The blueprint method of the same name: caption precedence `TextSelector` → the `DisplayMemberPath` (dotted path, CLR properties through reflection first with `TypeDescriptor` as fallback) → `ToString()`; a null `item` or a null result always yields an empty string. Note this method **looks only at the delegate and the path**, so even with an `ItemTemplate` attached (in which case rendering ignores the delegate) it still computes from `TextSelector`, which makes it suitable for "copy the text" style scenarios. |
 
 ### Examples
 
@@ -124,7 +139,8 @@ public sealed class ListDemoPanel : StackPanel
 
 - The horizontal row padding and text indentation (`Margin="12,4,8,4"`) and the indicator bar size all live in the style; to change the appearance, prefer replacing `ItemContainerStyle` or the whole `Template`. The shell template is `FluentListShellTemplate` and the item style is `FluentListBoxItemStyle`.
 - Virtualization follows the native `VirtualizingStackPanel` (`ScrollViewer.CanContentScroll="True"` in the style), so only visible containers are generated for large data sets.
-- Item text falls back to `ToString()` by default; for anything custom use `DisplayMemberPath`, `ItemTemplate` or `ItemTemplateSelector` — the class has no delegate property such as `TextSelector`.
+- Item text falls back to `ToString()` by default; to read a member use `DisplayMemberPath` (or the alias `DisplayMember`), to compute it per item use `TextSelector`, to build the row yourself use `ItemTemplate` / `ItemTemplateSelector`. The precedence of the four is in the table above: templates win, and `TextSelector` only rewrites the row content when no template of your own is present.
+- `DataSource` / `DataMember` are flattened by `FluentListBinding` through reflection, since this library does not reference `System.Data`; a `DataSet` without a `DataMember` enumerates tables rather than rows (as in the blueprint). Only a changed `DataSource` or `DataMember` reattaches `ItemsSource`, and assigning an equal object (`Equals`) does not reparse.
 - The disabled state is handled centrally by template triggers, which switch to a `ControlFillDisabled` background and `TextFillDisabled` foreground.
 
 ## FluentCheckedListBox
@@ -223,6 +239,9 @@ A Fluent list view: derived from the native `ListView`, it presents columns when
 | ItemHeight | double | `32.0` | Single-row height; this class adds a change callback to the DP. **As long as the row height was never changed by hand**, attaching a `GridView` switches it to 30 and removing it switches it back to 32; once an external value has been assigned it counts as user intent and never follows `View` changes again. |
 | View | GridView | `null` (DP metadata overridden to null with a callback) | Column view; after assignment `FluentGridViewHeaderStyle` is applied to `GridView.ColumnHeaderContainerStyle` automatically (unless the user set that style explicitly). |
 | ItemsSource / DisplayMemberPath / ItemTemplate | inherited | same as native | Column cells are described by `GridViewColumn.DisplayMemberBinding` or `CellTemplate`. |
+| DetailsView | bool | `false` (DP) | The blueprint's multi-column switch of the same name: when set to `true` and `Columns` holds titles, a `GridView` built from those titles is generated and attached to `View` automatically (header 30 tall, and the row height follows to 30, the same sizes as the blueprint's `DetailsView`); setting it back to `false`, or clearing the titles, detaches that generated view. |
+| Columns | Collection&lt;string&gt; | empty collection created in the constructor | Where the blueprint's `Columns` (a `List<string>` there) lands: titles only, and adding, removing or replacing one rebuilds the multi-column view; the property itself is read-only, so XAML uses property-element syntax to add titles to it. For bindings and widths keep using native `GridViewColumn`. |
+| SubItemSelector | Func&lt;object, string[]&gt; | null (DP) | The blueprint delegate of the same name: given a row it returns the array of cell texts aligned with `Columns`, and column n of the generated view takes array element n (out of range or a null array yields an empty string). Left unset the cell falls back to the item's own text: `DisplayMemberPath` when present, otherwise `ToString()`, exactly like the blueprint. |
 
 ### Events
 
@@ -263,6 +282,9 @@ view.SelectionChanged += OnViewSelectionChanged;
 - The shell template `FluentListViewShellTemplate` docks the header to the top with a `DockPanel`: the header's `HeaderScroll` and the content's `ListScroll` are two `FluentScrollViewer` instances, and code forwards the horizontal offset to the header in `ListScroll.ScrollChanged` so columns and cells stay aligned left to right; when `View` is null the whole header collapses.
 - With `GridView` columns present, row content goes through `GridViewRowPresenter`; without columns it falls back to a `ContentPresenter` (switched by a `GridView.ColumnCollection` trigger in the template).
 - The header style key is `FluentGridViewHeaderStyle`; the control looks it up with `TryFindResource` and, when it is missing, keeps the `GridView` default header instead of throwing.
+- `DetailsView` + `Columns` + `SubItemSelector` is a **convenience entry** for porting blueprint code: it supplies titles only, never a `DisplayMemberBinding`, and splits the visible width the way the blueprint's `ColumnWidths()` does — `(ActualWidth − 8) / column count`, floored at 40 and recomputed whenever the control is resized. The width has to be set explicitly: cell text only gets a size once the binding produces it, so letting `GridView` auto-measure yields columns as narrow as their headers and truncates the text. For real table features such as widths, sorting or template columns, keep writing `View = new GridView { Columns = { new GridViewColumn(...) } }` (see the examples above).
+- Detaching only removes the view the class generated itself (it remembers the instance and compares with `ReferenceEquals`), so a `View` you set by hand is never nulled out by `DetailsView`; conversely, editing `Columns` while `DetailsView` is `true` regenerates and **overwrites** the current `View`, including a hand-written one, so the two styles should not be mixed.
+- With `DetailsView = true` but no entries in `Columns`, no header is produced and no view is attached (the same condition as the blueprint's `HasHeader`); the control stays in its plain list row style.
 
 ## FluentTreeView
 
@@ -275,6 +297,7 @@ A Fluent tree view: derived from the native `TreeView`, with 30 DIP rows, 18 DIP
 | CornerRadius | CornerRadius | `4` | Shell corner radius. |
 | ItemHeight | double | `30.0` | Height of a single node row; the `TreeViewItem` style reads it through an `AncestorType={x:Type TreeView}` binding. |
 | Items / ItemsSource | inherited | — | The blueprint's `RootNodes` is simply putting `FluentTreeNode` instances into `Items` / `ItemsSource` here. |
+| RootNodes | ItemCollection | same object as `Items` (read-only, `[Browsable(false)]`) | The same-named alias for the blueprint's `RootNodes`: it returns `ItemsControl.Items` **itself**, the very same instance rather than a snapshot, so `Items.Add` and `RootNodes.Add` are exactly equivalent and blueprint code such as `treeView.RootNodes.Add(node)` ports over unchanged. The native `Items` remains the primary spelling, and XAML implicit collections still write `Items`. |
 | ItemTemplate | DataTemplate | built-in hierarchical template preset in the constructor | Template content is a horizontal `StackPanel` of "icon + text", with child levels bound to `FluentTreeNode.Nodes`; assigning another `ItemTemplate` / `ItemTemplateSelector` in XAML or code overrides it. |
 | SelectedNode | FluentTreeNode | null | The typed selected node, matching the blueprint property of the same name (`[Browsable(false)]`, hidden from the designer). On read, `SelectedItem` is normalised into node data: with data binding `SelectedItem` already *is* a `FluentTreeNode`, and when a raw `TreeViewItem` was put into `Items` its `DataContext` is used. On **write** the node is located in the data tree, every ancestor container is expanded, and the node is selected; it is a no-op when the node is not in the tree or its container cannot be generated, and assigning null clears the selection. |
 
@@ -291,7 +314,8 @@ Selection changes are available both through the native `Selector.SelectionChang
 
 | Method | Description |
 | --- | --- |
-| void SelectNode(FluentTreeNode node) | Selects a node: the path from the root to that node is located in the data tree first, then each level's container is retrieved (generating it with an extra layout pass when needed) and expanded, and finally the last container is marked selected. Passing null clears the current selection. Equivalent to assigning `SelectedNode`.
+| void SelectNode(FluentTreeNode node) | Selects a node: the path from the root to that node is located in the data tree first, then each level's container is retrieved (generating it with an extra layout pass when needed) and expanded, and finally the last container is marked selected. Passing null clears the current selection. Equivalent to assigning `SelectedNode`. |
+| void Rebuild() | The blueprint method of the same name: it refills the item containers from the data tree, by detaching and reattaching `ItemsSource` when one is set, or otherwise clearing `Items` and re-adding its current contents, followed by one layout pass. Under WPF `FluentTreeNode` raises property notifications and `Nodes` is a notifying collection, so **normal data edits never need this call**; it is only a fallback after rebinding a data source that does not notify, or when the same objects were mutated and the UI has not caught up. Afterwards the previously selected node is restored **by object reference** (through `SelectNode`, which expands its ancestor chain), so unlike reassigning `ItemsSource` it does not lose the selection. |
 
 ### Examples
 
@@ -424,7 +448,8 @@ A Fluent tile grid: derived from `ListBox` with a `WrapPanel` panel, rounded til
 | IconSelector | Func&lt;object, SymbolRegular&gt; | null | Delegate producing the tile icon; when it returns `SymbolRegular.Empty` the row is collapsed and not drawn. |
 | DisplayMember | string | `string.Empty` | Property path for the caption (dotted paths supported, read through internal reflection). **Does not use native `DisplayMemberPath`**, to avoid conflicting with the custom tile template. |
 | ValueMember | string | `string.Empty` | Property path for the value; assignment writes straight through to native `Selector.SelectedValuePath`; `SelectedValue` comes from the native `Selector`. |
-| DataSource | object | null (getter returns `ItemsSource`) | Alias for the blueprint `DataSource`: assigning an `IEnumerable` or null writes `ItemsSource`; assigning any other type throws `InvalidOperationException`. `Browsable(false)`. |
+| DataSource | object | null (the getter returns the **object you assigned**) | Alias for the blueprint `DataSource`: a plain collection is handed to `ItemsSource`, DataTable / DataSet are flattened through reflection together with `DataMember`; when a value was assigned but no collection can be resolved it throws `InvalidOperationException` the way the blueprint does (the message tells you to use `ItemsSource` directly under WPF), while assigning null simply clears the source. `Browsable(false)`. |
+| DataMember | string | `string.Empty` (CLR property) | The blueprint property of the same name, which this class previously lacked and now has: the table to use when the source is a `DataSet`, reading `Tables[name].DefaultView`. Changing the name reparses the `DataSource`, and an unresolvable result throws `InvalidOperationException` as well. |
 | ComputedTileWidth | double | `88.0`, read-only | Actual width of each tile under the current layout, consumed by the item container style. |
 | ComputedTileHeight | double | `88.0`, read-only | Actual tile height. |
 | ComputedTileMargin | Thickness | `3` (that is, `Spacing / 2`), read-only | Outer margin around each tile. |
@@ -494,7 +519,8 @@ The override point `protected virtual void PaintTile(DrawingContext drawingConte
 - Styles: shell `FluentGridViewShellTemplate` (pixel scrolling, `ScrollViewer.CanContentScroll="False"`), item `FluentGridViewItemStyle`, plus a second implicit style so containers written into XAML by hand also get one. The selected state is a 2-wide accent stroke plus a `ControlFillSecondary` background.
 - The `WrapPanel` panel **does not virtualize items**, which is more expensive than the list family on extreme data sizes; this is the main difference from the blueprint, which only paints visible rows.
 - Metrics are recomputed on `SizeChanged`, on `ItemsSource` changes and on theme switches, so `ComputedTileWidth` still reads the default 88 before the first layout.
-- `DataMember` was not ported; expand DataTable/DataSet into a collection at the binding layer.
+- `DataSource` now **keeps the object you assigned** (the getter no longer reads `ItemsSource` back) and gained the same-named `DataMember`; assigning something that cannot be resolved into a collection throws `InvalidOperationException`, and the message points out that WPF callers should use `ItemsSource` directly. The same-named alias on `FluentListBox` is more forgiving: an unresolvable source just leaves the list empty.
+- The DataTable / DataSet flattening is shared with `FluentListBox` through `FluentListBinding`: this library does not reference `System.Data`, so everything goes through reflection, and `DisplayMember` likewise reads CLR properties by reflection first with `TypeDescriptor` as fallback, which is why dynamic `DataRowView` columns resolve too. A `DataSet` without a `DataMember` enumerates tables rather than rows (as in the blueprint).
 
 ## FluentTreeGrid
 
@@ -592,6 +618,7 @@ A two-list transfer box: derived from `Grid`, consisting of two `FluentListBox` 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | SourceItems | IList | `null` (getter falls back to a built-in empty list) | Entries of the source column (the blueprint's `Items`); the DP is marked `BindsTwoWayByDefault`. Assigning an `IsReadOnly` or fixed-length collection copies it internally into a movable `List<object>`; assigning null returns to the built-in list. |
+| Items | IList | forwards to `SourceItems` | The same-named alias of the blueprint's `Items`: both reads and writes go straight to `SourceItems` (the blueprint's `Items` is the available side, while the selected side keeps the native name `TargetItems`). A plain CLR property, `[Browsable(false)]` and hidden from the designer, so it takes no part in data binding or XAML implicit collections; use `SourceItems` in those two cases. |
 | TargetItems | IList | `null` (as above) | Entries of the target column; behaves like `SourceItems`. |
 | SourceTitle | string | `"Available"` | Source column title, with `" (count)"` appended automatically at draw time; an empty string yields no text at all (no count shown). |
 | TargetTitle | string | `"Selected"` | Target column title, with the same count suffix. |
@@ -661,7 +688,7 @@ private void OnFontsTransferred(object sender, FluentTransferEventArgs e)
 - `SourceItems` / `TargetItems` are **live references**: the buttons add and remove entries in the very list you passed in, not a copy, so your own `List<T>` is modified by a move.
 - The move algorithm is copied from the blueprint: selected items are picked out by index in **descending** order and `Insert(0, item)`-ed one by one at the head of the other side, so a batch keeps its original relative order; "move all" appends in source-column order to the end of the other side.
 - Collection refresh strategy: when the data source implements `INotifyCollectionChanged` (such as `ObservableCollection<T>`) the view refreshes itself; for a plain `List<T>` an in-place add or remove is surfaced by reattaching `ItemsSource` once.
-- Both lists are real `FluentListBox` instances (32 DIP row height, card shell); item text goes through `ToString()` and this control exposes no `TextSelector` / `DisplayMember`. Use one of the list-family controls when each row needs a custom appearance.
+- Both sides are real `FluentListBox` instances (32 DIP row height, card shell), and their caption mechanism is the one the list family uses: an explicit `ItemTemplate` / `ItemTemplateSelector` > `TextSelector` > `DisplayMemberPath` > `ToString()`. This control, however, forwards none of those three entry points to its inner lists, and the two `FluentListBox` instances are not exposed either, so in practice rows still render through the item's `ToString()`; the item-related surface it does expose is `Items` / `SourceItems` / `TargetItems` plus the two titles. Use a standalone list-family control when rows need member- or delegate-based text or a custom appearance.
 - The four middle buttons are `FluentButton`s with the `ControlAppearance.Secondary` appearance, icons `ArrowRight24`, `ArrowStepOver20`, `ArrowLeft24`, `ArrowStepBack20` in that order, `IsTabStop = false`; keyboard focus belongs to the two lists.
 - Title color alternates between `TextFillPrimary` and `TextFillDisabled` with `IsEnabled` and is re-fetched automatically when the theme changes.
 

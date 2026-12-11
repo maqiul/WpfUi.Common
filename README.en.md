@@ -282,7 +282,28 @@ Multi-target builds need the matching .NET SDK versions (`net46` needs the .NET 
   `FluentTabControl.AddTab(text, content)` and `FluentTabItem(text, content)`, and
   `FluentTreeView.SelectedNode` / `SelectedNodeChanged` / `SelectNode` (writable; assignment expands the ancestor chain).
 - Corrected the non-positive total of `FluentProgressButton`: it now falls back to 1 as the blueprint does, instead of 100; the manuals were updated to match.
-- The smoke suite grew to 134 checks.
+- Converged data-source resolution into one internal helper, `FluentListBinding`: `DataSource` / `DataMember` now flatten exactly the way
+  the blueprint does (plain collections, `IListSource`, and `DataTable` / `DataSet` read through reflection as `Tables[name].DefaultView` —
+  this library does not reference `System.Data`), and display text is read first through CLR properties, then through `TypeDescriptor`, so even
+  the dynamic columns of a `DataRowView` resolve. `FluentListBox` / `FluentComboBox` / `FluentCheckComboBox` / `FluentButtonGroup` /
+  `FluentGridView` / `FluentDropDownList` all share that one path.
+- Added the next batch of blueprint member aliases so blueprint code ports across unchanged: `DroppedDown` / `SelectedText` / `OpenDropDown()` /
+  `CloseDropDown()` on `FluentComboBox`, `SelectedIndices` / `MultiSelect` on `FluentListBox`, `RootNodes` / `Rebuild()` on `FluentTreeView`,
+  `TabPages` on `FluentTabControl`, `Pages` / `AddPage()` / `SelectedPage` on `FluentTabView`, `Tags` on `FluentTagContainer`,
+  `ValidateText()` on `FluentMaskedTextBox`, `Select()` / `Clear()` / `SelectionStart` / `SelectionLength` / `SelectedRtf` on `FluentRichTextBox`,
+  `Items` on `FluentAutoSuggestBox`, `ScrollOffset` on `FluentScrollViewer`, `BackdropType` on `FluentWindow`, `Items` on `FluentTransfer`,
+  and `Text` on `FluentPinBox` / `FluentTag` / `FluentShield` plus `ThreeState` on `FluentCheckBox`.
+- Added the blueprint's per-item text hooks: `TextSelector` on `FluentListBox` / `FluentComboBox` (for the combo box, the selection box and the
+  dropdown rows share one code path), and the convenience multi-column entry on `FluentListView` (`DetailsView` / `Columns` / `SubItemSelector`,
+  which builds the `GridView` internally from column titles plus a cell-text delegate; column widths split the visible width the way the
+  blueprint's `ColumnWidths()` does and are recomputed when the control is resized).
+- Reflection against the blueprint leaves member gaps in 16 classes only, and every one of them is WinForms-specific plumbing
+  (`GetPreferredSize` / `SizeToContent` / `AutoSize` / the `CheckState` enum / `System.Drawing.Image` / `ContentPanel` / card colours /
+  `MenuItems` and `FooterMenuItems` / MaskedTextBox pass-throughs / RichTextBox extras / `TaskbarProgress.Form`), recorded per class in the
+  deviation notes of each manual chapter. The blueprint's `FluentToolTip` is a **deliberate** non-port: the look already comes from the implicit
+  `ToolTip` style, and in WPF the three delays are `ToolTipService` attached properties on the owning element, which a subclass cannot read and a
+  style must not set — see the menus chapter.
+- The smoke suite grew to 154 checks.
 
 ### 1.0.0
 

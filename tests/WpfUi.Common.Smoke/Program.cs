@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Windows;
@@ -4177,6 +4177,509 @@ namespace WpfUi.Common.Smoke
                 True(ReferenceEquals(host.Children[0], left) && ReferenceEquals(host.Children[1], right),
                     "UIElement 条目直接进面板，不套 ContentPresenter");
             });
+            Check("下拉框：蓝本的 DroppedDown / OpenDropDown / CloseDropDown / SelectedText", delegate
+            {
+                var combo = new FluentComboBox
+                {
+                    Width = 180,
+                    DisplayMemberPath = "Name",
+                    ItemsSource = new List<ComboCity>
+                    {
+                        new ComboCity { Name = "北京", Code = "BJ" },
+                        new ComboCity { Name = "上海", Code = "SH" }
+                    }
+                };
+                HostShown(combo);
+                combo.UpdateLayout();
+
+                AreEqual(false, combo.DroppedDown, "默认收起");
+                combo.OpenDropDown();
+                AreEqual(true, combo.DroppedDown, "OpenDropDown 之后状态跟随 IsDropDownOpen");
+                combo.CloseDropDown();
+                AreEqual(false, combo.DroppedDown, "CloseDropDown 收起");
+                AreEqual(string.Empty, combo.SelectedText, "未选中时是空串");
+                combo.SelectedIndex = 1;
+                AreEqual("上海", combo.SelectedText, "SelectedText 按 DisplayMemberPath 取显示文字");
+
+                var plain = new FluentComboBox { Width = 140 };
+                plain.Items.Add(new FluentComboBoxItem { Content = "乙" });
+                HostShown(plain);
+                plain.SelectedIndex = 0;
+                AreEqual("乙", plain.SelectedText, "自备容器时取内容文字");
+            });
+
+            Check("列表框：SelectedIndices 按下标给出选中项", delegate
+            {
+                var list = new FluentListBox { Width = 160, Height = 120, SelectionMode = SelectionMode.Multiple };
+                list.Items.Add("甲");
+                list.Items.Add("乙");
+                list.Items.Add("丙");
+                HostShown(list);
+                list.UpdateLayout();
+
+                var picked = new List<int>();
+                foreach (int index in list.SelectedIndices)
+                {
+                    picked.Add(index);
+                }
+                AreEqual(0, picked.Count, "未选中时给出空集合");
+
+                list.SelectedItems.Add("乙");
+                list.SelectedItems.Add("丙");
+                picked.Clear();
+                foreach (int index in list.SelectedIndices)
+                {
+                    picked.Add(index);
+                }
+                AreEqual(2, picked.Count, "多选给出两项");
+                AreEqual(1, picked[0], "按下标升序");
+                AreEqual(2, picked[1], "按下标升序");
+
+                list.SelectedItems.Clear();
+                list.SelectedIndex = 0;
+                picked.Clear();
+                foreach (int index in list.SelectedIndices)
+                {
+                    picked.Add(index);
+                }
+                AreEqual(1, picked.Count, "单选只有一项");
+                AreEqual(0, picked[0], "下标就是选中行");
+            });
+
+            Check("树视图：RootNodes 与 Items 同源，Rebuild 不丢选中", delegate
+            {
+                var leaf = new FluentTreeNode { Text = "孙节点" };
+                var child = new FluentTreeNode { Text = "子节点" };
+                child.Nodes.Add(leaf);
+                var root = new FluentTreeNode { Text = "根节点" };
+                root.Nodes.Add(child);
+
+                var tree = new FluentTreeView();
+                tree.RootNodes.Add(root);
+                True(ReferenceEquals(tree.RootNodes, tree.Items), "RootNodes 就是 Items");
+                HostShown(tree);
+                tree.UpdateLayout();
+
+                tree.SelectedNode = leaf;
+                AreEqual(leaf, tree.SelectedNode, "先把选中放到深层节点");
+
+                tree.Rebuild();
+                AreEqual(leaf, tree.SelectedNode, "Rebuild 之后按对象引用还原选中");
+                AreEqual(1, tree.Items.Count, "条目没被重建弄丢");
+
+                tree.Items.Clear();
+                tree.ItemsSource = new List<FluentTreeNode> { root };
+                tree.Rebuild();
+                AreEqual(1, tree.Items.Count, "换绑数据源时走 ItemsSource 重挂分支");
+                tree.ItemsSource = null;
+            });
+
+            Check("选项卡：TabPages 与 Items 同源，可按蓝本写法直接加页", delegate
+            {
+                var tabs = Host(new FluentTabControl());
+                tabs.TabPages.Add(new FluentTabItem("首页", null));
+                tabs.TabPages.Add(new FluentTabItem("设置", null));
+                True(ReferenceEquals(tabs.TabPages, tabs.Items), "返回的是同一个集合");
+                AreEqual(2, tabs.TabPages.Count, "加了两页");
+                AreEqual(-1, tabs.SelectedIndex, "和蓝本一致：直接加页不抢选中，要自动选中用 AddTab");
+                tabs.TabPages.RemoveAt(0);
+                AreEqual("设置", ((FluentTabItem)tabs.TabPages[0]).Header, "摘掉首页后剩下的就是原第二页");
+            });
+
+            Check("页签视图：AddPage 绕过 TabAdding 登记，Page 是 Tab 的别名", delegate
+            {
+                var view = Host(new FluentTabView());
+                int adding = 0;
+                view.TabAdding += delegate(object sender, TabViewTabAddingEventArgs e)
+                {
+                    adding++;
+                    True(ReferenceEquals(e.Page, e.Tab), "Adding 事件里 Page 与 Tab 同一对象");
+                };
+
+                view.AddPage(new FluentTabViewItem { Title = "手动登记" });
+                AreEqual(0, adding, "AddPage 不抛 TabAdding");
+                AreEqual(1, view.Pages.Count, "Pages 与 Items 同源");
+                AreEqual("手动登记", ((FluentTabViewItem)view.Items[0]).Title, "没给标题就留页签自己的");
+                AreEqual(0, view.SelectedIndex, "首条登记自动选中");
+
+                view.AddPage(new FluentTabViewItem(), "标题覆盖");
+                AreEqual("标题覆盖", ((FluentTabViewItem)view.Items[1]).Title, "AddPage 的标题生效");
+
+                view.AddPage((FluentTabViewItem)view.Items[1], "重复登记");
+                AreEqual(2, view.Pages.Count, "已在条带里的页签不再重复登记");
+
+                view.AddTab(new FluentTabViewItem(), "第三");
+                AreEqual(1, adding, "AddTab 才抛 TabAdding");
+                AreEqual(2, view.SelectedIndex, "AddTab 把新页签选中");
+
+                bool closingSeen = false;
+                view.TabClosing += delegate(object sender, TabViewTabClosingEventArgs e)
+                {
+                    closingSeen = true;
+                    True(ReferenceEquals(e.Page, e.Tab), "Closing 事件里 Page 与 Tab 同一对象");
+                    e.Cancel = true;
+                };
+                view.CloseTab((FluentTabViewItem)view.Items[0]);
+                True(closingSeen, "CloseTab 抛 TabClosing");
+                AreEqual(3, view.Pages.Count, "被否决的关闭不摘页签");
+            });
+
+            Check("标签容器：Tags 是只读视图，增删仍走 AddTag / RemoveTag", delegate
+            {
+                var box = Host(new FluentTagContainer());
+                box.AddTag("甲");
+                box.AddTag("乙");
+                AreEqual(2, box.Tags.Count, "Tags 跟着 Items 走");
+                System.Collections.Generic.IList<FluentTag> view = (System.Collections.Generic.IList<FluentTag>)box.Tags;
+                True(view.IsReadOnly, "只读视图，对齐蓝本的 ReadOnlyCollection");
+
+                bool threw = false;
+                try
+                {
+                    view.Add(new FluentTag());
+                }
+                catch (NotSupportedException)
+                {
+                    threw = true;
+                }
+                True(threw, "往只读视图里塞芯片会抛 NotSupportedException");
+
+                box.RemoveTag(box.Items[0]);
+                AreEqual(1, box.Tags.Count, "摘掉一枚后视图同步");
+                box.ClearTags();
+                AreEqual(0, box.Tags.Count, "ClearTags 一起清掉");
+            });
+
+            Check("掩码文本框：ValidateText 未填齐给 null，填齐按格式口径取值", delegate
+            {
+                FluentMaskedTextBox box = Host(new FluentMaskedTextBox { Mask = "00/0000" });
+                True(box.ValidateText() == null, "空值必填位没填齐");
+
+                box.Text = "1234";
+                True(box.ValidateText() == null, "只填四位仍不完整");
+
+                box.Text = "123456";
+                object value = box.ValidateText();
+                True(value is string, "填齐后返回字符串");
+                AreEqual("12/3456", (string)value, "默认口径保留字面量");
+
+                box.TextMaskFormat = MaskFormat.ExcludePromptAndLiterals;
+                AreEqual("123456", (string)box.ValidateText(), "换口径后按新格式取值");
+            });
+
+            Check("富文本框：Select 按纯文本下标给选区，Clear 清空文档", delegate
+            {
+                FluentRichTextBox box = Host(new FluentRichTextBox());
+                box.Text = "第一段\n第二段";
+
+                box.Select(0, 3);
+                AreEqual("第一段", box.SelectedText, "段内按下标取长度");
+                box.Select(1, 2);
+                AreEqual("一段", box.SelectedText, "偏移按字符逐个走");
+                box.Select(2, 2);
+                True(box.SelectedText.StartsWith("段", StringComparison.Ordinal), "跨段选区从段尾字符开始");
+                box.Select(3, 1);
+                True(box.SelectedText.Length > 0, "段落分隔也算一个可选字符");
+                box.Select(0, 0);
+                AreEqual(0, box.SelectedText.Length, "零宽选区没有文字");
+
+                box.Clear();
+                AreEqual(string.Empty, box.Text, "Clear 之后没内容");
+                AreEqual(false, box.HasText, "HasText 跟随清空");
+
+                bool threw = false;
+                try
+                {
+                    box.Select(-1, 1);
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    threw = true;
+                }
+                True(threw, "负下标抛 ArgumentOutOfRangeException");
+            });
+            Check("列表框：蓝本的 DataSource / DisplayMember / ValueMember / MultiSelect", delegate
+            {
+                var list = new FluentListBox { Width = 160, Height = 120, DisplayMember = "Name", ValueMember = "Code" };
+                list.DataSource = new List<ComboCity>
+                {
+                    new ComboCity { Name = "北京", Code = "BJ" },
+                    new ComboCity { Name = "上海", Code = "SH" }
+                };
+                HostShown(list);
+                list.UpdateLayout();
+
+                AreEqual(2, list.Items.Count, "DataSource 转交 ItemsSource 后进条目集合");
+                AreEqual("Name", list.DisplayMemberPath, "DisplayMember 是原生名的别名");
+                AreEqual("Code", list.SelectedValuePath, "ValueMember 同理");
+                list.SelectedIndex = 1;
+                AreEqual("SH", list.SelectedValue, "SelectedValue 按 ValueMember 取值");
+
+                AreEqual(false, list.MultiSelect, "默认单选");
+                list.MultiSelect = true;
+                AreEqual(SelectionMode.Multiple, list.SelectionMode, "MultiSelect 置真切到多选");
+                AreEqual(true, list.MultiSelect, "Extended 也算多选");
+                list.MultiSelect = false;
+                AreEqual(SelectionMode.Single, list.SelectionMode, "关掉回到单选");
+
+                list.DataSource = null;
+                AreEqual(0, list.Items.Count, "清空数据源");
+            });
+
+            Check("下拉框：DataSource 支持 DataSet + DataMember（按蓝本反射展平）", delegate
+            {
+                var data = new System.Data.DataSet();
+                System.Data.DataTable table = data.Tables.Add("Cities");
+                table.Columns.Add("Name", typeof(string));
+                table.Columns.Add("Code", typeof(string));
+                table.Rows.Add("北京", "BJ");
+                table.Rows.Add("上海", "SH");
+
+                var combo = new FluentComboBox { Width = 160, DisplayMember = "Name", ValueMember = "Code" };
+                HostShown(combo);
+                combo.DataSource = data;
+                combo.UpdateLayout();
+                AreEqual(1, combo.Items.Count, "没给 DataMember 时按原生口径枚举 DataSet 里的表（只有一张）");
+
+                combo.DataMember = "Cities";
+                combo.UpdateLayout();
+                AreEqual(2, combo.Items.Count, "按表名取 DefaultView 后是两行数据");
+                combo.SelectedIndex = 0;
+                AreEqual("北京", combo.SelectedText, "行数据按 DisplayMember 取字");
+                AreEqual("BJ", combo.SelectedValue, "行数据按 ValueMember 取值");
+
+                var plain = new FluentComboBox { Width = 160 };
+                plain.DataSource = 42;
+                AreEqual(null, plain.ItemsSource, "解析不出集合的数据源等同没给（蓝本不抛）");
+            });
+
+            Check("页签视图：SelectedPage 与 SelectedTab 同一个页签", delegate
+            {
+                var view = Host(new FluentTabView());
+                var first = view.AddTab(new FluentTabViewItem { Title = "一" }, null);
+                view.AddTab(new FluentTabViewItem { Title = "二" }, null);
+                True(ReferenceEquals(view.SelectedPage, view.SelectedTab), "读取口径同源");
+
+                view.SelectedPage = first;
+                AreEqual(first, view.SelectedTab, "赋值落到 SelectedTab");
+                view.SelectedPage = null;
+                AreEqual(null, view.SelectedTab, "传 null 取消选中");
+            });
+
+            Check("滚动视图：ScrollOffset 就是纵向偏移的蓝本别名", delegate
+            {
+                var inner = new StackPanel();
+                for (int i = 0; i < 6; i++)
+                {
+                    inner.Children.Add(new Border { Height = 100, Background = Brushes.White });
+                }
+
+                var scroll = new FluentScrollViewer
+                {
+                    Width = 200,
+                    Height = 200,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Content = inner
+                };
+                HostShown(scroll);
+                scroll.UpdateLayout();
+                AreEqual(0d, scroll.ScrollOffset, "默认在顶部");
+
+                scroll.ScrollOffset = 120;
+                scroll.UpdateLayout();
+                AreEqual(120d, scroll.VerticalOffset, "赋值即纵向滚动");
+
+                scroll.ScrollOffset = 9999;
+                scroll.UpdateLayout();
+                True(Math.Abs(scroll.ScrollOffset - scroll.ScrollableHeight) < 0.01,
+                    "超出范围夹到最大偏移（offset=" + scroll.ScrollOffset + " scrollable=" + scroll.ScrollableHeight + "）");
+            });
+
+            Check("窗口：BackdropType 与 WindowBackdrop 同源", delegate
+            {
+                var window = new FluentWindow();
+                AreEqual(WindowBackdropType.Mica, window.WindowBackdrop, "默认 Mica");
+                window.BackdropType = WindowBackdropType.None;
+                AreEqual(WindowBackdropType.None, window.WindowBackdrop, "别名写回同一属性");
+                AreEqual(WindowBackdropType.None, window.BackdropType, "读取也同源");
+            });
+
+            Check("穿梭框：Items 是源侧集合的蓝本别名", delegate
+            {
+                var transfer = Host(new FluentTransfer());
+                transfer.Items = new List<string> { "甲", "乙" };
+                AreEqual(2, transfer.SourceItems.Count, "赋值落到源侧");
+                transfer.TargetItems = new List<string> { "丙" };
+                AreEqual(2, transfer.Items.Count, "读取仍是源侧，不混目标侧");
+            });
+
+            Check("富文本框：SelectionStart / SelectionLength / SelectedRtf 跟随选区", delegate
+            {
+                FluentRichTextBox box = Host(new FluentRichTextBox());
+                box.Text = "第一段\n第二段";
+
+                box.Select(1, 2);
+                AreEqual(1, box.SelectionStart, "起点按下标读回");
+                AreEqual(2, box.SelectionLength, "长度按下标读回");
+
+                box.SelectionStart = 4;
+                AreEqual(4, box.SelectionStart, "改起点后读回一致");
+                AreEqual(2, box.SelectionLength, "只动起点，长度不变");
+
+                box.Select(0, 3);
+                string rtf = box.SelectedRtf;
+                True(rtf.Contains("rtf1"), "选区能导出 RTF");
+                box.Select(box.Text.Length, 0);
+                box.SelectedRtf = rtf;
+                True(box.Text.EndsWith("第一段", StringComparison.Ordinal), "RTF 插回末尾后内容按原样回来");
+
+                box.Select(0, 0);
+                AreEqual(string.Empty, box.SelectedRtf, "空选区没有 RTF");
+            });
+
+            Check("蓝本文字别名：芯片 Text 走 Content、徽标 Text 走 Status、码框 Text 走 Password", delegate
+            {
+                var tag = Host(new FluentTag());
+                tag.Text = "标签";
+                AreEqual("标签", tag.Content, "赋值写到 Content");
+                AreEqual("标签", tag.Text, "读取同源");
+                tag.Content = 42;
+                AreEqual("42", tag.Text, "非字符串内容按 ToString 回读");
+                tag.Content = null;
+                AreEqual(string.Empty, tag.Text, "空内容给空串");
+
+                var shield = Host(new FluentShield());
+                shield.Text = "passing";
+                AreEqual("passing", shield.Status, "徽标的 Text 就是结论段");
+                shield.Status = "failing";
+                AreEqual("failing", shield.Text, "反向同源");
+
+                var pin = Host(new FluentPinBox());
+                pin.Text = "1234";
+                AreEqual("1234", pin.Password, "码框的 Text 就是码值");
+                pin.Password = "9";
+                AreEqual("9", pin.Text, "打码与否都不影响取值");
+            });
+
+            Check("复选框：ThreeState 与 IsThreeState 同源", delegate
+            {
+                var box = Host(new FluentCheckBox());
+                AreEqual(false, box.ThreeState, "默认两态");
+                box.ThreeState = true;
+                AreEqual(true, box.IsThreeState, "赋值落到原生属性");
+                box.IsThreeState = false;
+                AreEqual(false, box.ThreeState, "读取同源");
+            });
+
+            Check("列表框：TextSelector 逐条给行文字", delegate
+            {
+                var list = new FluentListBox { Width = 160, Height = 120, DisplayMember = "Name" };
+                list.ItemsSource = new List<ComboCity>
+                {
+                    new ComboCity { Name = "北京", Code = "BJ" },
+                    new ComboCity { Name = "上海", Code = "SH" }
+                };
+                HostShown(list);
+                list.UpdateLayout();
+
+                ListBoxItem first = list.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem;
+                True(first != null, "容器已生成");
+                True(!(first.Content is string), "没给委托时不改容器内容");
+
+                list.TextSelector = delegate (object o) { return "城:" + ((ComboCity)o).Name; };
+                list.UpdateLayout();
+                AreEqual((object)"城:北京", ((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0)).Content, "行内容按委托出字");
+                AreEqual("城:上海", list.GetItemText(list.Items[1]), "取字口径同一条路");
+
+                list.TextSelector = null;
+                list.UpdateLayout();
+                True(ReferenceEquals(((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0)).Content, list.Items[0]), "撤掉委托后回填条目本身，DisplayMember 继续生效");
+            });
+
+            Check("下拉框：TextSelector 同时管选择框与下拉行", delegate
+            {
+                var combo = new FluentComboBox { Width = 180, DisplayMember = "Name" };
+                combo.ItemsSource = new List<ComboCity>
+                {
+                    new ComboCity { Name = "北京", Code = "BJ" },
+                    new ComboCity { Name = "上海", Code = "SH" }
+                };
+                HostShown(combo);
+                combo.UpdateLayout();
+
+                combo.SelectedIndex = 1;
+                AreEqual("上海", combo.SelectedText, "没给委托时按 DisplayMember 出字");
+
+                combo.TextSelector = delegate (object o) { return "选:" + ((ComboCity)o).Name; };
+                combo.UpdateLayout();
+                AreEqual("选:上海", combo.SelectedText, "委托优先于 DisplayMember（蓝本同口径）");
+
+                ContentPresenter site = FindByType(combo, typeof(ContentPresenter), delegate (DependencyObject d)
+                {
+                    return ((FrameworkElement)d).Name == "ContentSite";
+                }) as ContentPresenter;
+                True(site != null, "拿到选择框内容位");
+
+                TextBlock box = FindByType(site, typeof(TextBlock), delegate (DependencyObject d) { return true; }) as TextBlock;
+                True(box != null, "内容位里有文字");
+                AreEqual("选:上海", box.Text, "选择框按委托出字");
+
+                combo.TextSelector = null;
+                combo.UpdateLayout();
+                TextBlock plain = FindByType(site, typeof(TextBlock), delegate (DependencyObject d) { return true; }) as TextBlock;
+                AreEqual("上海", plain == null ? null : plain.Text, "撤掉委托回到 DisplayMember 口径");
+            });
+
+            Check("列表视图：蓝本的 DetailsView / Columns / SubItemSelector", delegate
+            {
+                var view = new FluentListView { Width = 260, Height = 160 };
+                view.ItemsSource = new List<ComboCity>
+                {
+                    new ComboCity { Name = "北京", Code = "BJ" },
+                    new ComboCity { Name = "上海", Code = "SH" }
+                };
+                HostShown(view);
+                view.UpdateLayout();
+                AreEqual(null, view.View, "默认单列模式，不自动生成视图");
+
+                view.Columns.Add("名称");
+                view.Columns.Add("编码");
+                AreEqual(null, view.View, "没开 DetailsView 时只攒标题（蓝本 HasHeader 同样要看 DetailsView）");
+
+                view.SubItemSelector = delegate (object o)
+                {
+                    ComboCity city = (ComboCity)o;
+                    return new[] { city.Name, city.Code };
+                };
+                view.DetailsView = true;
+                view.UpdateLayout();
+                GridView grid = view.View as GridView;
+                True(grid != null && grid.Columns.Count == 2, "开关联动生成两列");
+                AreEqual("名称", grid == null ? null : grid.Columns[0].Header as string, "表头用攒下的标题");
+                AreEqual(30.0, view.ItemHeight, "多列行高与蓝本一致");
+                double half = (view.ActualWidth - 8.0) / 2.0;
+                True(grid != null && Math.Abs(grid.Columns[0].Width - half) < 0.01,
+                    "列宽按蓝本口径均分可视宽度（列宽 " + (grid == null ? 0 : grid.Columns[0].Width) + "，半宽 " + half + "）");
+
+                TextBlock cell = FindByType(view, typeof(TextBlock), delegate (DependencyObject d) { return ((TextBlock)d).Text == "BJ"; }) as TextBlock;
+                True(cell != null, "单元格按 SubItemSelector 出字");
+
+                view.Columns.Add("第三");
+                grid = view.View as GridView;
+                AreEqual(3, grid == null ? 0 : grid.Columns.Count, "加标题即时重建列");
+                view.UpdateLayout();
+                double third = (view.ActualWidth - 8.0) / 3.0;
+                True(grid != null && Math.Abs(grid.Columns[2].Width - third) < 0.01, "重建后列宽按新列数重算");
+
+                view.DetailsView = false;
+                AreEqual(null, view.View, "关掉即摘掉自动视图");
+
+                view.DetailsView = true;
+                view.Columns.Clear();
+                AreEqual(null, view.View, "没有标题时不出表头");
+            });
+
+
 
             Console.WriteLine();
             Console.WriteLine("通过 " + _passed + " 项，失败 " + _failed + " 项。");

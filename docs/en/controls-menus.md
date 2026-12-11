@@ -260,6 +260,7 @@ private void OnToolBarItemClick(object sender, System.Windows.RoutedEventArgs e)
 - Focus: the bar body is not a tab stop; keyboard focus belongs to the items themselves.
 - The blueprint's `GripStyle` (drag handle) was not ported — a WPF tool bar has no such concept; the blueprint's `AutoSize` / `Dock = Top` are left to the host panel (`DockPanel` / `RowDefinition`).
 - The blueprint's `ToolStripItem.ToolTipText` is written directly as WPF's `ToolTip`; graying out `Enabled = false` is handled by the item disabled-state token `TextFillDisabled`.
+- The blueprint's `FluentToolTip` (an owner-drawn themed tooltip) deliberately has no counterpart class here: the look already comes from the implicit `ToolTip` style in `Themes/Controls/Common.xaml` (acrylic fill + flyout stroke + corner radius + `Padding = 8,6`), while the blueprint's `InitialDelay = 400` / `ReshowDelay = 100` / `AutoPopDelay = 8000` map to the `ToolTipService.InitialShowDelay` / `ReshowDelay` / `ShowDuration` attached properties on the **owning element** — a `ToolTip` subclass cannot read those three values from outside its owner and a style cannot set them, so another wrapper class would only be an empty shell. For the same rhythm, write `ToolTipService.InitialShowDelay="400"` on the owner.
 
 ---
 

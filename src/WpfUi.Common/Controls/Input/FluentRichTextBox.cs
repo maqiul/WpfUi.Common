@@ -202,6 +202,151 @@ namespace WpfUi.Common.Controls
             }
         }
 
+        /// <summary>
+        /// 蓝本的 <c>Select(start, length)</c>：下标口径与 <see cref="Text"/> 一致（段落分隔算一个换行字符），越界时不改选区。
+        /// WPF 的 <see cref="RichTextBox"/> 只给了 <c>SelectAll</c> / <c>AppendText</c>，按偏移选区需要自己映射，故在此补齐。
+        /// </summary>
+        public void Select(int start, int length)
+        {
+            if (start < 0)
+            {
+                throw new ArgumentOutOfRangeException("start");
+            }
+
+            if (length < 0)
+            {
+                throw new ArgumentOutOfRangeException("length");
+            }
+
+            TextPointer from = PositionAtTextOffset(start);
+            TextPointer to = PositionAtTextOffset(start + length);
+            if (from == null || to == null)
+            {
+                return;
+            }
+
+            // 不能再补一句 CaretPosition = to：WPF 里挪光标会把选区收成零宽，选区就白设了
+            Selection.Select(from, to);
+        }
+
+        /// <summary>清空全部内容，对齐蓝本的 <c>Clear()</c>（WPF 的 <see cref="RichTextBox"/> 没有这个方法）。</summary>
+        public void Clear()
+        {
+            new TextRange(Document.ContentStart, Document.ContentEnd).Text = string.Empty;
+        }
+
+        /// <summary>
+        /// 选区起点在 <see cref="Text"/> 里的下标（无选区时即插入点），对应蓝本的 <c>SelectionStart</c>；
+        /// 赋值等价于以当前 <see cref="SelectionLength"/> 调 <see cref="Select"/>。
+        /// </summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int SelectionStart
+        {
+            get { return TextOffsetOf(Selection.Start); }
+            set { Select(value, SelectionLength); }
+        }
+
+        /// <summary>选区长度（按 <see cref="Text"/> 的字符数，段落分隔算一个字符），对应蓝本的 <c>SelectionLength</c>。</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int SelectionLength
+        {
+            get
+            {
+                if (Selection.IsEmpty)
+                {
+                    return 0;
+                }
+
+                return TextOffsetOf(Selection.End) - TextOffsetOf(Selection.Start);
+            }
+            set { Select(SelectionStart, value); }
+        }
+
+        /// <summary>选区内容的 RTF，对应蓝本的 <c>SelectedRtf</c>；赋值即把 RTF 换进选区（保留其余内容）。</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string SelectedRtf
+        {
+            get
+            {
+                if (Selection.IsEmpty)
+                {
+                    return string.Empty;
+                }
+
+                using (MemoryStream stream = new MemoryStream())
+                {
+                    Selection.Save(stream, DataFormats.Rtf);
+                    return Encoding.UTF8.GetString(stream.ToArray());
+                }
+            }
+            set
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    return;
+                }
+
+                using (MemoryStream stream = new MemoryStream(Encoding.UTF8.GetBytes(value)))
+                {
+                    Selection.Load(stream, DataFormats.Rtf);
+                }
+            }
+        }
+
+        /// <summary>把文档位置换算回 <see cref="Text"/> 的字符下标，口径与 <see cref="PositionAtTextOffset"/> 互为逆运算。</summary>
+        private int TextOffsetOf(TextPointer position)
+        {
+            if (position == null)
+            {
+                return 0;
+            }
+
+            int index = 0;
+            for (TextPointer p = Document.ContentStart; p != null; p = p.GetNextInsertionPosition(LogicalDirection.Forward))
+            {
+                if (p.CompareTo(position) >= 0)
+                {
+                    return index;
+                }
+
+                TextPointer next = p.GetNextInsertionPosition(LogicalDirection.Forward);
+                if (next == null)
+                {
+                    break;
+                }
+
+                index += new TextRange(p, next).Text.Replace("\r\n", "\n").Length;
+            }
+
+            return index;
+        }
+
+        /// <summary>把对外纯文本的下标换算成文档插入点：插入点之间的文字逐个累加，<c>\r\n</c> 按一个字符计。</summary>
+        private TextPointer PositionAtTextOffset(int offset)
+        {
+            int index = 0;
+            for (TextPointer p = Document.ContentStart; p != null; p = p.GetNextInsertionPosition(LogicalDirection.Forward))
+            {
+                if (index >= offset)
+                {
+                    return p;
+                }
+
+                TextPointer next = p.GetNextInsertionPosition(LogicalDirection.Forward);
+                if (next == null)
+                {
+                    break;
+                }
+
+                index += new TextRange(p, next).Text.Replace("\r\n", "\n").Length;
+            }
+
+            return offset <= index ? Document.ContentEnd : null;
+        }
+
         private string GetPlainText()
         {
             string text = new TextRange(Document.ContentStart, Document.ContentEnd).Text;

@@ -266,10 +266,14 @@ A segmented button group derived from `ItemsControl`: several mutually exclusive
 | SelectedItem | object | null | Data item of the selected segment, two-way binding by default |
 | SelectedValue | object | null | Value of the selected segment taken through `ValueMemberPath`, two-way binding by default |
 | ValueMemberPath | string | string.Empty | Value property path, equivalent to the blueprint's `ValueMember` |
+| ValueMember | string | string.Empty | Blueprint compatibility alias, backed by this control's own `ValueMemberPath` (the native name stays the primary usage). The control maintains `SelectedValue` itself, so this **does not map to the native `SelectedValuePath`**, which is the single-selection `Selector` convention and does not fit the multi-valued selection used here |
 | TextSelector | Func&lt;object, string&gt; | null | Code-side segment text selector; when non-null it overrides how text is read from `DisplayMemberPath` / `ItemTemplate` |
 | Items | ItemCollection | — | Inherited from `ItemsControl.Items`; write child elements directly in XAML and data items are automatically wrapped in a `FluentButtonGroupItem` segment container |
 | ItemsSource | IEnumerable | null | Inherited from `ItemsControl.ItemsSource`; segments from a data source |
+| DataSource | object | null | Blueprint compatibility alias: on set the source is flattened with the blueprint's rules and written into `ItemsSource`; on get it returns the object originally assigned (not `ItemsSource`). Accepts a plain `IEnumerable`, an `IListSource`, and DataTable / DataSet (with `DataMember`); this library does not reference `System.Data`, so those are expanded through reflection. `ItemsSource` stays the primary usage |
+| DataMember | string | string.Empty | Blueprint compatibility alias: the table name to use when the data source is a DataSet; a change re-resolves the source under the new name |
 | DisplayMemberPath | string | null | Inherited from `ItemsControl.DisplayMemberPath`; property path for the segment text |
+| DisplayMember | string | string.Empty | Blueprint compatibility alias, backed by the native `DisplayMemberPath` (the native name stays the primary usage); lower priority than `TextSelector` |
 | ActiveIndices | IEnumerable&lt;int&gt; | — | Read-only; indexes of the currently selected segments (in order) |
 | ActiveItems | IList | — | Read-only; data items of the selected segments |
 
@@ -451,6 +455,7 @@ A shield badge: a two-segment status banner where the left `Subject` says what i
 | --- | --- | --- | --- |
 | Subject | string | "build" | Left segment text: the object being reported |
 | Status | string | "passing" | Right segment text: the verdict, also the `DefaultProperty` |
+| Text | string | same as `Status` | Blueprint compatibility alias: the blueprint itself documents it as an alias of `Status` (inherited `Text` from the control base class), so reads and writes forward to `Status`, i.e. the right-segment verdict text. Marked `[Browsable(false)]` plus `DesignerSerializationVisibility.Hidden`, so it stays out of the property grid; `Status` remains the primary usage |
 | Icon | IconElement (dependency property registered as object) | null | Icon drawn at the far left; the blueprint ships a shield glyph by default, here the default is empty |
 | Appearance | ControlAppearance | Success | Right segment colors: Danger severe, Caution warning, Success good, Primary / Secondary accent, Info informational, the rest neutral fill |
 | CornerRadius | double | 4 (FluentMetrics.ControlCornerRadius) | Corner radius of the whole pill; the template rounds each side by half |
@@ -576,6 +581,7 @@ A tag chip derived from `ContentControl`: a small rounded pill whose `Content` i
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | Content | object | null | Chip text or arbitrary content |
+| Text | string | "" (a non-string content is read through its `ToString()`) | Blueprint compatibility alias: reads and writes `Content` as a string. Returns the empty string when `Content` is null and falls back to `ToString()` for non-string content; assignment writes straight back to `Content` (through `SetCurrentValue`, so external bindings survive). Rich content such as an image source still goes through the native `Content`, which remains the primary usage |
 | Icon | IconElement | null | Leading icon; accepts a symbol name string |
 | Appearance | ControlAppearance | Secondary | Color appearance, going through the library's shared appearance token matrix |
 | CanRemove | bool | true | Whether to show "×" and allow removal by button / Delete key |
@@ -634,6 +640,7 @@ A tag container derived from `Control`: hosts several `FluentTag` chips and wrap
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | Items | ObservableCollection&lt;FluentTag&gt; | empty collection | Read-only dependency property that is also the `ContentProperty`; write child elements directly in XAML |
+| Tags | ReadOnlyCollection&lt;FluentTag&gt; | — | Blueprint compatibility alias: a read-only view over `Items` (the blueprint exposes a `ReadOnlyCollection` too). A fresh wrapper is produced on each access and its contents always track `Items`; adding and removing still go through `AddTag` / `RemoveTag` / `ClearTags` or by editing `Items` directly, which is what lets the container re-wrap and raise `TagAdded` / `TagRemoved`. `Items` stays the primary usage |
 | ItemsSource | IEnumerable | null | Chips from a data source; assigning overwrites `Items` |
 | Gap | double | 6 (FluentTagContainer.DefaultGap) | Horizontal / vertical spacing between chips; negative values are treated as 0 |
 | MaxRows | int | 0 | Row limit; 0 shows everything, negative values are treated as 0 |

@@ -25,17 +25,19 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 | FluentSlider | Slider | RangeBase 体系 |
 | FluentRangeSlider | Control | 自绘 |
 | FluentTimeBar | Control | 自绘 |
-| FluentCheckBox | CheckBox | 无新增属性 |
+| FluentCheckBox | CheckBox | 仅 `ThreeState` 别名,无新增依赖属性 |
 | FluentRadioButton | RadioButton | 无新增属性 |
 
-数据绑定约定:本库输入控件不使用蓝本 WinformUi 的 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 属性名(经核实这些别名在本库输入类控件上不存在),统一走 WPF 原生绑定属性。与蓝本的对应关系:
+数据绑定约定:绑定入口以 WPF 原生属性为准,蓝本 WinformUi 的 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 在 `FluentComboBox` 与 `FluentCheckComboBox` 上保留同名别名,`FluentAutoSuggestBox` 保留 `Items` 别名,其余输入控件不设别名。别名只为平移蓝本代码而存在,原生名仍是主用法。与蓝本的对应关系:
 
 | WinformUi | WpfUi.Common |
 | --- | --- |
-| DataSource | `ItemsSource`(FluentComboBox / FluentCheckComboBox / FluentAutoSuggestBox) |
-| DisplayMember | `DisplayMemberPath`(ItemsControl 系)/ `TextMemberPath`(FluentAutoSuggestBox) |
-| ValueMember | `SelectedValuePath`(FluentComboBox)/ `ValueMemberPath`(FluentCheckComboBox) |
-| DataMember | 未移植,数据展平由绑定层负责 |
+| DataSource | `ItemsSource`(FluentComboBox / FluentCheckComboBox / FluentAutoSuggestBox);前两者另有同名 `DataSource` 别名,FluentAutoSuggestBox 的别名是 `Items` |
+| DisplayMember | `DisplayMemberPath`(ItemsControl 系)/ `TextMemberPath`(FluentAutoSuggestBox);FluentComboBox / FluentCheckComboBox 另有同名 `DisplayMember` 别名 |
+| ValueMember | `SelectedValuePath`(FluentComboBox)/ `ValueMemberPath`(FluentCheckComboBox);两者均有同名 `ValueMember` 别名 |
+| DataMember | FluentComboBox / FluentCheckComboBox 的同名属性,数据源是 DataSet 时按表名选表;其余控件未保留 |
+
+别名共用 `FluentListBinding.Resolve` / `ReadValue` 一套口径:`DataSource` 接受普通 `IEnumerable`、`IListSource`,以及反射展开的 `DataTable` / `DataSet` + `DataMember`(取 `Tables[name].DefaultView`,表名不存在即按没命中处理,退回其它解析路径);取字先按 CLR 属性反射、失败再走 `TypeDescriptor`,所以 `DataRowView` 这种动态列也能取到值。本库不引 `System.Data`,`DataTable` / `DataSet` 全程走反射。
 
 ## FluentTextBox
 
@@ -135,6 +137,12 @@ box.Clear();             // 清空密码
 | --- | --- | --- |
 | MaskInputRejected | EventHandler&lt;MaskInputRejectedEventArgs&gt; | 输入被某一位拒绝;参数含 `Position`(掩码位下标)与 `RejectionHint`(MaskRejection:Success、InvalidCharacter、EndOfStringReached、DeadCharacter) |
 
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| ValidateText | `object ValidateText()` | 蓝本同名方法:必填位没填齐返回 `null`,填齐则按当前 `TextMaskFormat` 返回 `MaskedText`。返回装箱的 `object` 以对齐蓝本签名,蓝本里那套判空逻辑可原样搬。 |
+
 ### 示例
 
 ```xml
@@ -167,12 +175,22 @@ Fluent 富文本框:原生 `RichTextBox` 引擎换上 Fluent 圆角外壳,聚焦
 | Text | string | —(计算属性) | 纯文本内容(不含富文本样式),赋 null 按空串处理;换行统一为 `\n` |
 | Rtf | string | —(计算属性) | RTF 内容;get 导出当前文档,整体替换 |
 | SelectedText | string | —(计算属性) | 当前选区文本;赋 null 按空串处理 |
+| SelectionStart | int | —(计算属性) | 选区起点在 `Text` 里的下标(无选区时即插入点),对应蓝本同名;赋值等价于以当前 `SelectionLength` 调 `Select`,与 `SelectionLength` 互相关联 |
+| SelectionLength | int | —(计算属性) | 选区长度(按 `Text` 的字符数,段落分隔算一个字符),对应蓝本同名;赋值等价于以当前 `SelectionStart` 调 `Select` |
+| SelectedRtf | string | —(计算属性) | 选区内容的 RTF,对应蓝本同名;只序列化选区,无选区返回空串。赋值把 RTF 换进选区、其余内容保留,赋 null / 空串不做任何事 |
 
 继承原生 `RichTextBox` 的 `IsReadOnly`、`AcceptsTab`、`Document`、字体段落等全部属性。
 
 ### 事件
 
 无自定义事件,使用原生 `TextChanged`、`SelectionChanged` 等。
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| Select | `void Select(int start, int length)` | 蓝本同名方法:下标口径与 `Text` 一致(段落分隔算一个换行字符),`start` / `length` 为负抛 `ArgumentOutOfRangeException`,越界则不改选区;不会顺带挪光标——WPF 里移动光标会把选区收成零宽。原生 `RichTextBox` 只有 `SelectAll`,按偏移的选区在此补齐。 |
+| Clear | `void Clear()` | 清空整个文档,对齐蓝本同名方法(原生 `RichTextBox` 没有这个方法)。 |
 
 ### 示例
 
@@ -278,6 +296,7 @@ bar.SearchInvoked += delegate(object sender, FluentSearchEventArgs e)
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | ItemsSource | IEnumerable | null | 候选项全集,按输入内容实时过滤(对应蓝本 DataSource) |
+| Items | IEnumerable | null | 蓝本同名 `Items`,即 `ItemsSource` 的读写别名(普通 CLR 属性,非依赖属性);主用法仍是 `ItemsSource` |
 | TextMemberPath | string | "" | 取候选项显示文本的属性名;留空用 ToString()(对应蓝本 DisplayMember) |
 | FilterMode | AutoSuggestFilterMode | Contains | Contains 包含匹配(不区分大小写)/ StartsWith 前缀匹配 |
 | MaxSuggestionsOpened | int | 8 | 一次最多展示的候选条数,超出靠列表滚动(弹层总高上限 280) |
@@ -321,12 +340,26 @@ Fluent 下拉框:直接继承原生 `ComboBox`,外壳与文本框同款(四态�
 | --- | --- | --- | --- |
 | PlaceholderText | string | "" | 未选中任何项时显示的占位文字 |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | 下拉框圆角 |
+| DataSource | object | null | 蓝本同名兼容别名:set 时经 `FluentListBinding.Resolve` 展平后写进 `ItemsSource`,get 返回当初赋的原始对象(不是 `ItemsSource`)。普通集合、`IListSource`、DataTable / DataSet(配 `DataMember`)都吃;主用法仍是 `ItemsSource`。 |
+| DataMember | string | ""(null 规范化为空串) | 蓝本同名兼容别名:数据源是 DataSet 时要用的表名,改动即按新表名重新解析一次。 |
+| DisplayMember | string | "" | 蓝本同名兼容别名,底层即原生 `DisplayMemberPath`(主用法仍是原生名)。 |
+| ValueMember | string | "" | 蓝本同名兼容别名,底层即原生 `SelectedValuePath`,决定 `SelectedValue` 从哪个成员取值。 |
+| TextSelector | Func&lt;object, string&gt; | null | 逐条算显示文字的委托(普通 CLR 属性,非依赖属性,XAML 里不便直接写)。取字优先级:显式 `ItemTemplate` / `ItemTemplateSelector` > `TextSelector` > `DisplayMemberPath` > `ToString()`;下拉行与选择框走同一口径,换委托会重刷已生成的行并让选择框重选一次模板。 |
+| DroppedDown | bool | —(只读) | 蓝本同名只读属性,等价于 `IsDropDownOpen`。代码展开 / 收起用 `OpenDropDown()` / `CloseDropDown()`,需要双向绑定时用原生 `IsDropDownOpen`。 |
+| SelectedText | string | —(只读) | 选中条目的显示文字,按上面同一口径算;未选中为空串。注意不是「选区文字」,与 WinForms `TextBox.SelectedText` 含义不同。 |
 
-继承 `Selector` / `ItemsControl` 的完整绑定能力:`ItemsSource`(对应蓝本 DataSource)、`DisplayMemberPath`(对应 DisplayMember)、`SelectedValuePath`(对应 ValueMember)、`SelectedItem` / `SelectedValue` / `SelectedIndex`(默认双向绑定)、`ItemTemplate`、`IsEditable`(可编辑模式,模板部件 `PART_EditableTextBox`)、`IsDropDownOpen`。蓝本 `DataMember` 未移植。下拉项容器自动换成 `FluentComboBoxItem`。
+继承 `Selector` / `ItemsControl` 的完整绑定能力:`ItemsSource`(对应蓝本 DataSource)、`DisplayMemberPath`(对应 DisplayMember)、`SelectedValuePath`(对应 ValueMember)、`SelectedItem` / `SelectedValue` / `SelectedIndex`(默认双向绑定)、`ItemTemplate`、`IsEditable`(可编辑模式,模板部件 `PART_EditableTextBox`)、`IsDropDownOpen`。蓝本同名别名 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 见上表,展平与取字口径见开头的数据绑定约定。下拉项容器自动换成 `FluentComboBoxItem`。
 
 ### 事件
 
 无自定义事件,使用原生 `SelectionChanged`、`DropDownOpened`、`DropDownClosed`。
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| OpenDropDown | `void OpenDropDown()` | 展开下拉,等价蓝本同名方法;即把原生 `IsDropDownOpen` 置 true。 |
+| CloseDropDown | `void CloseDropDown()` | 收起下拉,等价蓝本同名方法;即把 `IsDropDownOpen` 置 false。 |
 
 ### 示例
 
@@ -354,11 +387,15 @@ Fluent 下拉框:直接继承原生 `ComboBox`,外壳与文本框同款(四态�
 | KeepDropDownOpen | bool | true | 勾选后是否保持下拉展开 |
 | ValueMemberPath | string | "" | 勾选项取值的属性路径,等价蓝本 ValueMember |
 | TextSelector | Func&lt;object, string&gt; | null | 代码侧文字选择器,优先级高于 DisplayMemberPath |
+| DataSource | object | null(返回原始对象) | 蓝本同名兼容别名:set 时经 `FluentListBinding.Resolve` 展平后写进 `ItemsSource`,get 返回当初赋的原始对象。普通集合、`IListSource`、DataTable / DataSet(配 `DataMember`)都吃;主用法仍是 `ItemsSource` |
+| DataMember | string | ""(null 规范化为空串) | 蓝本同名兼容别名:数据源是 DataSet 时要用的表名,改动即按新表名重新解析一次 |
+| DisplayMember | string | "" | 蓝本同名兼容别名,底层即原生 `DisplayMemberPath`(取字优先级低于 `TextSelector`) |
+| ValueMember | string | "" | 蓝本同名兼容别名,底层即本控件自己的 `ValueMemberPath` 而非原生 `SelectedValuePath`——勾选是多值的,没有「唯一选中项」可言 |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
 | SummaryText | string | "" | 壳内汇总文字(只读依赖属性) |
 | CheckedItems / CheckedValues / CheckedIndices | IList / IList / IEnumerable&lt;int&gt; | —(计算属性) | 当前勾选项快照 / 其在 ValueMemberPath 上的取值(未设路径即条目本身) / 下标 |
 
-绑定用法:`ItemsSource` + `DisplayMemberPath` / `ItemTemplate`(继承自 ItemsControl)+ `ValueMemberPath`;蓝本 `DataSource` / `DisplayMember` / `ValueMember` 即按此映射,`DataMember` 未移植。条目容器为 `FluentCheckComboBoxItem`(继承 `FluentCheckedListBoxItem`);模板部件:`PART_Popup`。
+绑定用法:`ItemsSource` + `DisplayMemberPath` / `ItemTemplate`(继承自 ItemsControl)+ `ValueMemberPath`;蓝本 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 四个同名别名即按此映射(见属性表),其中 `ValueMember` 落在 `ValueMemberPath`,原生名仍是主用法。展平与取字口径见开头的数据绑定约定。条目容器为 `FluentCheckComboBoxItem`(继承 `FluentCheckedListBoxItem`);模板部件:`PART_Popup`。
 
 方法:`GetItemChecked(index)`、`SetItemChecked(index, value)`(走 ItemCheck 否决流程)、`SelectAll()`、`ClearSelection()`(均不走否决)、`OpenDropDown()`(禁用或空列表时忽略)、`CloseDropDown()`、`GetItemText(item)`。
 
@@ -402,6 +439,7 @@ PIN / 验证码输入框:继承 FluentPasswordBox,失焦时打码、光标进入
 | RevealOnFocus | bool | true | 获得焦点时是否临时显示明文 |
 | IsPinned | bool | false | 眼睛按钮是否把明文「钉住」,失焦后仍明文;默认双向绑定(蓝本为只读,这里做成可绑定) |
 | IsMasked | bool | —(计算属性) | 当前是否处于打码状态 |
+| Text | string | "" | 已输入的码值,命名对齐蓝本重写的 `Text`(WinForms 里码值就是控件文本);底层即 `FluentPasswordBox.Password`,打码与否不影响取值,赋 null 按空串处理。普通 CLR 属性,非依赖属性;主用法仍是 `Password` |
 
 继承 FluentPasswordBox 的 `Password`、`MaxLength`、`PlaceholderText`、`Icon`、`CornerRadius`、`ShowRevealButton`、`IsPasswordRevealed` 等全部属性。方法:`TogglePinned()` —— 等价于点一下眼睛按钮。
 
@@ -520,7 +558,7 @@ Fluent 复选框:直接继承原生 `CheckBox`,20 DIP 圆角方框,勾选画对�
 
 ### 属性
 
-无新增依赖属性。使用原生 `IsChecked`(`bool?`,默认双向绑定)、`IsThreeState`(默认 false)、`Content`、`IsEnabled` 等;常量 `BoxSize = 20` 为方框边长。
+无新增依赖属性;`ThreeState` 是蓝本同名兼容别名,读写原生 `IsThreeState`(默认 false)同一个开关(普通 CLR 属性,非依赖属性),主用法仍是原生名。使用原生 `IsChecked`(`bool?`,默认双向绑定)、`Content`、`IsEnabled` 等;三态值蓝本用 `CheckState` 枚举,WPF 侧统一由 `IsChecked` 的 `bool?` 表达;常量 `BoxSize = 20` 为方框边长。
 
 ### 事件
 
