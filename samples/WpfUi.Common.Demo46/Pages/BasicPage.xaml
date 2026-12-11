@@ -17,19 +17,44 @@
                 </GeometryDrawing>
             </DrawingImage.Drawing>
         </DrawingImage>
-        <!-- 圆角图片区块的三块渐变色块（蓝本用 DemoAssets.MakeSwatch 现画位图，这里用画刷等效） -->
-        <LinearGradientBrush x:Key="SteelBlueSwatch" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#4682B4" Offset="0" />
-            <GradientStop Color="#6FA8C9" Offset="1" />
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="DarkOrangeSwatch" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#FF8C00" Offset="0" />
-            <GradientStop Color="#FFB566" Offset="1" />
-        </LinearGradientBrush>
-        <LinearGradientBrush x:Key="SeaGreenSwatch" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#2E8B57" Offset="0" />
-            <GradientStop Color="#5FBE8A" Offset="1" />
-        </LinearGradientBrush>
+        <!-- 圆角图片区块的三块渐变色块（蓝本用 DemoAssets.MakeSwatch 现画位图，这里用 DrawingImage 等效，
+             宽块 110x66、方块 66x66，与 FluentPictureBox 的目标尺寸同比例，Uniform 缩放下不留边） -->
+        <DrawingImage x:Key="SteelBlueSwatch">
+            <DrawingImage.Drawing>
+                <GeometryDrawing Geometry="M0,0 L110,0 L110,66 L0,66 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#4682B4" Offset="0" />
+                            <GradientStop Color="#6FA8C9" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+        <DrawingImage x:Key="DarkOrangeSwatch">
+            <DrawingImage.Drawing>
+                <GeometryDrawing Geometry="M0,0 L66,0 L66,66 L0,66 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#FF8C00" Offset="0" />
+                            <GradientStop Color="#FFB566" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+        <DrawingImage x:Key="SeaGreenSwatch">
+            <DrawingImage.Drawing>
+                <GeometryDrawing Geometry="M0,0 L110,0 L110,66 L0,66 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#2E8B57" Offset="0" />
+                            <GradientStop Color="#5FBE8A" Offset="1" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingImage.Drawing>
+        </DrawingImage>
         <!-- 蓝本里下拉/拆分按钮共用同一个 FluentContextMenuStrip；WPF 同一元素不能挂进两棵视觉树，
              改用共享 DataTemplate + 同一份数据对象，两个按钮展开的是逐字一致的浮层内容 -->
         <DataTemplate x:Key="SharedFlyoutTemplate">
@@ -138,15 +163,15 @@
             <!-- 五、圆角图片 -->
             <ui:FluentCard Padding="16" Margin="0,0,0,14">
                 <StackPanel>
-                    <!-- 本库没有 FluentPictureBox，圆角用原生 Border(CornerRadius) + 渐变画刷等效实现 -->
+                    <!-- 蓝本同款 FluentPictureBox：CornerRadius 走整数 DIP，0 时既不裁剪也不描边 -->
                     <ui:FluentLabel Text="圆角图片" FontSize="14" UseSecondaryColor="False" />
-                    <ui:FluentLabel Text="CornerRadius 12 / 30 / 0"
+                    <ui:FluentLabel Text="CornerRadius 12 / 33 / 0"
                                     UseSecondaryColor="True"
                                     Margin="0,3,0,10" />
                     <WrapPanel>
-                        <Border Width="110" Height="66" Margin="0,0,12,0" CornerRadius="12" Background="{StaticResource SteelBlueSwatch}" />
-                        <Border Width="66" Height="66" Margin="0,0,12,0" CornerRadius="33" Background="{StaticResource DarkOrangeSwatch}" />
-                        <Border Width="110" Height="66" CornerRadius="0" Background="{StaticResource SeaGreenSwatch}" />
+                        <ui:FluentPictureBox Source="{StaticResource SteelBlueSwatch}" Width="110" Height="66" Margin="0,0,12,0" CornerRadius="12" />
+                        <ui:FluentPictureBox Source="{StaticResource DarkOrangeSwatch}" Width="66" Height="66" Margin="0,0,12,0" CornerRadius="33" />
+                        <ui:FluentPictureBox Source="{StaticResource SeaGreenSwatch}" Width="110" Height="66" CornerRadius="0" />
                     </WrapPanel>
                 </StackPanel>
             </ui:FluentCard>

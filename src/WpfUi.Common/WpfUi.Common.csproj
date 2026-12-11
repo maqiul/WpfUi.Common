@@ -4,7 +4,7 @@
     <TargetFrameworks>net46;net6.0-windows;net8.0-windows;net10.0-windows</TargetFrameworks>
     <RootNamespace>WpfUi.Common</RootNamespace>
     <AssemblyName>WpfUi.Common</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Description>Fluent Design (Windows 11 / WinUI 3) style controls for WPF, aligned with the WinformUi control set. Supports .NET Framework 4.6+ and .NET 6 / 8 / 10 on Windows.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\README.en.md" Pack="true" PackagePath="docs\en\" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <None Include="..\..\docs\**\*.md" Pack="true" PackagePath="docs/" />
   </ItemGroup>

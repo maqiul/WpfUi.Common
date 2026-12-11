@@ -67,7 +67,7 @@ The style sets `Padding` to `11,5,11,6`, `MinWidth` to 32 and `MinHeight` to `Co
 
 ### Events
 
-No new events. Use the inherited `Checked` / `Unchecked` / `Indeterminate` (all RoutedEventHandler) and `Click`.
+The blueprint-named `CheckedChanged` (`EventHandler`): raised after the `IsChecked` property changes; derived classes may override `OnCheckedChanged(EventArgs)`. The inherited `Checked` / `Unchecked` / `Indeterminate` (all RoutedEventHandler) and `Click` remain available.
 
 ### Examples
 
@@ -139,7 +139,7 @@ Public constants: `FluentToggleSwitch.TrackWidth = 40`, `FluentToggleSwitch.Trac
 
 ### Events
 
-No new events. Use the inherited `Checked` / `Unchecked` / `Click`.
+The blueprint-named `CheckedChanged` (`EventHandler`): raised after `IsChecked` changes; derived classes may override `OnCheckedChanged(EventArgs)`. The inherited `Checked` / `Unchecked` / `Click` remain available.
 
 ### Examples
 
@@ -336,7 +336,7 @@ Both a button and a progress bar, derived from `FluentButton`: in the progressin
 | IsProgressing | bool | false | Whether the control is in the progressing state; when true, `Click` and `Command` do not run |
 | ProgressStyle | FluentProgressStyle | FluentProgressStyle.Continuous | Continuous fills proportionally, Cyclic slides across in a loop |
 | ProgressValue | double | 0.0 | Current progress value, automatically clamped to `0..ProgressMaximum` |
-| ProgressMaximum | double | 100.0 | Total progress; non-positive values are written back as 100 |
+| ProgressMaximum | double | 100.0 | Total progress; non-positive values are written back as 1 (matching the blueprint: the total bottoms out at 1, so any positive value fills the bar) |
 | ProgressThickness | double | 3 (FluentProgressButton.DefaultProgressThickness) | Progress band thickness, lower bound 1 |
 | Fraction | double | — | Read-only; current ratio 0~1, treated as 0 when the total is invalid |
 

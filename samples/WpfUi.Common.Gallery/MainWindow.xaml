@@ -1011,7 +1011,7 @@
                             <ui:FluentShield Margin="0,0,8,8"
                                              Appearance="Primary"
                                              Subject="version"
-                                             Status="1.0.0" />
+                                             Status="1.0.1" />
                             <ui:FluentShield Margin="0,0,8,8"
                                              Appearance="Dark"
                                              Icon="AppsList24"
@@ -1248,6 +1248,40 @@
                             <ui:FluentStatusStripItem Content="UTF-8" IsInteractive="False" />
                         </ui:FluentStatusStrip>
                         <ui:FluentLabel x:Name="StripHint" Margin="0,6,0,0" Text="点状态栏条目可触发 ItemClick。" />
+
+                        <ui:FluentLabel Margin="0,16,0,0" Text="FluentStatusBar：任意元素底栏，子元素自己写 DockPanel.Dock" UseSecondaryColor="False" />
+                        <ui:FluentStatusBar Margin="0,8,0,0">
+                            <ui:SymbolIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center" DockPanel.Dock="Left" Symbol="CloudSync24" />
+                            <ui:FluentLabel VerticalAlignment="Center" DockPanel.Dock="Left" Text="离线 · 3 项待同步" />
+                            <ui:FluentButton Width="72" Height="22" Margin="10,0,0,0" VerticalAlignment="Center" Appearance="Primary" Content="重试" DockPanel.Dock="Right" />
+                            <ui:FluentLabel VerticalAlignment="Center" DockPanel.Dock="Right" Text="CPU 12%" UseSecondaryColor="True" />
+                        </ui:FluentStatusBar>
+
+                        <ui:FluentLabel Margin="0,16,0,0" Text="FluentPictureBox：CornerRadius 裁圆角并描主题色边，0 表示原样" UseSecondaryColor="False" />
+                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                            <StackPanel.Resources>
+                                <DrawingImage x:Key="GelWide">
+                                    <DrawingImage.Drawing>
+                                        <GeometryDrawing Brush="#4682B4" Geometry="M0,0 L110,0 L110,66 L0,66 Z" />
+                                    </DrawingImage.Drawing>
+                                </DrawingImage>
+                                <DrawingImage x:Key="GelSquare">
+                                    <DrawingImage.Drawing>
+                                        <GeometryDrawing Geometry="M0,0 L66,0 L66,66 L0,66 Z">
+                                            <GeometryDrawing.Brush>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#FF8C00" Offset="0" />
+                                                    <GradientStop Color="#FFB566" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </GeometryDrawing.Brush>
+                                        </GeometryDrawing>
+                                    </DrawingImage.Drawing>
+                                </DrawingImage>
+                            </StackPanel.Resources>
+                            <ui:FluentPictureBox Width="110" Height="66" Margin="0,0,12,0" CornerRadius="12" Source="{StaticResource GelWide}" />
+                            <ui:FluentPictureBox Width="66" Height="66" Margin="0,0,12,0" CornerRadius="33" Source="{StaticResource GelSquare}" />
+                            <ui:FluentPictureBox Width="110" Height="66" Source="{StaticResource GelWide}" />
+                        </StackPanel>
 
                         <ui:FluentLabel Margin="0,16,0,0" Text="FluentWatermark：外层 Decorator，给内容铺斜向水印" UseSecondaryColor="False" />
                         <ui:FluentWatermark Margin="0,8,0,0"

@@ -32,11 +32,11 @@ WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Contr
 | [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [English](docs/en/controls-datetime.md) |
 | [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid | [English](docs/en/controls-collections.md) |
 | [控件·导航](docs/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame | [English](docs/en/controls-navigation.md) |
-| [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [English](docs/en/controls-layouts.md) |
+| [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusBar / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [English](docs/en/controls-layouts.md) |
 | [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble | [English](docs/en/controls-feedback.md) |
 | [控件·对话框与弹出](docs/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [English](docs/en/controls-dialogs.md) |
 | [控件·菜单与功能区](docs/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [English](docs/en/controls-menus.md) |
-| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [English](docs/en/controls-widgets.md) |
+| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [English](docs/en/controls-widgets.md) |
 | [窗口](docs/window.md) | FluentWindow、标题栏、Mica / Acrylic / Tabbed 背景与回退、DWM 圆角与描边 | [English](docs/en/window.md) |
 | [主题系统](docs/theming.md) | 主题 API、完整设计令牌表、强调色派生、字体排印、自定义控件接入 | [English](docs/en/theming.md) |
 
@@ -112,30 +112,82 @@ XAML 命名空间统一为 `http://schemas.wpfui-common/2026/xaml`，等价于
 ```csharp
 using WpfUi.Common.Theming;
 
-// 浅色 / 深色 / 跟随系统
 ApplicationThemeManager.Apply(ApplicationTheme.Dark);
-ApplicationThemeManager.ApplySystemTheme();
-
-// 自定义强调色（不读系统设置时）
-ApplicationThemeManager.Apply(ApplicationTheme.Light, Color.FromRgb(0, 153, 188));
-
-// 只想给某个局部作用域换肤：把令牌并进该元素的资源字典
-ApplicationThemeManager.Apply(myUserControl);
-
-// 订阅换肤通知
-ApplicationThemeManager.ThemeChanged += (s, e) => { /* 重绘自绘内容 */ };
 ```
 
-`ThemesDictionary Theme="..."` 与 `ApplicationThemeManager.Apply(...)` 是同一套状态，
-后者会覆盖前者；运行时切换后所有控件（含自绘控件）立即跟上。
+主题与图标的完整能力见下面 [主题系统](#主题系统) 与 [图标](#图标) 两节。
 
-### 用图标
+## 主题系统
 
-内嵌 Fluent System Icons 字体，`SymbolRegular` / `SymbolFilled` 两枚枚举各 9000+ 成员：
+主题状态是全局唯一的，`App.xaml` 里的 `ThemesDictionary Theme="..."` 与
+`ApplicationThemeManager.Apply(...)` 写的是同一份状态，后者在运行时覆盖前者；
+切换后所有控件（含自绘控件）立即跟上，不需要重建窗口。
+
+```csharp
+using WpfUi.Common.Theming;
+
+// 浅色 / 深色（所有已创建控件自动换肤）
+ApplicationThemeManager.Apply(ApplicationTheme.Dark);
+
+// 自定义强调色
+ApplicationThemeManager.Apply(ApplicationTheme.Light, Color.FromRgb(0, 120, 212));
+
+// 跟随系统：首次解析系统设置，之后由 SystemEvents 自动跟上
+ApplicationThemeManager.ApplySystemTheme();
+
+// 系统外观被改但事件没到时手动重读一次
+ApplicationThemeManager.RefreshSystemColors();
+
+// 只给某个局部作用域换肤（令牌并进该元素的资源字典）
+ApplicationThemeManager.Apply(myUserControl);
+
+// 订阅换肤通知，刷新自绘内容
+ApplicationThemeManager.ThemeChanged += (s, e) => myControl.InvalidateVisual();
+
+// 读取当前调色板（Fluent 设计令牌）
+Color fill = ApplicationThemeManager.Palette.ControlFillDefault;
+Brush text = ApplicationThemeManager.Palette.TextFillPrimaryBrush;
+```
+
+`FluentPalette` 提供与 WinUI 对齐的设计令牌：文本填充、控件填充、描边、卡片 / 层、
+强调色变体、系统状态色，配套还有 `FluentMetrics`（圆角 / 高度 / 动画时长）与
+`FluentTypography`（字号与字体族）。完整令牌表见
+[docs/theming.md](docs/theming.md)。
+
+自定义控件接入主题的写法与库内控件一致：构造函数里 `ApplicationThemeManager.EnsureInstalled(this)`，
+`Loaded` / `Unloaded` 里订阅退订 `ThemeChanged` 并在回调中 `InvalidateVisual()`，
+取色一律走 `DynamicResource ...Brush` 或 `ApplicationThemeManager.Palette`。
+
+## 控件总览
+
+| 分类 | 控件 |
+| --- | --- |
+| 按钮与基础 | `FluentButton` `FluentHyperlinkButton` `FluentToggleButton` `FluentToggleSwitch` `FluentSplitButton` `FluentDropDownButton` `FluentButtonGroup` `FluentProgressButton` `FluentLabel` `FluentSeparator` `FluentShield` `FluentGotoTop` `FluentAnchor` `FluentPictureBox` `FluentTag` `FluentTagContainer` |
+| 输入 | `FluentTextBox` `FluentPasswordBox` `FluentMaskedTextBox` `FluentRichTextBox` `FluentNumberBox` `FluentSearchBar` `FluentAutoSuggestBox` `FluentComboBox` `FluentCheckComboBox` `FluentPinBox` `FluentSlider` `FluentRangeSlider` `FluentTimeBar` `FluentCheckBox` `FluentRadioButton` |
+| 日期时间与颜色 | `FluentCalendar` `FluentCalendarDatePicker` `FluentDatePicker` `FluentTimePicker` `FluentCalendarWithClock` `FluentColorPicker` `FluentClock` `FluentFlipClock` |
+| 集合与数据 | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` |
+| 导航 | `FluentNavigationView` `FluentTabControl` `FluentTabView` `FluentBreadcrumbBar` `FluentPage` `FluentFrame` |
+| 布局与容器 | `FluentCard` `FluentCardAction` `FluentCardColor` `FluentCardExpander` `FluentExpander` `FluentElementGroup` `FluentWatermark` `FluentClientAreaBorder` `FluentStatusBar` `FluentStatusStrip` `FluentSplitContainer` `FluentFlexPanel` `FluentRelativePanel` `FluentCirclePanel` `FluentHoneycombPanel` `FluentWaterfallPanel` `FluentUniformGrid` `FluentWrapPanel` `FluentArc` |
+| 进度与反馈 | `FluentProgressBar` `FluentProgressRing` `FluentStepBar` `FluentInfoBar` `FluentBadge` `FluentInfoBadge` `FluentSnackbar` `FluentErrorProvider` `FluentLoadingScreen` `FluentTaskbarProgress` `FluentChatBubble` |
+| 对话框与弹出 | `FluentMessageBox` `FluentContentDialog` `FluentFlyout` `FluentPopup` `FluentDropDownList` `FluentToast` `FluentDrawer` |
+| 菜单与功能区 | `FluentMenu` `FluentContextMenu` `FluentMenuItem` `FluentToolBar` `FluentRibbon` |
+| 小组件与展示 | `FluentIcon` `SymbolIcon` `FontIcon` `ImageIcon` `FluentCodeBlock` `FluentScrollBar` `FluentScrollViewer` `FluentCarousel` `FluentTransitioningContentControl` `FluentCoverView` `FluentCoverFlow` `FluentGifImage` `FluentCompareSlider` `FluentPreviewSlider` `FluentNotifyIcon` `FluentRatingControl` `FluentThumbRate` |
+| 窗口 | `FluentWindow` `FluentTitleBar` `FluentCaptionButton` |
+
+外观统一由 `ControlAppearance`（`Secondary` / `Primary` / `Info` / `Success` / `Caution` / `Danger` / `Transparent` / `Dark` / `Light` 九值）与
+`IAppearanceControl` / `IIconControl` 接口驱动，自研控件实现同名接口即可复用整套取色逻辑。
+
+输入类控件统一提供圆角外壳、`PlaceholderText` 与左侧 `Icon`；列表 / 下拉 / 树沿用 WPF 原生
+`ItemsSource` 绑定，同时保留蓝本的 `DataSource` / `DisplayMember` / `ValueMember` 写法。
+
+## 图标
+
+Fluent System Icons 字体已内嵌进程序集，随包分发，无需安装字体文件。
+`SymbolRegular` / `SymbolFilled` 两枚枚举成员同名同序，可互相换算：
 
 ```xml
 <ui:SymbolIcon Symbol="WifiWarning24" Width="20" Height="20" />
-<ui:FluentIcon Symbol="Delete24" Width="20" Height="20" />
+<ui:FluentIcon Symbol="Delete24" FilledSymbol="Delete24" Width="20" Height="20" />
 <ui:FluentButton Content="删除" Icon="Delete24" Appearance="Danger" />
 ```
 
@@ -145,27 +197,27 @@ using WpfUi.Common.Controls;
 SymbolIcon icon = new SymbolIcon { Symbol = SymbolRegular.Play24 };
 char glyph = SymbolRegular.Play24.GetGlyph();     // 字形字符（SymbolExtensions 扩展方法）
 string name = SymbolRegular.Play24.GetString();   // 枚举名
-SymbolFilled filled = SymbolRegular.Play24.Swap();
+SymbolFilled filled = SymbolRegular.Play24.Swap();// 同族填充符号
 ```
 
-## 控件总览
+自绘内容里直接画符号用 `FluentPainting.DrawGlyph` 与内嵌字体族
+`FluentTypography.RegularIcon` / `FluentTypography.FilledIcon`；位图与矢量图走
+`ImageIcon`（图标位）或 `FluentPictureBox`（独立图片，带圆角裁剪与描边）。
 
-| 分类 | 控件 |
+## 运行 Gallery
+
+```bash
+dotnet run --project samples/WpfUi.Common.Gallery -c Release
+```
+
+Gallery 用左侧 `FluentNavigationView` 串起全部控件分类，右上角可切浅 / 深 / 跟随系统与背景材质，
+每页都同时接受两种主题的目视验证。另有两套示例：
+
+| 工程 | 说明 |
 | --- | --- |
-| 按钮与基础 | `FluentButton` `FluentHyperlinkButton` `FluentToggleButton` `FluentToggleSwitch` `FluentSplitButton` `FluentDropDownButton` `FluentButtonGroup` `FluentProgressButton` `FluentLabel` `FluentSeparator` `FluentShield` `FluentGotoTop` `FluentAnchor` `FluentTag` `FluentTagContainer` |
-| 输入 | `FluentTextBox` `FluentPasswordBox` `FluentMaskedTextBox` `FluentRichTextBox` `FluentNumberBox` `FluentSearchBar` `FluentAutoSuggestBox` `FluentComboBox` `FluentCheckComboBox` `FluentPinBox` `FluentSlider` `FluentRangeSlider` `FluentTimeBar` `FluentCheckBox` `FluentRadioButton` |
-| 日期时间与颜色 | `FluentCalendar` `FluentCalendarDatePicker` `FluentDatePicker` `FluentTimePicker` `FluentCalendarWithClock` `FluentColorPicker` `FluentClock` `FluentFlipClock` |
-| 集合与数据 | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` |
-| 导航 | `FluentNavigationView` `FluentTabControl` `FluentTabView` `FluentBreadcrumbBar` `FluentPage` `FluentFrame` |
-| 布局与容器 | `FluentCard` `FluentCardAction` `FluentCardColor` `FluentCardExpander` `FluentExpander` `FluentElementGroup` `FluentWatermark` `FluentClientAreaBorder` `FluentStatusStrip` `FluentSplitContainer` `FluentFlexPanel` `FluentRelativePanel` `FluentCirclePanel` `FluentHoneycombPanel` `FluentWaterfallPanel` `FluentUniformGrid` `FluentWrapPanel` `FluentArc` |
-| 进度与反馈 | `FluentProgressBar` `FluentProgressRing` `FluentStepBar` `FluentInfoBar` `FluentBadge` `FluentInfoBadge` `FluentSnackbar` `FluentErrorProvider` `FluentLoadingScreen` `FluentTaskbarProgress` `FluentChatBubble` |
-| 对话框与弹出 | `FluentMessageBox` `FluentContentDialog` `FluentFlyout` `FluentPopup` `FluentDropDownList` `FluentToast` `FluentDrawer` |
-| 菜单与功能区 | `FluentMenu` `FluentContextMenu` `FluentMenuItem` `FluentToolBar` `FluentRibbon` |
-| 小组件与展示 | `FluentIcon` `SymbolIcon` `FontIcon` `ImageIcon` `FluentCodeBlock` `FluentScrollBar` `FluentScrollViewer` `FluentCarousel` `FluentTransitioningContentControl` `FluentCoverView` `FluentCoverFlow` `FluentGifImage` `FluentCompareSlider` `FluentPreviewSlider` `FluentNotifyIcon` `FluentRatingControl` `FluentThumbRate` |
-| 窗口 | `FluentWindow` `FluentTitleBar` `FluentCaptionButton` |
-
-外观统一由 `ControlAppearance`（`Secondary` / `Primary` / `Info` / `Success` / `Caution` / `Danger` / `Transparent` / `Dark` / `Light` 九值）与
-`IAppearanceControl` / `IIconControl` 接口驱动，自研控件实现同名接口即可复用整套取色逻辑。
+| `samples/WpfUi.Common.Gallery` | 控件总览（项目引用，`net8.0-windows`） |
+| `samples/WpfUi.Common.Demo` | 最小接入示例：一个窗口把常用控件铺一遍（项目引用） |
+| `samples/WpfUi.Common.Demo46` | 仿蓝本 .NET Framework 4.6 演示的分页示例，同时验收 NuGet 包本体 |
 
 ## 目录结构
 
@@ -181,7 +233,7 @@ samples/WpfUi.Common.Gallery   控件总览演示程序（含浅/深两套主题
 samples/WpfUi.Common.Demo      最小接入示例（项目引用）
 samples/WpfUi.Common.Demo46    net46 完整示例，同时充当包本体验收工程（NuGet 包引用）
 tests/WpfUi.Common.Smoke       无界面冒烟自检（STA 线程实例化 + 像素断言）
-docs/                        中文参考手册
+docs/                        中文参考手册（docs/en/ 为等结构英文镜像）
 tools/                       调色板与图标枚举生成脚本
 ```
 
@@ -194,19 +246,62 @@ dotnet run --project samples/WpfUi.Common.Gallery   # 控件总览
 ```
 
 `samples/WpfUi.Common.Demo46` 在总解决方案 `WpfUi.Common.slnx` 里用 `PackageReference` 引**已发布到
-nuget.org 的 `WpfUi.Common 1.0.0`**（不是项目引用），目的是让示例顺带验收从公共源还原回来的包本体——
-它自己的 `nuget.config` 只留 nuget.org 一个源。所以干净克隆不必先打包，直接编就行：
+nuget.org 的 `WpfUi.Common`**（不是项目引用），目的是让示例顺带验收从公共源还原回来的包本体。它的
+`nuget.config` 目前把仓库打包目录排在 nuget.org 前面，方便边改库边看效果：
 
 ```bash
-dotnet build WpfUi.Common.slnx -c Release
+dotnet pack src/WpfUi.Common -c Release        # 产出 src/WpfUi.Common/bin/Release
+dotnet build samples/WpfUi.Common.Demo46 -c Release
 ```
 
-改完库想立刻在 Demo46 里看效果，就先 `dotnet pack src/WpfUi.Common -c Release`，再把
-`src/WpfUi.Common/bin/Release` 临时加回 `samples/WpfUi.Common.Demo46/nuget.config`（或清掉
-`~/.nuget/packages/wpfui.common` 缓存后重装同版本），否则还原到的仍是线上那个包。
+发版后想让 Demo46 严格走公共源，删掉 `nuget.config` 里的 `local` 那一行即可；
+清过缓存（`~/.nuget/packages/wpfui.common`）后还原到的就是线上包，本地改动不会再混进来。
 
 多目标构建需要对应版本的 .NET SDK（`net46` 需要 .NET Framework 参考程序集，
 `Microsoft.NETFramework.ReferenceAssemblies` 已在工程里按条件引用）。
+
+## 版本说明
+
+### 1.0.1
+
+- 手册补齐英文镜像：`docs/en/` 全部 12 篇 + `README.en.md`，中英双向跳转，随包分发
+  （1.0.0 的包内只有中文，英文版从本版本起才对 NuGet 使用者可见）。
+- 新增 `FluentPictureBox`（圆角裁剪 + 主题描边的图片）与 `FluentStatusBar`
+  （任意元素底栏，与既有的 `FluentStatusStrip` 并列，按蓝本分工）。
+- 修正 4 处手册与实现不符：`ControlAppearance` 成员表多写了不存在的 `Default`、
+  `LeftMinimal` 导航模式的 `IsPaneOpen` 默认为真、`FluentProgressRing` 停用后仍占位、
+  功能区 `SelectTab` 的作用范围。
+- 按蓝本补齐成员级 API：开关族（`FluentToggleButton` / `FluentCheckBox` / `FluentRadioButton` / `FluentToggleSwitch`）的
+  `CheckedChanged` 与三态 `CheckStateChanged`、`FluentTabControl.AddTab(text, content)` 与 `FluentTabItem(text, content)`、
+  `FluentTreeView.SelectedNode` / `SelectedNodeChanged` / `SelectNode`（可写，赋值会展开祖先链）。
+- 修正 `FluentProgressButton` 的非正总量：从回落到 100 改为按蓝本回落到 1，手册同步更新。
+- 冒烟自检扩到 134 项。
+
+### 1.0.0
+
+- 首个正式版：按 WinformUi 蓝本逐控件对齐，覆盖按钮 / 输入 / 日期时间颜色 / 集合数据 /
+  导航容器 / 进度反馈 / 对话框弹出 / 菜单功能区 / 小组件展示 / 窗口十类共 116 个公开控件类型。
+- 主题系统（浅 / 深 / 跟随系统 + 自定义强调色 + 局部作用域换肤）、内嵌 Fluent System Icons 字体
+  与生成的 `SymbolRegular` / `SymbolFilled` 枚举、`FluentWindow` 的 Mica / Acrylic / Tabbed 背景与
+  DWM 圆角、属性网格与工具箱的设计器体验。
+- 四个目标框架：`net46` / `net6.0-windows` / `net8.0-windows` / `net10.0-windows`。
+
+## 使用建议
+
+- **DPI**：WPF 默认按系统 DPI 缩放，`PerMonitorV2` 需要自己在应用清单与 `app.config` 里声明，
+  可直接抄 [samples/WpfUi.Common.Gallery/app.manifest](samples/WpfUi.Common.Gallery/app.manifest)。
+  本库度量都是 DIP，矢量绘制天然清晰，高 DPI 下不会出现位图拉伸。
+- **接入顺序**：`App.xaml` 必须先合并 `ThemesDictionary` 与 `ControlsDictionary`，否则控件拿不到
+  隐式样式，呈现为「裸」的原生外观；想按元素作用域换肤就用 `ApplicationThemeManager.Apply(element)`。
+- **设计器**：控件都标注了 `ToolboxItem` / `Category` / `Description` / 默认属性与事件说明，
+  可拖进 VS 工具箱；集合类属性提供集合编辑器智能标记，属性窗口按 `Fluent UI` / `Behavior` / `Data` 分类。
+- **混用原生控件**：原生 WPF 控件放进 `FluentWindow` 不会自动换肤（主题令牌只作用在本库样式上），
+  需要一致观感时换用同名本库控件，或自行把令牌 `DynamicResource` 引过去。
+- **自绘控件**：需要跟随主题时按 [主题系统](#主题系统) 末尾的写法接入，取色一律走调色板而不是硬编码。
+- **对话框与托盘**：`FluentMessageBox` / `FluentContentDialog` 走 WPF 的窗口 / 浮层模型，
+  `FluentNotifyIcon` 自己管理 Shell 图标生命周期，务必在退出前 `Dispose`（`using` 或 `Window.Closed`）。
+- **`net46` 限制**：`FluentWindow` 的 Mica / Tabbed 背景与逐位透明材质在 .NET Framework 上按
+  纯色回退（系统 API 缺失时不抛异常），其余控件行为与 .NET 8 一致。
 
 ## 许可
 

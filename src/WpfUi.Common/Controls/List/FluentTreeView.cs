@@ -12,6 +12,9 @@ namespace WpfUi.Common.Controls
     /// Fluent 树视图。行高 30、缩进 18，展开箭头用 Chevron 字形，选中项左侧出现强调色指示条。
     /// 既可以直接挂 <see cref="FluentTreeNode"/> 集合（本控件内置对应的层级模板），也可以用原生
     /// <see cref="ItemsControl.ItemsSourceProperty"/> + 自定义 <see cref="HierarchicalDataTemplate"/>。
+    /// <para>与蓝本的差异：原生 <see cref="TreeView.SelectedItem"/> 只读且拿到的是条目容器，
+    /// 因此另提供类型化的 <see cref="SelectedNode"/>（可读写，赋值会展开祖先链），
+    /// 并补上蓝本的 <see cref="SelectedNodeChanged"/>。</para>
     /// </summary>
     [ToolboxItem(true)]
     [Description("Fluent 树视图；内置 FluentTreeNode 层级模板，也可自行绑定数据。")]
@@ -70,6 +73,195 @@ namespace WpfUi.Common.Controls
         {
             get { return (double)GetValue(ItemHeightProperty); }
             set { SetValue(ItemHeightProperty, value); }
+        }
+
+        /// <summary>当前选中的节点数据，对应蓝本同名的 <c>SelectedNode</c>。赋值会沿数据树找到该节点、
+        /// 展开它的各级祖先再选中；节点不在树里或容器生成不出来时是空操作。传 null 取消选中。</summary>
+        [Browsable(false)]
+        [Description("当前选中的树节点，赋值可选中深层节点。")]
+        public FluentTreeNode SelectedNode
+        {
+            get { return NodeOf(SelectedItem); }
+            set { SelectNode(value); }
+        }
+
+        /// <summary>选中节点变化后触发，命名对齐蓝本的 <c>SelectedNodeChanged</c>。</summary>
+        [Category("Fluent UI")]
+        [Description("选中节点变化后触发。")]
+        public event EventHandler SelectedNodeChanged;
+
+        /// <summary>触发 <see cref="SelectedNodeChanged"/>。</summary>
+        protected virtual void OnSelectedNodeChanged(EventArgs e)
+        {
+            EventHandler handler = SelectedNodeChanged;
+            if (handler != null)
+            {
+                handler(this, e);
+            }
+        }
+
+        /// <summary>选中某节点：WPF 要求容器已生成，因此逐层展开并在每次展开后补一次排版。</summary>
+        public void SelectNode(FluentTreeNode node)
+        {
+            if (node == null)
+            {
+                TreeViewItem current = ContainerFor(SelectedItem);
+                if (current != null)
+                {
+                    current.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
+                }
+
+                return;
+            }
+
+            var path = new System.Collections.Generic.List<object>();
+            if (!TryFindPath(Items, node, path))
+            {
+                return;
+            }
+
+            TreeViewItem container = null;
+            for (int i = 0; i < path.Count; i++)
+            {
+                ItemContainerGenerator generator = container == null ? ItemContainerGenerator : container.ItemContainerGenerator;
+                container = generator.ContainerFromItem(path[i]) as TreeViewItem;
+                if (container == null)
+                {
+                    PulseLayout();
+                    container = generator.ContainerFromItem(path[i]) as TreeViewItem;
+                }
+
+                if (container == null)
+                {
+                    return;
+                }
+
+                if (i >= path.Count - 1)
+                {
+                    break;
+                }
+
+                container.IsExpanded = true;
+
+                // 展开只是把 IsExpanded 置上，子容器要等这一层排过版才生成，否则下一轮查不到。
+                if (container.ItemContainerGenerator.ContainerFromItem(path[i + 1]) == null)
+                {
+                    PulseLayout();
+                }
+            }
+
+            container.IsSelected = true;
+        }
+
+        /// <summary>
+        /// 展开一层后需要再走一次排版，子容器才会被生成。<see cref="UIElement.UpdateLayout" /> 只在
+        /// 元素已接到呈现源（窗口已 Show）时起作用，未显示的宿主里得自己按现有尺寸补排一次。
+        /// </summary>
+        private void PulseLayout()
+        {
+            UpdateLayout();
+            Size size = RenderSize;
+            if (size.Width <= 0 || size.Height <= 0)
+            {
+                return;
+            }
+
+            Measure(size);
+            Arrange(new Rect(0, 0, size.Width, size.Height));
+        }
+
+        /// <summary>
+        /// <see cref="TreeView.SelectedItem" /> 绑数据项时给出的是节点数据，直接塞 <see cref="TreeViewItem" /> 时给出的才是容器，
+        /// 两种形态在这里归一成节点数据。
+        /// </summary>
+        private static FluentTreeNode NodeOf(object selected)
+        {
+            var node = selected as FluentTreeNode;
+            if (node != null)
+            {
+                return node;
+            }
+
+            var container = selected as TreeViewItem;
+            return container == null ? null : container.DataContext as FluentTreeNode;
+        }
+
+        /// <summary>把当前选中项反查成条目容器，数据项要沿树逐层查已生成的容器。</summary>
+        private TreeViewItem ContainerFor(object selected)
+        {
+            if (selected == null)
+            {
+                return null;
+            }
+
+            var container = selected as TreeViewItem;
+            if (container != null)
+            {
+                return container;
+            }
+
+            return FindContainerFor(this, selected);
+        }
+
+        private static TreeViewItem FindContainerFor(ItemsControl parent, object data)
+        {
+            for (int i = 0; i < parent.Items.Count; i++)
+            {
+                var container = parent.ItemContainerGenerator.ContainerFromIndex(i) as TreeViewItem;
+                if (container == null)
+                {
+                    continue;
+                }
+
+                if (ReferenceEquals(container.DataContext, data) || ReferenceEquals(container.Header, data))
+                {
+                    return container;
+                }
+
+                TreeViewItem nested = FindContainerFor(container, data);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool TryFindPath(System.Collections.IEnumerable items, FluentTreeNode node, System.Collections.Generic.List<object> path)
+        {
+            foreach (object item in items)
+            {
+                var data = item as FluentTreeNode;
+                if (data == null)
+                {
+                    continue;
+                }
+
+                path.Add(data);
+                if (ReferenceEquals(data, node))
+                {
+                    return true;
+                }
+
+                if (TryFindPath(data.Nodes, node, path))
+                {
+                    return true;
+                }
+
+                path.RemoveAt(path.Count - 1);
+            }
+
+            return false;
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == SelectedItemProperty)
+            {
+                OnSelectedNodeChanged(EventArgs.Empty);
+            }
         }
 
         private static readonly HierarchicalDataTemplate NodeTemplate = CreateNodeTemplate();

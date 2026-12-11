@@ -225,6 +225,49 @@ logo.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/logo.png"))
 
 - The image lifecycle belongs to WPF, callers do not release anything; the `Image` child is likewise given `Style = null` so host implicit styles cannot rewrite it.
 
+## FluentPictureBox
+
+An image with rounded clipping and a themed stroke: derived from the stock `Image` (source file `Controls/Basic/FluentPictureBox.cs`), mirroring the blueprint control of the same name (which derives from the WinForms `PictureBox`). `Stretch` defaults to `Uniform`, equivalent to the blueprint's `PictureBoxSizeMode.Zoom`.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Source | ImageSource | null | Bitmap / vector image source (inherited from `Image`, and the default property). |
+| CornerRadius | int | 0 | Corner radius in whole DIP. 0 means neither clipped nor stroked; negative values are clamped to 0 by a coercion callback, so reads always return a legal radius. |
+
+Members inherited from `Image` / `FrameworkElement` (`Width`, `Height`, `Stretch`, `Opacity` and so on) keep working; this control does not redeclare them.
+
+### Constants
+
+| Member | Description |
+| --- | --- |
+| CornerRadiusProperty | Dependency property identifier of the corner radius property above. |
+
+### Examples
+
+```xml
+<ui:FluentPictureBox Source="{StaticResource CoverImage}"
+                     Width="110" Height="66"
+                     CornerRadius="12" />
+<ui:FluentPictureBox Source="{StaticResource Avatar}"
+                     Width="66" Height="66"
+                     CornerRadius="33" />
+```
+
+```csharp
+FluentPictureBox box = new FluentPictureBox();
+box.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/cover.png"));
+box.CornerRadius = 12;
+```
+
+### Notes
+
+- The clip geometry is produced at the end of `ArrangeOverride` from the arranged size, so changing `Width` / `Height` or having the parent re-arrange re-clips automatically with no manual refresh.
+- The stroke is drawn in `OnRender` as a rounded rectangle with the 1px `FluentPalette.DividerStrokeDefaultBrush` (inset by 0.5px to sit on the pixel grid) and is repainted when the theme changes; nothing is drawn when `CornerRadius` is 0.
+- When the radius exceeds half of the short side, WPF's `RectangleGeometry` scales the radii down proportionally, so on a square any radius of at least half the edge yields a circle - no clamping needed in user code.
+- With no `ImageSource` it is an empty placeholder of the declared size and does not throw, matching `Image`.
+
 ## SymbolExtensions and the two symbol enums
 
 `SymbolExtensions` (`Controls/IconElement/SymbolExtensions.cs`) is the static helper between the symbol enums and their glyphs / names.

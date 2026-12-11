@@ -67,7 +67,7 @@ sendButton.Click += OnSend;
 
 ### 事件
 
-无新增事件,使用继承的 `Checked` / `Unchecked` / `Indeterminate`(均 RoutedEventHandler)与 `Click`。
+蓝本命名的 `CheckedChanged`(`EventHandler`):`IsChecked` 属性变化后触发,派生类可覆写 `OnCheckedChanged(EventArgs)`。此外使用继承的 `Checked` / `Unchecked` / `Indeterminate`(均 RoutedEventHandler)与 `Click`。
 
 ### 示例
 
@@ -139,7 +139,7 @@ private void OnPinChanged(object sender, RoutedEventArgs e)
 
 ### 事件
 
-无新增事件,使用继承的 `Checked` / `Unchecked` / `Click`。
+蓝本命名的 `CheckedChanged`(`EventHandler`):`IsChecked` 变化后触发,派生类可覆写 `OnCheckedChanged(EventArgs)`。此外使用继承的 `Checked` / `Unchecked` / `Click`。
 
 ### 示例
 
@@ -336,7 +336,7 @@ group.SelectedIndex = 0;
 | IsProgressing | bool | false | 是否处于进度态,为真时 `Click` 与 `Command` 不执行 |
 | ProgressStyle | FluentProgressStyle | FluentProgressStyle.Continuous | Continuous 按比例填充,Cyclic 循环滑过 |
 | ProgressValue | double | 0.0 | 当前进度值,自动夹取到 `0..ProgressMaximum` |
-| ProgressMaximum | double | 100.0 | 进度总量,非正值回写为 100 |
+| ProgressMaximum | double | 100.0 | 进度总量,非正值回写为 1(与蓝本一致:总量最小为 1,任何正值即满格) |
 | ProgressThickness | double | 3(FluentProgressButton.DefaultProgressThickness) | 进度带粗细,下限 1 |
 | Fraction | double | — | 只读,当前占比 0~1,总量非法时按 0 |
 

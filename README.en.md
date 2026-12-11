@@ -2,7 +2,6 @@
 
 > Language: English | [简体中文](README.md) <!--lang-->
 
-
 A control library that brings the full Fluent Design (Windows 11 / WinUI 3 style) to WPF.
 Pure C# + XAML, no third-party UI framework dependency, icon fonts embedded, ready to use out of the box.
 
@@ -33,11 +32,11 @@ events, compilable examples and usage notes.
 | [Controls · Date, Time and Color](docs/en/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [中文](docs/controls-datetime.md) |
 | [Controls · Collections and Data](docs/en/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid | [中文](docs/controls-collections.md) |
 | [Controls · Navigation](docs/en/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame | [中文](docs/controls-navigation.md) |
-| [Controls · Layout and Containers](docs/en/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [中文](docs/controls-layouts.md) |
+| [Controls · Layout and Containers](docs/en/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusBar / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [中文](docs/controls-layouts.md) |
 | [Controls · Progress and Feedback](docs/en/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble | [中文](docs/controls-feedback.md) |
 | [Controls · Dialogs and Popups](docs/en/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [中文](docs/controls-dialogs.md) |
 | [Controls · Menus and Ribbon](docs/en/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [中文](docs/controls-menus.md) |
-| [Controls · Widgets and Display](docs/en/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [中文](docs/controls-widgets.md) |
+| [Controls · Widgets and Display](docs/en/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [中文](docs/controls-widgets.md) |
 | [Window](docs/en/window.md) | FluentWindow, title bar, Mica / Acrylic / Tabbed backdrops and fallback, DWM corner radius and border | [中文](docs/window.md) |
 | [Theming system](docs/en/theming.md) | Theme API, the full design token table, accent color derivation, typography, hooking up custom controls | [中文](docs/theming.md) |
 
@@ -113,30 +112,84 @@ The XAML namespace is always `http://schemas.wpfui-common/2026/xaml`, equivalent
 ```csharp
 using WpfUi.Common.Theming;
 
-// Light / dark / follow the system
 ApplicationThemeManager.Apply(ApplicationTheme.Dark);
-ApplicationThemeManager.ApplySystemTheme();
-
-// Custom accent color (when not reading system settings)
-ApplicationThemeManager.Apply(ApplicationTheme.Light, Color.FromRgb(0, 153, 188));
-
-// To re-skin only one local scope: merge the tokens into that element's resource dictionary
-ApplicationThemeManager.Apply(myUserControl);
-
-// Subscribe to re-skin notifications
-ApplicationThemeManager.ThemeChanged += (s, e) => { /* redraw custom-drawn content */ };
 ```
 
-`ThemesDictionary Theme="..."` and `ApplicationThemeManager.Apply(...)` drive the same state,
-the latter overriding the former; after a runtime switch every control (custom-drawn ones included) follows immediately.
+The full theming and icon capabilities are covered in the [Theming system](#theming-system) and [Icons](#icons) sections below.
 
-### Use icons
+## Theming system
 
-The Fluent System Icons font is embedded, and the `SymbolRegular` / `SymbolFilled` enums each have 9000+ members:
+Theme state is globally unique: the `ThemesDictionary Theme="..."` in `App.xaml` and
+`ApplicationThemeManager.Apply(...)` write the same state, the latter overriding the former at runtime;
+after a switch every control (custom-drawn ones included) follows immediately, with no need to rebuild the window.
+
+```csharp
+using WpfUi.Common.Theming;
+
+// Light / dark (every control already created re-skins itself)
+ApplicationThemeManager.Apply(ApplicationTheme.Dark);
+
+// A custom accent color
+ApplicationThemeManager.Apply(ApplicationTheme.Light, Color.FromRgb(0, 120, 212));
+
+// Follow the system: resolve the system settings once, then let SystemEvents keep up
+ApplicationThemeManager.ApplySystemTheme();
+
+// Re-read the system appearance manually when it changed but the event did not arrive
+ApplicationThemeManager.RefreshSystemColors();
+
+// Re-skin one local scope only (the tokens are merged into that element's resource dictionary)
+ApplicationThemeManager.Apply(myUserControl);
+
+// Subscribe to re-skin notifications to refresh custom-drawn content
+ApplicationThemeManager.ThemeChanged += (s, e) => myControl.InvalidateVisual();
+
+// Read the current palette (the Fluent design tokens)
+Color fill = ApplicationThemeManager.Palette.ControlFillDefault;
+Brush text = ApplicationThemeManager.Palette.TextFillPrimaryBrush;
+```
+
+`FluentPalette` exposes the design tokens aligned with WinUI: text fills, control fills, strokes, card / layer
+colors, accent variants and system status colors, together with `FluentMetrics` (corner radius / heights / animation
+durations) and `FluentTypography` (font sizes and families). The full token table lives in
+[docs/en/theming.md](docs/en/theming.md).
+
+Hooking a custom control up to the theme follows exactly what the library's own controls do: call
+`ApplicationThemeManager.EnsureInstalled(this)` in the constructor, subscribe and unsubscribe from `ThemeChanged` in
+`Loaded` / `Unloaded` and call `InvalidateVisual()` in the callback, and take every color through
+`DynamicResource ...Brush` or `ApplicationThemeManager.Palette`.
+
+## Control overview
+
+| Category | Controls |
+| --- | --- |
+| Buttons and basics | `FluentButton` `FluentHyperlinkButton` `FluentToggleButton` `FluentToggleSwitch` `FluentSplitButton` `FluentDropDownButton` `FluentButtonGroup` `FluentProgressButton` `FluentLabel` `FluentSeparator` `FluentShield` `FluentGotoTop` `FluentAnchor` `FluentPictureBox` `FluentTag` `FluentTagContainer` |
+| Inputs | `FluentTextBox` `FluentPasswordBox` `FluentMaskedTextBox` `FluentRichTextBox` `FluentNumberBox` `FluentSearchBar` `FluentAutoSuggestBox` `FluentComboBox` `FluentCheckComboBox` `FluentPinBox` `FluentSlider` `FluentRangeSlider` `FluentTimeBar` `FluentCheckBox` `FluentRadioButton` |
+| Date, time and color | `FluentCalendar` `FluentCalendarDatePicker` `FluentDatePicker` `FluentTimePicker` `FluentCalendarWithClock` `FluentColorPicker` `FluentClock` `FluentFlipClock` |
+| Collections and data | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` |
+| Navigation | `FluentNavigationView` `FluentTabControl` `FluentTabView` `FluentBreadcrumbBar` `FluentPage` `FluentFrame` |
+| Layout and containers | `FluentCard` `FluentCardAction` `FluentCardColor` `FluentCardExpander` `FluentExpander` `FluentElementGroup` `FluentWatermark` `FluentClientAreaBorder` `FluentStatusBar` `FluentStatusStrip` `FluentSplitContainer` `FluentFlexPanel` `FluentRelativePanel` `FluentCirclePanel` `FluentHoneycombPanel` `FluentWaterfallPanel` `FluentUniformGrid` `FluentWrapPanel` `FluentArc` |
+| Progress and feedback | `FluentProgressBar` `FluentProgressRing` `FluentStepBar` `FluentInfoBar` `FluentBadge` `FluentInfoBadge` `FluentSnackbar` `FluentErrorProvider` `FluentLoadingScreen` `FluentTaskbarProgress` `FluentChatBubble` |
+| Dialogs and popups | `FluentMessageBox` `FluentContentDialog` `FluentFlyout` `FluentPopup` `FluentDropDownList` `FluentToast` `FluentDrawer` |
+| Menus and ribbon | `FluentMenu` `FluentContextMenu` `FluentMenuItem` `FluentToolBar` `FluentRibbon` |
+| Widgets and display | `FluentIcon` `SymbolIcon` `FontIcon` `ImageIcon` `FluentCodeBlock` `FluentScrollBar` `FluentScrollViewer` `FluentCarousel` `FluentTransitioningContentControl` `FluentCoverView` `FluentCoverFlow` `FluentGifImage` `FluentCompareSlider` `FluentPreviewSlider` `FluentNotifyIcon` `FluentRatingControl` `FluentThumbRate` |
+| Window | `FluentWindow` `FluentTitleBar` `FluentCaptionButton` |
+
+Appearance is driven uniformly by `ControlAppearance` (the nine members `Secondary` / `Primary` / `Info` / `Success` / `Caution` / `Danger` / `Transparent` / `Dark` / `Light`) and the
+`IAppearanceControl` / `IIconControl` interfaces; a custom control implementing the same interfaces reuses the whole color-resolution logic.
+
+Input controls uniformly provide a rounded shell, `PlaceholderText` and a leading `Icon`; list / drop-down / tree
+controls follow native WPF `ItemsSource` binding while keeping the blueprint's `DataSource` / `DisplayMember` /
+`ValueMember` spellings.
+
+## Icons
+
+The Fluent System Icons font is embedded into the assembly and shipped with the package; no font file needs to be
+installed. The `SymbolRegular` and `SymbolFilled` enums share member names and order, so they convert into each other:
 
 ```xml
 <ui:SymbolIcon Symbol="WifiWarning24" Width="20" Height="20" />
-<ui:FluentIcon Symbol="Delete24" Width="20" Height="20" />
+<ui:FluentIcon Symbol="Delete24" FilledSymbol="Delete24" Width="20" Height="20" />
 <ui:FluentButton Content="Delete" Icon="Delete24" Appearance="Danger" />
 ```
 
@@ -146,27 +199,28 @@ using WpfUi.Common.Controls;
 SymbolIcon icon = new SymbolIcon { Symbol = SymbolRegular.Play24 };
 char glyph = SymbolRegular.Play24.GetGlyph();     // Glyph character (SymbolExtensions extension method)
 string name = SymbolRegular.Play24.GetString();   // Enum name
-SymbolFilled filled = SymbolRegular.Play24.Swap();
+SymbolFilled filled = SymbolRegular.Play24.Swap();// Same-family filled symbol
 ```
 
-## Control overview
+To draw a symbol directly inside custom-drawn content, use `FluentPainting.DrawGlyph` with the embedded font families
+`FluentTypography.RegularIcon` / `FluentTypography.FilledIcon`; bitmaps and vector images go through
+`ImageIcon` (the icon slot) or `FluentPictureBox` (a standalone image with rounded clipping and a border).
 
-| Category | Controls |
+## Running the Gallery
+
+```bash
+dotnet run --project samples/WpfUi.Common.Gallery -c Release
+```
+
+The Gallery strings every control category together in a left-hand `FluentNavigationView`; the top right switches
+light / dark / follow-system and the backdrop material, and every page is laid out to be eyeballed under both
+themes. Two further sample apps ship alongside it:
+
+| Project | Description |
 | --- | --- |
-| Buttons and basics | `FluentButton` `FluentHyperlinkButton` `FluentToggleButton` `FluentToggleSwitch` `FluentSplitButton` `FluentDropDownButton` `FluentButtonGroup` `FluentProgressButton` `FluentLabel` `FluentSeparator` `FluentShield` `FluentGotoTop` `FluentAnchor` `FluentTag` `FluentTagContainer` |
-| Inputs | `FluentTextBox` `FluentPasswordBox` `FluentMaskedTextBox` `FluentRichTextBox` `FluentNumberBox` `FluentSearchBar` `FluentAutoSuggestBox` `FluentComboBox` `FluentCheckComboBox` `FluentPinBox` `FluentSlider` `FluentRangeSlider` `FluentTimeBar` `FluentCheckBox` `FluentRadioButton` |
-| Date, time and color | `FluentCalendar` `FluentCalendarDatePicker` `FluentDatePicker` `FluentTimePicker` `FluentCalendarWithClock` `FluentColorPicker` `FluentClock` `FluentFlipClock` |
-| Collections and data | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` |
-| Navigation | `FluentNavigationView` `FluentTabControl` `FluentTabView` `FluentBreadcrumbBar` `FluentPage` `FluentFrame` |
-| Layout and containers | `FluentCard` `FluentCardAction` `FluentCardColor` `FluentCardExpander` `FluentExpander` `FluentElementGroup` `FluentWatermark` `FluentClientAreaBorder` `FluentStatusStrip` `FluentSplitContainer` `FluentFlexPanel` `FluentRelativePanel` `FluentCirclePanel` `FluentHoneycombPanel` `FluentWaterfallPanel` `FluentUniformGrid` `FluentWrapPanel` `FluentArc` |
-| Progress and feedback | `FluentProgressBar` `FluentProgressRing` `FluentStepBar` `FluentInfoBar` `FluentBadge` `FluentInfoBadge` `FluentSnackbar` `FluentErrorProvider` `FluentLoadingScreen` `FluentTaskbarProgress` `FluentChatBubble` |
-| Dialogs and popups | `FluentMessageBox` `FluentContentDialog` `FluentFlyout` `FluentPopup` `FluentDropDownList` `FluentToast` `FluentDrawer` |
-| Menus and ribbon | `FluentMenu` `FluentContextMenu` `FluentMenuItem` `FluentToolBar` `FluentRibbon` |
-| Widgets and display | `FluentIcon` `SymbolIcon` `FontIcon` `ImageIcon` `FluentCodeBlock` `FluentScrollBar` `FluentScrollViewer` `FluentCarousel` `FluentTransitioningContentControl` `FluentCoverView` `FluentCoverFlow` `FluentGifImage` `FluentCompareSlider` `FluentPreviewSlider` `FluentNotifyIcon` `FluentRatingControl` `FluentThumbRate` |
-| Window | `FluentWindow` `FluentTitleBar` `FluentCaptionButton` |
-
-Appearance is driven uniformly by `ControlAppearance` (the nine members `Secondary` / `Primary` / `Info` / `Success` / `Caution` / `Danger` / `Transparent` / `Dark` / `Light`) and the
-`IAppearanceControl` / `IIconControl` interfaces; a custom control implementing the same interfaces reuses the whole color-resolution logic.
+| `samples/WpfUi.Common.Gallery` | Control overview (project reference, `net8.0-windows`) |
+| `samples/WpfUi.Common.Demo` | Minimal integration sample: one window with the common controls (project reference) |
+| `samples/WpfUi.Common.Demo46` | Paged sample modelled on the blueprint's .NET Framework 4.6 demo, doubling as acceptance for the NuGet package itself |
 
 ## Repository layout
 
@@ -194,25 +248,75 @@ dotnet run --project tests/WpfUi.Common.Smoke      # Smoke self-check; a non-zer
 dotnet run --project samples/WpfUi.Common.Gallery   # Control overview
 ```
 
-In `WpfUi.Common.slnx`, `samples/WpfUi.Common.Demo46` references **`WpfUi.Common 1.0.0` as published on
-nuget.org** through `PackageReference` (not a project reference), so the sample also validates the package as
-restored from the public feed; its own `nuget.config` lists nuget.org as the only source. A clean clone therefore
-needs no pre-packing step:
+In the umbrella solution `WpfUi.Common.slnx`, `samples/WpfUi.Common.Demo46` uses a `PackageReference` to **the
+`WpfUi.Common` published on nuget.org** (not a project reference) so that the sample also validates the package
+restored from the public feed. Its `nuget.config` currently lists the repository's packing output ahead of
+nuget.org, which makes it easy to change the library and see the result at once:
 
 ```bash
-dotnet build WpfUi.Common.slnx -c Release
+dotnet pack src/WpfUi.Common -c Release        # Writes into src/WpfUi.Common/bin/Release
+dotnet build samples/WpfUi.Common.Demo46 -c Release
 ```
 
-To see a library change inside Demo46 immediately, run `dotnet pack src/WpfUi.Common -c Release` first and
-temporarily add `src/WpfUi.Common/bin/Release` back to `samples/WpfUi.Common.Demo46/nuget.config` (or clear the
-`~/.nuget/packages/wpfui.common` cache and reinstall the same version); otherwise restore keeps resolving the
-published package.
-
-If you only change the library and do not want to pack every time, build `dotnet build src/WpfUi.Common -c Release` on its own,
-or use the bundled `samples/WpfUi.Common.Demo46/WpfUi.Common.Demo46.slnx` (which likewise requires the package to exist first).
+After a release, to make Demo46 use strictly the public feed, delete the `local` line from `nuget.config`;
+once the cache is cleared (`~/.nuget/packages/wpfui.common`) restore resolves the live package and local edits can
+no longer leak in.
 
 Multi-target builds need the matching .NET SDK versions (`net46` needs the .NET Framework reference assemblies;
 `Microsoft.NETFramework.ReferenceAssemblies` is already referenced conditionally in the project).
+
+## Version notes
+
+### 1.0.1
+
+- The manuals gained their English mirror: all 12 files under `docs/en/` plus `README.en.md`, with two-way language
+  links, shipped inside the package (1.0.0 carried Chinese only, so the English manuals become visible to NuGet
+  consumers from this version on).
+- Added `FluentPictureBox` (an image with rounded clipping plus a themed border) and `FluentStatusBar`
+  (a bottom bar for arbitrary elements, next to the existing `FluentStatusStrip`, split as the blueprint splits them).
+- Fixed four places where the manuals and the implementation disagreed: the `ControlAppearance` member table listed a
+  `Default` that does not exist, `IsPaneOpen` in the `LeftMinimal` navigation mode defaults to true, a stopped
+  `FluentProgressRing` still reserves space, and the scope of the ribbon's `SelectTab`.
+- Member-level API parity with the blueprint: `CheckedChanged` on the toggle family (`FluentToggleButton` /
+  `FluentCheckBox` / `FluentRadioButton` / `FluentToggleSwitch`) plus the tri-state `CheckStateChanged`,
+  `FluentTabControl.AddTab(text, content)` and `FluentTabItem(text, content)`, and
+  `FluentTreeView.SelectedNode` / `SelectedNodeChanged` / `SelectNode` (writable; assignment expands the ancestor chain).
+- Corrected the non-positive total of `FluentProgressButton`: it now falls back to 1 as the blueprint does, instead of 100; the manuals were updated to match.
+- The smoke suite grew to 134 checks.
+
+### 1.0.0
+
+- First stable release: control-by-control alignment with the WinformUi blueprint, covering buttons, inputs,
+  date/time and color, collections and data, navigation and containers, progress and feedback, dialogs and popups,
+  menus and ribbon, widgets and display, and the window layer — 116 public control types in total.
+- The theming system (light / dark / follow-system plus custom accent and scoped re-skinning), the embedded Fluent
+  System Icons font with the generated `SymbolRegular` / `SymbolFilled` enums, `FluentWindow`'s Mica / Acrylic /
+  Tabbed backdrops and DWM corner radius, and the designer experience for the property grid and the toolbox.
+- Four target frameworks: `net46` / `net6.0-windows` / `net8.0-windows` / `net10.0-windows`.
+
+## Usage advice
+
+- **DPI**: WPF scales with the system DPI by default; `PerMonitorV2` has to be declared in your own application
+  manifest and `app.config`, and [samples/WpfUi.Common.Gallery/app.manifest](samples/WpfUi.Common.Gallery/app.manifest)
+  can be copied directly. Every metric in this library is a DIP and all rendering is vector, so there is no bitmap
+  stretching at high DPI.
+- **Adoption order**: `App.xaml` must merge `ThemesDictionary` and `ControlsDictionary` first, otherwise the controls
+  get no implicit style and appear as bare native chrome; use `ApplicationThemeManager.Apply(element)` to re-skin a
+  single element scope.
+- **Designer**: the controls carry `ToolboxItem` / `Category` / `Description`, default-property and event annotations,
+  so they drop into the VS toolbox; collection properties expose collection-editor smart tags and the property window
+  groups them under `Fluent UI` / `Behavior` / `Data`.
+- **Mixing with native controls**: a plain WPF control inside a `FluentWindow` is not re-skinned automatically (the
+  theme tokens only apply to this library's styles). For a consistent look use the same-named control from this
+  library, or pull the tokens in yourself through `DynamicResource`.
+- **Custom-drawn controls**: hook up to the theme as described at the end of [Theming system](#theming-system) and
+  always take colors from the palette rather than hard-coding them.
+- **Dialogs and the tray area**: `FluentMessageBox` / `FluentContentDialog` follow WPF's window / popup model, and
+  `FluentNotifyIcon` manages its Shell icon lifetime itself, so call `Dispose` before exiting (with `using` or from
+  `Window.Closed`).
+- **`net46` limits**: the Mica / Tabbed backdrops and per-pixel-transparent materials of `FluentWindow` fall back to a
+  solid color on .NET Framework (they do not throw when the system API is missing); every other control behaves as on
+  .NET 8.
 
 ## License
 

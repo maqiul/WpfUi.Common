@@ -50,8 +50,21 @@ namespace WpfUi.Common.Controls
             set { SetValue(TabHeightProperty, value); }
         }
 
-        private static object CoerceTabHeight(DependencyObject d, object baseValue)
+        /// <summary>追加一个页签并返回它，对应蓝本 <c>AddTab(text, content)</c>；
+        /// 首个页签会自动成为选中项（WPF 的 <c>Selector.SelectedIndex</c> 规则）。</summary>
+        public FluentTabItem AddTab(string text, object content)
         {
+            var tab = new FluentTabItem(text, content);
+            Items.Add(tab);
+            if (SelectedIndex < 0)
+            {
+                SelectedIndex = 0;
+            }
+
+            return tab;
+        }
+
+        private static object CoerceTabHeight(DependencyObject d, object baseValue)        {
             double value = (double)baseValue;
             return value < 24 ? 24 : value;
         }
@@ -132,6 +145,14 @@ namespace WpfUi.Common.Controls
         public FluentTabItem()
         {
             ApplicationThemeManager.EnsureInstalled(this);
+        }
+
+        /// <summary>按蓝本 <c>FluentTabPage(text, content)</c> 的写法一次给足表头文字与页内容。</summary>
+        public FluentTabItem(string text, object content)
+            : this()
+        {
+            Header = text;
+            Content = content;
         }
 
         /// <summary>表头上的关闭按钮被按下时冒泡上来，由 <see cref="FluentTabView"/> 决定要不要真的关掉。</summary>

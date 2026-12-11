@@ -203,5 +203,29 @@ namespace WpfUi.Common.Controls
             get { return (string)GetValue(OffContentProperty); }
             set { SetValue(OffContentProperty, value); }
         }
+
+        /// <summary>开关状态变化后触发，命名对齐 WinformUi 的 <c>CheckedChanged</c>。</summary>
+        [Category("Fluent UI")]
+        [Description("开关状态变化后触发。")]
+        public event EventHandler CheckedChanged;
+
+        /// <summary>触发 <see cref="CheckedChanged"/>。</summary>
+        protected virtual void OnCheckedChanged(EventArgs e)
+        {
+            EventHandler handler = CheckedChanged;
+            if (handler != null)
+            {
+                handler(this, e);
+            }
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == IsCheckedProperty)
+            {
+                OnCheckedChanged(EventArgs.Empty);
+            }
+        }
     }
 }

@@ -97,7 +97,7 @@ namespace WpfUi.Common.Controls
             set { SetValue(ProgressValueProperty, value); }
         }
 
-        /// <summary>进度总量，非正值按 100 处理。</summary>
+        /// <summary>进度总量，非正值按 1 处理。</summary>
         [Category("Data")]
         [DefaultValue(100.0)]
         [Description("进度总量。")]
@@ -220,8 +220,8 @@ namespace WpfUi.Common.Controls
             var button = (FluentProgressButton)d;
             if (button.ProgressMaximum <= 0)
             {
-                // 总量归零会让占比失去意义，回写成 100 与 WinformUi 的处理保持一致
-                button.ProgressMaximum = 100;
+                // 总量非正会让占比失去意义，蓝本回落到 1（任何正值即满格），这里保持同值
+                button.ProgressMaximum = 1;
                 return;
             }
 

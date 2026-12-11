@@ -1903,7 +1903,7 @@ namespace WpfUi.Common.Smoke
                 button.ProgressMaximum = 200;
                 AreEqual(0.5, button.Fraction, "抬高采样上限后占比重算");
                 button.ProgressMaximum = 0;
-                AreEqual(100d, button.ProgressMaximum, "非正总量回落到 100");
+                AreEqual(1d, button.ProgressMaximum, "非正总量按蓝本回落到 1");
 
                 button.StopProgress();
                 AreEqual(0d, button.ProgressValue, "停进度清零");
@@ -2820,8 +2820,9 @@ namespace WpfUi.Common.Smoke
                 AreEqual(daysInMonth, days.Items.Count, "日期段列出当月天数");
                 AreEqual(DateTime.Today.Day - 1, days.SelectedIndex, "打开时定位到当前日");
                 True(days.ItemContainerStyle != null, "条目沿用建议列表样式");
-                days.SelectedIndex = 10;
-                AreEqual(11, pick.SelectedDate.Day, "选中第 11 项即 11 号");
+                int target = DateTime.Today.Day - 1 == 0 ? 1 : 0;
+                days.SelectedIndex = target;
+                AreEqual(target + 1, pick.SelectedDate.Day, "选中第 N 项即 N+1 号");
                 AreEqual(DateTime.Today.Month, pick.SelectedDate.Month, "改日不动月");
                 True(!pick.IsDropDownOpen, "选完即收");
 
@@ -4024,6 +4025,157 @@ namespace WpfUi.Common.Smoke
                 icon.Dispose();
                 icon.Visible = true;
                 AreEqual(false, icon.IsRegistered, "释放后注册请求是空操作，不炸托盘");
+            });
+
+            Check("蓝本事件名：开关族 CheckedChanged 与三态 CheckStateChanged", delegate
+            {
+                int changed = 0;
+                int stateChanged = 0;
+                var check = Host(new FluentCheckBox());
+                check.CheckedChanged += delegate { changed++; };
+                check.CheckStateChanged += delegate { stateChanged++; };
+                check.IsChecked = true;
+                AreEqual(1, changed, "勾上一次抛一次 CheckedChanged");
+                AreEqual(1, stateChanged, "同一变化也抛一次 CheckStateChanged");
+                check.IsChecked = null;
+                AreEqual(2, changed, "蓝本在任意状态变化时成对抛，这里照做");
+                AreEqual(2, stateChanged, "不确定态仍算三态变化");
+                check.IsChecked = true;
+                AreEqual(3, changed, "三次变化成对抛满");
+                AreEqual(3, stateChanged, "从不确定态回到勾选");
+
+                var radio = Host(new FluentRadioButton());
+                int radioChanged = 0;
+                radio.CheckedChanged += delegate { radioChanged++; };
+                radio.IsChecked = true;
+                radio.IsChecked = false;
+                AreEqual(2, radioChanged, "单选按钮的选中态变化成对抛出");
+
+                var toggle = Host(new FluentToggleButton());
+                int toggleChanged = 0;
+                toggle.CheckedChanged += delegate { toggleChanged++; };
+                toggle.IsChecked = true;
+                toggle.IsChecked = true;
+                AreEqual(1, toggleChanged, "重复赋值不算变化");
+
+                var sw = Host(new FluentToggleSwitch());
+                int switchChanged = 0;
+                sw.CheckedChanged += delegate { switchChanged++; };
+                sw.IsChecked = true;
+                AreEqual(1, switchChanged, "开关拨动抛 CheckedChanged");
+            });
+
+            Check("进度按钮：总量非正回落到 1 而非 100", delegate
+            {
+                var button = Host(new FluentProgressButton());
+                AreEqual(100d, button.ProgressMaximum, "默认总量 100");
+                button.ProgressMaximum = 0;
+                AreEqual(1d, button.ProgressMaximum, "归零按蓝本回落到 1");
+                button.ProgressMaximum = -8;
+                AreEqual(1d, button.ProgressMaximum, "负总量同样回落到 1");
+                button.ProgressValue = 5;
+                AreEqual(1d, button.ProgressValue, "总量为 1 时进度值被夹到上限");
+            });
+
+            Check("选项卡：AddTab 一次给足表头与内容并自动选中首项", delegate
+            {
+                var tabs = Host(new FluentTabControl());
+                AreEqual(-1, tabs.SelectedIndex, "空控件无选中");
+                var page = tabs.AddTab("首页", new FluentLabel { Text = "内容" });
+                AreEqual(1, tabs.Items.Count, "页签进集合");
+                AreEqual(0, tabs.SelectedIndex, "首个页签自动选中");
+                AreEqual("首页", page.Header);
+                True(page.Content is FluentLabel, "内容原样挂上");
+                tabs.AddTab("第二页", null);
+                AreEqual(0, tabs.SelectedIndex, "后续页签不抢选中");
+            });
+
+            Check("树视图：SelectedNode 可写，深层赋值会展开祖先链", delegate
+            {
+                var leaf = new FluentTreeNode { Text = "孙节点" };
+                var child = new FluentTreeNode { Text = "子节点" };
+                child.Nodes.Add(leaf);
+                var root = new FluentTreeNode { Text = "根节点" };
+                root.Nodes.Add(child);
+
+                var tree = new FluentTreeView();
+                tree.Items.Add(root);
+                HostShown(tree);
+
+                int raised = 0;
+                tree.SelectedNodeChanged += delegate { raised++; };
+                tree.SelectedNode = leaf;
+                AreEqual(leaf, tree.SelectedNode, "选中落到深层节点");
+                AreEqual(true, raised > 0, "赋值过程抛 SelectedNodeChanged");
+
+                tree.SelectedNode = null;
+                AreEqual(null, tree.SelectedNode, "传 null 取消选中");
+
+                tree.SelectedNode = new FluentTreeNode { Text = "不在树里" };
+                AreEqual(null, tree.SelectedNode, "树外节点是空操作，不抛异常");
+            });
+
+            Check("圆角图片：半径强制夹取、裁剪几何与直角时解除裁剪", delegate
+            {
+                var box = Host(new FluentPictureBox
+                {
+                    Source = new DrawingImage(new GeometryDrawing(Brushes.SteelBlue, null, new RectangleGeometry(new Rect(0, 0, 110, 66)))),
+                    Width = 110,
+                    Height = 66
+                });
+                AreEqual(0, box.CornerRadius, "默认直角不裁剪");
+                AreEqual(Stretch.Uniform, box.Stretch, "默认等比缩放，对齐蓝本 PictureBoxSizeMode.Zoom");
+                True(box.Clip == null, "半径 0 时不设裁剪几何");
+
+                box.CornerRadius = 12;
+                box.Measure(new Size(110, 66));
+                box.Arrange(new Rect(0, 0, 110, 66));
+                RectangleGeometry clip = box.Clip as RectangleGeometry;
+                True(clip != null, "半径大于 0 时按最终尺寸切圆角矩形");
+                AreEqual(12d, clip.RadiusX, "横向半径跟随");
+                AreEqual(12d, clip.RadiusY, "纵向半径跟随");
+                AreEqual(new Rect(0, 0, 110, 66), clip.Rect, "裁剪范围是排版后的实际尺寸");
+
+                box.CornerRadius = -5;
+                box.Measure(new Size(110, 66));
+                box.Arrange(new Rect(0, 0, 110, 66));
+                AreEqual(0, box.CornerRadius, "负半径被强制夹到 0，属性读回也是合法值");
+                True(box.Clip == null, "夹回 0 后裁剪解除");
+            });
+
+            Check("状态栏：条带常量、DockPanel 容器与顶部分隔线", delegate
+            {
+                AreEqual(28d, FluentStatusBar.DefaultMinHeight, "条带高取蓝本写死的 28px");
+
+                var left = new FluentLabel { Text = "就绪" };
+                var right = new FluentButton { Content = "详情" };
+                var bar = new FluentStatusBar();
+                bar.Items.Add(left);
+                bar.Items.Add(right);
+                Host(bar);
+                // ItemsControl 的条目面板在样式应用后的那一次排版里才建，Host 的排版早于样式，补一次
+                bar.Measure(new Size(320, FluentStatusBar.DefaultMinHeight));
+                bar.Arrange(new Rect(0, 0, 320, FluentStatusBar.DefaultMinHeight));
+
+                True(bar.Template != null, "默认样式来自 Generic.xaml");
+                AreEqual(28d, bar.MinHeight, "条带最小高生效");
+                AreEqual(ApplicationThemeManager.Palette.SolidBackgroundFillSecondary, ColorOf(bar.Background), "次要底色跟随主题");
+
+                Border frame = FindByType(bar, typeof(Border), delegate (DependencyObject d)
+                {
+                    Border b = (Border)d;
+                    return b.BorderThickness.Top > 0;
+                }) as Border;
+                True(frame != null, "顶边有分隔线");
+                AreEqual(0d, frame.BorderThickness.Left, "只画顶边");
+                AreEqual(0d, frame.BorderThickness.Bottom, "只画顶边");
+                True(frame.Child is ItemsPresenter, "分隔线里装条目呈现器");
+
+                DockPanel host = FindByType(bar, typeof(DockPanel), delegate { return true; }) as DockPanel;
+                True(host != null, "条目面板是 DockPanel");
+                AreEqual(false, host.LastChildFill, "末位不填充，右侧条目才贴得到边");
+                True(ReferenceEquals(host.Children[0], left) && ReferenceEquals(host.Children[1], right),
+                    "UIElement 条目直接进面板，不套 ContentPresenter");
             });
 
             Console.WriteLine();

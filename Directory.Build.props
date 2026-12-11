@@ -9,7 +9,7 @@
     <Authors>maqiul</Authors>
     <Copyright>Copyright (c) maqiul</Copyright>
     <Product>WpfUi.Common</Product>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <NeutralLanguage>zh-CN</NeutralLanguage>
     <Deterministic>true</Deterministic>
   </PropertyGroup>

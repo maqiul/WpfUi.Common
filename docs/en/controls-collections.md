@@ -276,14 +276,22 @@ A Fluent tree view: derived from the native `TreeView`, with 30 DIP rows, 18 DIP
 | ItemHeight | double | `30.0` | Height of a single node row; the `TreeViewItem` style reads it through an `AncestorType={x:Type TreeView}` binding. |
 | Items / ItemsSource | inherited | — | The blueprint's `RootNodes` is simply putting `FluentTreeNode` instances into `Items` / `ItemsSource` here. |
 | ItemTemplate | DataTemplate | built-in hierarchical template preset in the constructor | Template content is a horizontal `StackPanel` of "icon + text", with child levels bound to `FluentTreeNode.Nodes`; assigning another `ItemTemplate` / `ItemTemplateSelector` in XAML or code overrides it. |
+| SelectedNode | FluentTreeNode | null | The typed selected node, matching the blueprint property of the same name (`[Browsable(false)]`, hidden from the designer). On read, `SelectedItem` is normalised into node data: with data binding `SelectedItem` already *is* a `FluentTreeNode`, and when a raw `TreeViewItem` was put into `Items` its `DataContext` is used. On **write** the node is located in the data tree, every ancestor container is expanded, and the node is selected; it is a no-op when the node is not in the tree or its container cannot be generated, and assigning null clears the selection. |
 
 ### Events
 
 | Event | Signature | Description |
 | --- | --- | --- |
 | NodeExpandedChanged | `EventHandler<FluentTreeNodeEventArgs>` | The control attaches handlers to the `TreeViewItem.Expanded` / `Collapsed` routed events and forwards them; the `Node` argument is the matching `FluentTreeNode`, or null when the data item is not of that type. |
+| SelectedNodeChanged | `event EventHandler` (`EventArgs.Empty`) | Raised after the selected node changes, named to match the blueprint. It hangs off the property-changed callback of `Selector.SelectedItem`, so clicking, keyboard navigation and assigning `SelectedNode` / `SelectedItem` in code all raise it. Derived classes may override `OnSelectedNodeChanged(EventArgs)`. |
 
-Selection changes still use native `Selector.SelectionChanged`; properties such as `SelectedNode` are not offered by this library, `SelectedItem` is enough.
+Selection changes are available both through the native `Selector.SelectionChanged` and through the blueprint-named `SelectedNodeChanged`.
+
+### Methods
+
+| Method | Description |
+| --- | --- |
+| void SelectNode(FluentTreeNode node) | Selects a node: the path from the root to that node is located in the data tree first, then each level's container is retrieved (generating it with an extra layout pass when needed) and expanded, and finally the last container is marked selected. Passing null clears the current selection. Equivalent to assigning `SelectedNode`.
 
 ### Examples
 

@@ -524,7 +524,7 @@ No new dependency properties. Use the native `IsChecked` (`bool?`, two-way bindi
 
 ### Events
 
-No custom events; use the native `Checked` / `Unchecked` routed events and the `Command` command.
+`CheckedChanged` and `CheckStateChanged` (both `EventHandler`), named to match the blueprint: raised together whenever `IsChecked` changes (the blueprint throws them from the `CheckState` setter; on the WPF side the convergence point is the property-changed callback), including entering or leaving the indeterminate state. Derived classes may override `OnCheckedChanged` / `OnCheckStateChanged`. The native `Checked` / `Unchecked` routed events and the `Command` command remain available.
 
 ### Examples
 
@@ -545,7 +545,7 @@ No new dependency properties. Use the native `IsChecked` (two-way binding by def
 
 ### Events
 
-No custom events; use the native `Checked` / `Unchecked` routed events and the `Command` command.
+`CheckedChanged` (`EventHandler`), named to match the blueprint: raised after `IsChecked` changes; derived classes may override `OnCheckedChanged(EventArgs)`. The native `Checked` / `Unchecked` routed events and the `Command` command remain available.
 
 ### Examples
 

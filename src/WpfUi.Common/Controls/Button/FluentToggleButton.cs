@@ -74,5 +74,30 @@ namespace WpfUi.Common.Controls
         {
             AppearanceBehavior.Refresh((Control)d);
         }
+
+        /// <summary>按下态变化后触发，命名对齐 WinformUi 的 <c>CheckedChanged</c>；
+        /// WPF 原生的 <see cref="ToggleButton.Checked"/> / <see cref="ToggleButton.Unchecked"/> 同时照常抛出。</summary>
+        [Category("Fluent UI")]
+        [Description("按下态变化后触发。")]
+        public event EventHandler CheckedChanged;
+
+        /// <summary>触发 <see cref="CheckedChanged"/>。</summary>
+        protected virtual void OnCheckedChanged(EventArgs e)
+        {
+            EventHandler handler = CheckedChanged;
+            if (handler != null)
+            {
+                handler(this, e);
+            }
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == IsCheckedProperty)
+            {
+                OnCheckedChanged(EventArgs.Empty);
+            }
+        }
     }
 }

@@ -351,6 +351,48 @@ The layout panel `FluentStatusStripPanel` (used by the style's ItemsPanel; appli
 </DockPanel>
 ```
 
+## FluentStatusBar
+
+The free-form flavour of the Fluent status bar (source file `Controls/Containers/FluentStatusStrip.cs`): a bottom strip with one divider line on its top edge over the themed secondary background, mirroring the blueprint control of the same name (the blueprint derives from `Panel` and puts content into `Controls`; WPF has no `Controls` collection, so this is an `ItemsControl` and content goes into `Items`). Style presets: `MinHeight` 28 (`DefaultMinHeight`), `Padding` 8,0,8,0, `CaptionFontSize`, `SolidBackgroundFillSecondary` background, `HorizontalAlignment`=Stretch, `VerticalAlignment`=Bottom, items panel `DockPanel LastChildFill=False`.
+
+### Properties
+
+This class declares no new public property; everything is inherited from `ItemsControl`. The only public constant is the strip height.
+
+| Member | Type | Value | Description |
+| --- | --- | --- | --- |
+| DefaultMinHeight | const double | 28 | The 28px strip height hard-coded in the blueprint constructor. Here it seeds `MinHeight`, so a taller item grows the strip instead of being clipped (the blueprint pins the height). |
+
+### Events
+
+This class declares no new event; `ItemsControl` events apply.
+
+### Choosing between FluentStatusBar and FluentStatusStrip
+
+| Need | Recommended |
+| --- | --- |
+| Items with icons, colour semantics, hover interaction, spring spacing, one shared `ItemClick` handler | `FluentStatusStrip` |
+| Arbitrary elements in the bottom strip (button groups, progress rings, hyperlinks, custom controls) with left/right placement decided per element | `FluentStatusBar` |
+
+Both sit at the bottom, are 28px tall and draw a 1px top divider; they differ only in the content model: `FluentStatusStrip` takes `FluentStatusStripItem` objects (strings get wrapped automatically), while `FluentStatusBar` takes any `UIElement` whose horizontal position comes from its own `DockPanel.Dock`.
+
+### Examples
+
+```xml
+<ui:FluentStatusBar>
+    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="CloudSync24" Width="16" Height="16" Margin="0,0,6,0" />
+    <ui:FluentLabel DockPanel.Dock="Left" Text="Synced at 09:41 today" />
+    <ui:FluentButton DockPanel.Dock="Right" Width="72" Height="22" Content="Details" />
+    <ui:FluentLabel DockPanel.Dock="Right" Text="2 conflicts" UseSecondaryColor="True" Margin="0,0,10,0" />
+</ui:FluentStatusBar>
+```
+
+### Notes
+
+- The items panel is `DockPanel LastChildFill=False`, so every element should state its own `DockPanel.Dock`; with none set the items queue up from the left, which is what hand-placing children on the blueprint `Panel` looks like.
+- `UIElement` items enter the panel directly and are not wrapped in a `ContentPresenter`; strings and plain objects do go through the `ItemsControl` wrapping and display `ToString()`.
+- The divider comes from the template `Border BorderThickness="0,1,0,0"`, so it follows `DividerStrokeDefaultBrush` when the theme changes; that border is the only themed stroke in this control.
+
 ## FluentSplitContainer
 
 A Fluent split container: two panels separated by a draggable splitter, implemented internally as a Grid plus a GridSplitter; it supports ratio settings and minimum-size clamping, and when the control narrows it clamps the splitter back into the visible area. It corresponds to the blueprint `FluentSplitContainer`; SplitterIncrement has no counterpart in WPF's continuous drag model and was not ported.

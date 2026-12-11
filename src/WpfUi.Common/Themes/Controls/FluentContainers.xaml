@@ -62,6 +62,47 @@
 
     <!--
       ============================================================
+      FluentStatusBar —— 蓝本里与 FluentStatusStrip 并列的「任意元素自由摆放」底栏。
+      蓝本是个 Panel：构造里 Dock=Bottom / Height=28 / Padding=8,0,8,0 / Caption 字体，
+      渲染只有「填 SolidBackgroundFillSecondary + 顶边一条 DividerStrokeDefault」。
+      WPF 侧改成 ItemsControl + DockPanel，好让子元素自己决定停靠方向（左 / 右）。
+      ============================================================
+    -->
+    <Style TargetType="{x:Type ui:FluentStatusBar}">
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+        <Setter Property="MinHeight" Value="{x:Static ui:FluentStatusBar.DefaultMinHeight}" />
+        <Setter Property="Padding" Value="8,0,8,0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <DockPanel LastChildFill="False" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentStatusBar}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource DividerStrokeDefaultBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <ItemsPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+      ============================================================
       FluentStatusStrip / FluentStatusStripItem —— 底部状态栏
       蓝本的渲染器「填 SolidBackgroundFillSecondary + 顶边一条 DividerStrokeDefault」
       在这里是外壳 Border 的 Background 与 0,1,0,0 描边；字号走 Caption 令牌，

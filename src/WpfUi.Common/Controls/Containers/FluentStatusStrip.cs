@@ -437,4 +437,33 @@ namespace WpfUi.Common.Controls
             return Math.Max(0, value);
         }
     }
+
+    /// <summary>
+    /// Fluent 状态栏：底部条带，顶边一条分隔线，填主题化的次要底色，对应蓝本同名的
+    /// <c>FluentStatusBar</c>（蓝本派生自 <c>Panel</c>，子控件直接 <c>Controls.Add</c>）。
+    /// <para>
+    /// 与 <see cref="FluentStatusStrip"/> 的分工照蓝本：本类是「任意元素自由摆放」的容器，
+    /// 内容进 <see cref="ItemsControl.Items"/>，由 <c>DockPanel</c> 排布——直接放 UIElement 时
+    /// 可以在元素上写 <c>DockPanel.Dock="Right"</c> 把它推到右端；需要图标 / 弹簧 / 点击语义时用
+    /// <see cref="FluentStatusStrip"/>（条目模型 <see cref="FluentStatusStripItem"/>）。
+    /// </para>
+    /// </summary>
+    [ToolboxItem(true)]
+    [Description("Fluent 状态栏：底部条带，顶部分隔线，内容自由摆放。")]
+    public class FluentStatusBar : ItemsControl
+    {
+        /// <summary>蓝本构造里写死的 28px 条带高，这里作为默认最小高度（内容变高时长条自然长高）。</summary>
+        public const double DefaultMinHeight = 28;
+
+        static FluentStatusBar()
+        {
+            DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentStatusBar), new FrameworkPropertyMetadata(typeof(FluentStatusBar)));
+        }
+
+        /// <summary>创建状态栏。</summary>
+        public FluentStatusBar()
+        {
+            ApplicationThemeManager.EnsureInstalled(this);
+        }
+    }
 }

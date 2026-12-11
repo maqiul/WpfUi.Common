@@ -42,7 +42,7 @@
             <ui:FluentCard Padding="16" Margin="0,0,0,14">
                 <StackPanel>
                     <ui:FluentLabel Text="关于" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
-                    <ui:FluentLabel Text="WpfUi.Common 1.0.0 · .NET Framework 4.6 · WPF Fluent Design 控件库"
+                    <ui:FluentLabel Text="WpfUi.Common 1.0.1 · .NET Framework 4.6 · WPF Fluent Design 控件库"
                                     UseSecondaryColor="False" TextWrapping="Wrap" Margin="0,10,0,4" />
                     <ui:FluentLabel Text="本演示按控件种类分页，由库自身控件渲染（主题 / DPI 自适应）。"
                                     UseSecondaryColor="False" TextWrapping="Wrap" />

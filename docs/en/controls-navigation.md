@@ -198,6 +198,12 @@ All the commonly used public properties inherited from `TabControl` are availabl
 | SelectedIndexChanged | `event EventHandler` (argument is `EventArgs.Empty`) | Raised after `OnSelectionChanged`, named to match the blueprint. Fires for header clicks and for setting `SelectedItem`/`SelectedIndex` from code. |
 | SelectionChanged | `event SelectionChangedEventArgs` (inherited from `Selector`) | WPF's native selection-changed event, carrying `AddedItems`/`RemovedItems`. |
 
+### Methods
+
+| Method | Description |
+| --- | --- |
+| FluentTabItem AddTab(string text, object content) | Supplies the header text and the page content in one call and appends the new tab to the end of `Items`, returning it. When the collection had no selection (`SelectedIndex < 0`) the index is set to 0 so the first page is visible immediately — WPF's own `Selector` rule, and the behaviour of the blueprint's `AddTab(text, content)`. |
+
 ### Examples
 
 ```xml
@@ -239,7 +245,7 @@ private void BuildTabs()
 
 ## FluentTabItem
 
-The tab of `FluentTabControl` (inherits `TabItem`), and also the base class for `FluentTabView` tabs.
+The tab of `FluentTabControl` (inherits `TabItem`), and also the base class for `FluentTabView` tabs. Besides the parameterless constructor there is `FluentTabItem(string text, object content)`, which supplies header and content in one call, matching the blueprint's `FluentTabPage(text, content)`.
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |

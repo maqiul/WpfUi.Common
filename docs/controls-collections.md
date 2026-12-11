@@ -276,14 +276,22 @@ Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP
 | ItemHeight | double | `30.0` | 单行节点高度；`TreeViewItem` 样式经 `AncestorType={x:Type TreeView}` 绑定读取。 |
 | Items / ItemsSource | 继承 | — | 蓝本的 `RootNodes` 在这里就是往 `Items` / `ItemsSource` 放 `FluentTreeNode` 实例。 |
 | ItemTemplate | DataTemplate | 构造时预置内置层级模板 | 模板内容为「图标 + 文字」的水平 `StackPanel`，子层级绑定 `FluentTreeNode.Nodes`；用户在 XAML 或代码里另赋 `ItemTemplate` / `ItemTemplateSelector` 即覆盖。 |
+| SelectedNode | FluentTreeNode | null | 类型化的选中节点，对应蓝本同名属性（`[Browsable(false)]`，不参与设计器）。读取时把 `SelectedItem` 归一为节点数据：数据绑定形态下 `SelectedItem` 直接就是 `FluentTreeNode`，往 `Items` 里塞 `TreeViewItem` 时取其 `DataContext`。**写入**会沿数据树定位该节点、逐层展开祖先容器并选中；节点不在树里或容器生成不出来时是空操作；赋 null 取消当前选中。 |
 
 ### 事件
 
 | 事件 | 签名 | 说明 |
 | --- | --- | --- |
 | NodeExpandedChanged | `EventHandler<FluentTreeNodeEventArgs>` | 控件在 `TreeViewItem.Expanded` / `Collapsed` 路由事件上挂处理器后转发；参数 `Node` 为对应的 `FluentTreeNode`，数据不是该类型时为 null。 |
+| SelectedNodeChanged | `event EventHandler`（`EventArgs.Empty`） | 选中节点变化后触发，命名对齐蓝本。挂在 `Selector.SelectedItem` 的属性变化回调上，因此点选、键盘切换、代码写 `SelectedNode` / `SelectedItem` 都会触发。派生类可覆写 `OnSelectedNodeChanged(EventArgs)`。 |
 
-选中变化仍走原生 `Selector.SelectionChanged`；`SelectedNode` 这类属性本库未提供，用 `SelectedItem` 即可。
+选中变化既可用原生 `Selector.SelectionChanged`，也可用蓝本命名的 `SelectedNodeChanged`。
+
+### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| void SelectNode(FluentTreeNode node) | 选中指定节点：先在数据树里找到从根到该节点的路径，再逐层取出（必要时补排版生成）条目容器、把各级祖先展开，最后把末级容器置为选中。传 null 取消当前选中。等价于给 `SelectedNode` 赋值。 |
 
 ### 示例
 

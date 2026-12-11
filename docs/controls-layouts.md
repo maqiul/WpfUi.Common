@@ -351,6 +351,48 @@ Fluent 状态栏:贴着窗口底边的横条,左侧放状态文字、弹簧占�
 </DockPanel>
 ```
 
+## FluentStatusBar
+
+Fluent 状态栏的「任意元素」形态(源文件 `Controls/Containers/FluentStatusStrip.cs`):底部条带、顶边一条分隔线、填主题化的次要底色,内容随投放,对应蓝本同名控件(蓝本派生自 `Panel`,内容放进 `Controls`;WPF 无 `Controls` 集合,改为 `ItemsControl`,内容放进 `Items`)。样式预设:`MinHeight` 28(`DefaultMinHeight`)、`Padding` 8,0,8,0、字号 CaptionFontSize、背景 SolidBackgroundFillSecondary、`HorizontalAlignment`=Stretch、`VerticalAlignment`=Bottom、条目面板为 `DockPanel LastChildFill=False`。
+
+### 属性
+
+本类未声明新的公开属性,继承 `ItemsControl` 的全部属性。唯一的公开常量是条带最小高。
+
+| 成员 | 类型 | 值 | 说明 |
+| --- | --- | --- | --- |
+| DefaultMinHeight | const double | 28 | 蓝本构造里写死的 28px 条带高;这里作为 `MinHeight` 默认值,内容更高时条带会撑开(蓝本是固定 28)。 |
+
+### 事件
+
+本类未声明新事件,继承 `ItemsControl` 标准事件。
+
+### 与 FluentStatusStrip 的选择
+
+| 需求 | 推荐 |
+| --- | --- |
+| 条目带图标、配色语义、悬停交互、弹簧占位、统一 `ItemClick` 分发 | `FluentStatusStrip` |
+| 底栏里放任意元素(按钮组、进度环、超链接、自定义控件)并自行决定左右位置 | `FluentStatusBar` |
+
+两者都默认贴底、条带 28px、顶边 1px 分隔线,差别只在内容模型:`FluentStatusStrip` 收 `FluentStatusStripItem`(字符串会自动包装成条目),`FluentStatusBar` 收任何 `UIElement`,横向位置由条目自己的 `DockPanel.Dock` 决定。
+
+### 示例
+
+```xml
+<ui:FluentStatusBar>
+    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="CloudSync24" Width="16" Height="16" Margin="0,0,6,0" />
+    <ui:FluentLabel DockPanel.Dock="Left" Text="已同步到今天 09:41" />
+    <ui:FluentButton DockPanel.Dock="Right" Width="72" Height="22" Content="查看" />
+    <ui:FluentLabel DockPanel.Dock="Right" Text="2 个冲突" UseSecondaryColor="True" Margin="0,0,10,0" />
+</ui:FluentStatusBar>
+```
+
+### 备注
+
+- 条目面板是 `DockPanel LastChildFill=False`,所以每个元素都要显式写 `DockPanel.Dock`;都不写时依次靠左,与蓝本 `Panel` 手摆的观感一致。
+- `UIElement` 条目直接进面板,不会被包一层 `ContentPresenter`;赋字符串或普通对象时才会走 `ItemsControl` 的自动包装,显示 `ToString()`。
+- 分隔线由模板 `Border BorderThickness="0,1,0,0"` 承担,主题切换时随 `DividerStrokeDefaultBrush` 自动换色,自绘部分只在这一处。
+
 ## FluentSplitContainer
 
 Fluent 分栏容器:两块面板中间夹一条可拖动的分隔条,内部按「Grid + GridSplitter」实现;支持比例设置、最小尺寸夹取,控件变窄时自动把分隔条夹回可视区。对应蓝本 `FluentSplitContainer`,SplitterIncrement(步进量)在 WPF 连续拖动模型中无对应物,未移植。

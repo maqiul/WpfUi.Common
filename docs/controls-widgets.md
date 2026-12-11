@@ -225,6 +225,49 @@ logo.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/logo.png"))
 
 - 图像生命周期交给 WPF，调用方无需释放；`Image` 子元素同样 `Style = null`，不被宿主隐式样式改写。
 
+## FluentPictureBox
+
+带圆角裁剪与主题描边的图片：派生自原生 `Image`（源文件 `Controls/Basic/FluentPictureBox.cs`），对应蓝本同名控件（蓝本派生自 WinForms `PictureBox`）。默认 `Stretch = Uniform`，等价于蓝本的 `PictureBoxSizeMode.Zoom`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Source | ImageSource | null | 位图 / 矢量图像源（继承自 `Image`，为默认属性）。 |
+| CornerRadius | int | 0 | 圆角半径（整数 DIP）。0 表示既不裁剪也不描边；负值由强制回调夹到 0，属性读回永远是合法半径。 |
+
+继承自 `Image` / `FrameworkElement` 的成员（`Width`、`Height`、`Stretch`、`Opacity` 等）照旧可用，本控件不重复声明。
+
+### 常量
+
+| 成员 | 说明 |
+| --- | --- |
+| CornerRadiusProperty | 上述圆角属性的依赖属性标识。 |
+
+### 示例
+
+```xml
+<ui:FluentPictureBox Source="{StaticResource CoverImage}"
+                     Width="110" Height="66"
+                     CornerRadius="12" />
+<ui:FluentPictureBox Source="{StaticResource Avatar}"
+                     Width="66" Height="66"
+                     CornerRadius="33" />
+```
+
+```csharp
+FluentPictureBox box = new FluentPictureBox();
+box.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/cover.png"));
+box.CornerRadius = 12;
+```
+
+### 备注
+
+- 裁剪几何在 `ArrangeOverride` 末尾按排版后的实际尺寸生成，因此改变 `Width` / `Height` 或父级重排会自动重新裁剪，无需手动刷新。
+- 描边在 `OnRender` 里以 1px `FluentPalette.DividerStrokeDefaultBrush` 画圆角矩形（内缩 0.5px 贴合像素格），并订阅主题切换事件重画；`CornerRadius` 为 0 时不画。
+- 半径超过短边一半时由 WPF 的 `RectangleGeometry` 自动等比收缩，正方形上写半径 ≥ 边长的一半即为圆形，无需自己夹取。
+- 无 `ImageSource` 时它就是一个空的等尺寸占位块，不报错——与 `Image` 行为一致。
+
 ## SymbolExtensions 与两个符号枚举
 
 `SymbolExtensions`（`Controls/IconElement/SymbolExtensions.cs`）是符号枚举与字形 / 名称之间的静态辅助类。

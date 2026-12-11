@@ -198,6 +198,12 @@ private void HookNavigation()
 | SelectedIndexChanged | `event EventHandler`（参数为 `EventArgs.Empty`） | 在 `OnSelectionChanged` 之后追发，命名对齐蓝本。点表头、代码设 `SelectedItem`/`SelectedIndex` 都会触发。 |
 | SelectionChanged | `event SelectionChangedEventArgs`（继承自 `Selector`） | WPF 原生选中变化事件，带 `AddedItems`/`RemovedItems`。 |
 
+### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| FluentTabItem AddTab(string text, object content) | 一次给足表头文字与页内容并追加到 `Items` 末尾，返回新建的页签。集合此前没有选中项（`SelectedIndex < 0`）时会自动置 0，让首页立刻可见——这正是 WPF `Selector` 的规则，蓝本的 `AddTab(text, content)` 同款行为。 |
+
 ### 示例
 
 ```xml
@@ -239,7 +245,7 @@ private void BuildTabs()
 
 ## FluentTabItem
 
-`FluentTabControl` 的页签（继承 `TabItem`），也是 `FluentTabView` 页签的基类。
+`FluentTabControl` 的页签（继承 `TabItem`），也是 `FluentTabView` 页签的基类。除了无参构造，另有 `FluentTabItem(string text, object content)`，一次给足表头与内容，对应蓝本的 `FluentTabPage(text, content)`。
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |

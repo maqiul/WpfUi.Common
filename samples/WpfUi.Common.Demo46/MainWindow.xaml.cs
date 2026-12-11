@@ -207,7 +207,7 @@ namespace WpfUi.Common.Demo46
         private void OnMenuAbout(object sender, RoutedEventArgs e)
         {
             FluentMessageBox.Show(this,
-                "WpfUi.Common 1.0.0\r\n.NET Framework 4.6 WPF Fluent Design 控件库演示（NuGet 包引用验证工程）。\r\n左侧导航按控件种类分页，工具栏变窄时条目自动折进溢出菜单。",
+                "WpfUi.Common 1.0.1\r\n.NET Framework 4.6 WPF Fluent Design 控件库演示（NuGet 包引用验证工程）。\r\n左侧导航按控件种类分页，工具栏变窄时条目自动折进溢出菜单。",
                 "关于 WpfUi.Common",
                 FluentMessageBoxButtons.OK,
                 FluentMessageBoxIcon.Information);

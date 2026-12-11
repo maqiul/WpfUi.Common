@@ -524,7 +524,7 @@ Fluent 复选框:直接继承原生 `CheckBox`,20 DIP 圆角方框,勾选画对�
 
 ### 事件
 
-无自定义事件,使用原生 `Checked` / `Unchecked` 路由事件与命令 `Command`。
+`CheckedChanged` 与 `CheckStateChanged`(均 `EventHandler`),命名对齐蓝本:`IsChecked` 变化时成对触发(蓝本在 `CheckState` 的赋值处一起抛,WPF 侧的汇聚点是属性变化回调),进入或离开不确定态同样触发;派生类可覆写 `OnCheckedChanged` / `OnCheckStateChanged`。此外使用原生 `Checked` / `Unchecked` 路由事件与命令 `Command`。
 
 ### 示例
 
@@ -545,7 +545,7 @@ Fluent 单选按钮:直接继承原生 `RadioButton`,20 DIP 圆形外框 + 实�
 
 ### 事件
 
-无自定义事件,使用原生 `Checked` / `Unchecked` 路由事件与命令 `Command`。
+`CheckedChanged`(`EventHandler`),命名对齐蓝本:`IsChecked` 变化后触发;派生类可覆写 `OnCheckedChanged(EventArgs)`。此外使用原生 `Checked` / `Unchecked` 路由事件与命令 `Command`。
 
 ### 示例
 
