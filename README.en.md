@@ -249,18 +249,17 @@ dotnet run --project samples/WpfUi.Common.Gallery   # Control overview
 ```
 
 In the umbrella solution `WpfUi.Common.slnx`, `samples/WpfUi.Common.Demo46` uses a `PackageReference` to **the
-`WpfUi.Common` published on nuget.org** (not a project reference) so that the sample also validates the package
-restored from the public feed. Its `nuget.config` currently lists the repository's packing output ahead of
-nuget.org, which makes it easy to change the library and see the result at once:
+`WpfUi.Common` published on nuget.org** (not a project reference), and its `nuget.config` keeps `nuget.org` as the only
+source, so the sample is itself the check that the package restored from the public feed works:
 
 ```bash
-dotnet pack src/WpfUi.Common -c Release        # Writes into src/WpfUi.Common/bin/Release
 dotnet build samples/WpfUi.Common.Demo46 -c Release
 ```
 
-After a release, to make Demo46 use strictly the public feed, delete the `local` line from `nuget.config`;
-once the cache is cleared (`~/.nuget/packages/wpfui.common`) restore resolves the live package and local edits can
-no longer leak in.
+A clean clone does not need `dotnet pack` first. During library work, to make the sample consume a local build, add a
+source temporarily (`<add key="local" value="../../src/WpfUi.Common/bin/Release" />`) and leave it out of commits, or
+delete `~/.nuget/packages/wpfui.common` and run `dotnet pack` plus a rebuild so the global cache holds the local
+artifacts.
 
 Multi-target builds need the matching .NET SDK versions (`net46` needs the .NET Framework reference assemblies;
 `Microsoft.NETFramework.ReferenceAssemblies` is already referenced conditionally in the project).

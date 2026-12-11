@@ -246,16 +246,16 @@ dotnet run --project samples/WpfUi.Common.Gallery   # 控件总览
 ```
 
 `samples/WpfUi.Common.Demo46` 在总解决方案 `WpfUi.Common.slnx` 里用 `PackageReference` 引**已发布到
-nuget.org 的 `WpfUi.Common`**（不是项目引用），目的是让示例顺带验收从公共源还原回来的包本体。它的
-`nuget.config` 目前把仓库打包目录排在 nuget.org 前面，方便边改库边看效果：
+nuget.org 的 `WpfUi.Common`**（不是项目引用），它的 `nuget.config` 只留 `nuget.org` 一个源，所以这个示例
+本身就是「从公共源还原回来的包能不能用」的验收：
 
 ```bash
-dotnet pack src/WpfUi.Common -c Release        # 产出 src/WpfUi.Common/bin/Release
 dotnet build samples/WpfUi.Common.Demo46 -c Release
 ```
 
-发版后想让 Demo46 严格走公共源，删掉 `nuget.config` 里的 `local` 那一行即可；
-清过缓存（`~/.nuget/packages/wpfui.common`）后还原到的就是线上包，本地改动不会再混进来。
+干净克隆不必先 `dotnet pack`。改库期间想让示例直接吃本地构建，临时加一条源即可
+（`<add key="local" value="../../src/WpfUi.Common/bin/Release" />`），别提交；
+或删除 `~/.nuget/packages/wpfui.common` 后 `dotnet pack` + 重建，让全局缓存装的是本地产物。
 
 多目标构建需要对应版本的 .NET SDK（`net46` 需要 .NET Framework 参考程序集，
 `Microsoft.NETFramework.ReferenceAssemblies` 已在工程里按条件引用）。
