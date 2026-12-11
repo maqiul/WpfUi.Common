@@ -44,10 +44,15 @@ WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Contr
 
 | 目标框架 | 说明 |
 | --- | --- |
-| `net46` | .NET Framework 4.6 及以上（4.6.1 / 4.6.2 / 4.7.x / 4.8.x 均取此资产） |
+| `net46` | .NET Framework 4.6 / 4.6.1 / 4.6.2 |
+| `net472` | .NET Framework 4.7.2 及以上（4.7.x / 4.8.x 取此资产，文字度量走 DPI 感知重载） |
 | `net6.0-windows` | .NET 6 |
 | `net8.0-windows` | .NET 8 |
+| `net9.0-windows` | .NET 9 |
 | `net10.0-windows` | .NET 10 |
+| `net11.0-windows` | .NET 11 |
+
+七个目标框架各自跑过同一套冒烟自检，NuGet 按「取不超过宿主框架的最高资产」挑选。
 
 操作系统：Windows 10 及以上可正常运行。Mica / Acrylic / Tabbed 系统背景为可选项
 （`WindowBackdrop`，需要 Windows 11 22H2+），低版本自动回退纯色背景且不抛异常。
@@ -257,10 +262,26 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 （`<add key="local" value="../../src/WpfUi.Common/bin/Release" />`），别提交；
 或删除 `~/.nuget/packages/wpfui.common` 后 `dotnet pack` + 重建，让全局缓存装的是本地产物。
 
-多目标构建需要对应版本的 .NET SDK（`net46` 需要 .NET Framework 参考程序集，
+多目标构建需要对应版本的 .NET SDK（`net46` / `net472` 需要 .NET Framework 参考程序集，
 `Microsoft.NETFramework.ReferenceAssemblies` 已在工程里按条件引用）。
 
 ## 版本说明
+
+### 1.0.2
+
+- 目标框架从四个扩到七个：新增 `net472` / `net9.0-windows` / `net11.0-windows`。
+  `net472` 单列一份资产，让 4.7.2 及以上的 .NET Framework 宿主取到 DPI 感知的 `FormattedText` 重载
+  （`net46` 那份仍走无 `pixelsPerDip` 的构造，4.6.x 宿主不会加载到用不了的资产）。
+- 修正 .NET Framework 上「系统版本被应用清单压低」导致整窗效果退回经典外观：
+  内部版本号原先读 `Environment.OSVersion`，该值在 .NET Framework 上走 `GetVersionEx`，
+  受宿主清单 `supportedOS` 兼容性声明限制——没声明 Win10/11 的程序永远读到 6.2.9200，
+  于是 Mica / Tabbed 背景、DWM 圆角、深色标题栏被误判为「系统不支持」而静默回退纯色。
+  改走不经垫片的 `ntdll!RtlGetVersion`（取不到才回落 `Environment.OSVersion`）并按进程缓存，
+  宿主不再需要为此加清单声明。
+- `ControlsDictionary` 改用相对组件 Uri：原先的 `pack://application:,,,/…` 绝对 Uri 写在静态初始值里，
+  带 `beforefieldinit` 语义，可能被 CLR 提前到 WPF 注册 `pack` 协议之前执行，
+  抛 `UriFormatException：指定的端口无效` 并把该类型永久打成 `TypeInitializationException`。
+- 冒烟自检在七个目标框架上逐个运行，均为 155 项通过。
 
 ### 1.0.1
 
@@ -321,8 +342,10 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 - **自绘控件**：需要跟随主题时按 [主题系统](#主题系统) 末尾的写法接入，取色一律走调色板而不是硬编码。
 - **对话框与托盘**：`FluentMessageBox` / `FluentContentDialog` 走 WPF 的窗口 / 浮层模型，
   `FluentNotifyIcon` 自己管理 Shell 图标生命周期，务必在退出前 `Dispose`（`using` 或 `Window.Closed`）。
-- **`net46` 限制**：`FluentWindow` 的 Mica / Tabbed 背景与逐位透明材质在 .NET Framework 上按
-  纯色回退（系统 API 缺失时不抛异常），其余控件行为与 .NET 8 一致。
+- **`net46` 限制**：只剩文字度量一项——`net46` 资产用不带 `pixelsPerDip` 的 `FormattedText` 构造，
+  宿主是 4.7.2 及以上时会取到 `net472` 资产，此项自动消失。窗口效果（Mica / Acrylic / Tabbed、圆角、
+  深色标题栏）只看操作系统版本，与目标框架无关：1.0.2 起 .NET Framework 宿主无需为它声明 `supportedOS`，
+  系统 API 缺失时按纯色回退且不抛异常。
 
 ## 许可
 

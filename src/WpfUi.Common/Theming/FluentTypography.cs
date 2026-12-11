@@ -26,9 +26,18 @@ namespace WpfUi.Common.Theming
         /// 把整条 <c>pack://…ttf#族名</c> 字符串交给单参构造函数不会报错，而是静默回退到默认字体，
         /// 于是所有符号图标变成方框（XAML 里声明同一条 Uri 反而是对的，因为标记转换器走了两段式）。
         /// </para>
+        /// <para>
+        /// 基址按首次取用时再构造，不放在静态初始值里：<c>pack</c> 协议在 .NET Framework 上要等 WPF
+        /// 初始化才注册，而静态初始值带 <c>beforefieldinit</c> 语义可能提前执行，会抛
+        /// <c>UriFormatException：指定的端口无效</c>。取用点都在控件渲染期，那时协议必然已注册。
+        /// </para>
         /// </summary>
-        private static readonly Uri ComponentFontBase =
-            new Uri("pack://application:,,,/WpfUi.Common;component/", UriKind.Absolute);
+        private static Uri _componentFontBase;
+
+        private static Uri ComponentFontBase
+        {
+            get { return _componentFontBase ?? (_componentFontBase = new Uri("pack://application:,,,/WpfUi.Common;component/", UriKind.Absolute)); }
+        }
 
         /// <summary>内嵌 Fluent System Icons 常规字重相对基址的字体名（含文件名与族名）。</summary>
         public const string EmbeddedRegularIconFont = "Resources/Fonts/FluentSystemIcons-Regular.ttf#FluentSystemIcons-Regular";

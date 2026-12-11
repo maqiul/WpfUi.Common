@@ -140,7 +140,7 @@ public partial class MainWindow : FluentWindow
 - **不要手动改 `Background` 来配合背景**:延伸标题栏 + 背景生效时基类自己把 `Background` 置为透明;若你在 XAML 里显式写了 `Background`,基类会尊重你的值而不再置透明,系统材质就会被挡住。要纯色外观请设 `WindowBackdrop="None"`。
 - **属性改动时机无所谓但只在初始化后立刻生效**:六个效果属性的变更回调都先判 `IsInitialized`,为 `false` 时(构造期、XAML 解析期)不做任何事,等 `OnSourceInitialized` 里的 `RefreshEffects()` 统一应用;`hwnd` 为 `IntPtr.Zero` 时 `RefreshEffects` 直接返回。
 - **主题跟随是双通道**:应用内 `ApplicationThemeManager.Apply(...)` 触发 `ThemeChanged` → `OnManagerThemeChanged` → `RefreshEffects()`;用户在 Windows 设置里改深浅色/强调色由 `SystemThemeWatcher` 的 `HwndSource` 钩子接住(见「系统背景与低版本回退」)。
-- **宿主应用建议带 `app.manifest`**:版本判定用 `Environment.OSVersion.Version.Build`,注释明确说明"在带 manifest 的进程中返回真实内部版本号"。两个示例工程都配了 `<ApplicationManifest>app.manifest</ApplicationManifest>` 与三条 `supportedOS` GUID。类库本身不带 manifest,宿主缺失时版本判定可能退化,导致背景与圆角被当成不支持。
+- **不再依赖宿主清单的 `supportedOS`**:版本判定走 `ntdll!RtlGetVersion`,它不经 `GetVersionEx` 的兼容性垫片,拿到的就是真实内部版本号。1.0.2 之前读的是 `Environment.OSVersion.Version.Build`,宿主没带声明 Win10/11 的 `app.manifest` 时永远得到 6.2.9200,背景与圆角因此被误判成系统不支持而退回纯色(示例工程当时正是靠清单里三条 `supportedOS` GUID 绕开)。现在类库宿主不必为此加清单,示例工程保留 `app.manifest` 只为了 `PerMonitorV2` DPI 感知。
 - **`TitleBarHeight` 要与标题栏高度一致**:它只驱动 `WindowChrome.CaptionHeight`(命中带),`FluentTitleBar` 自身高度由样式/`Height` 决定。两者不一致时点击带会偏移;样式默认值都是 48。
 
 ## FluentTitleBar

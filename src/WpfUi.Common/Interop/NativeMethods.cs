@@ -45,6 +45,29 @@ namespace WpfUi.Common.Interop
         [DllImport("user32.dll")]
         internal static extern int GetDpiForWindow(IntPtr hwnd);
 
+        /// <summary>ntdll 导出的真实版本号读取，不受应用清单 compatibility shim 影响。</summary>
+        [DllImport("ntdll.dll")]
+        private static extern int RtlGetVersion(ref OsVersionInfoEx versionInfoEx);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct OsVersionInfoEx
+        {
+            public int dwOSVersionInfoSize;
+            public int dwMajorVersion;
+            public int dwMinorVersion;
+            public int dwBuildNumber;
+            public int dwPlatformId;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string szCSDVersion;
+
+            public ushort wServicePackMajor;
+            public ushort wServicePackMinor;
+            public ushort wSuiteMask;
+            public byte wProductType;
+            public byte wReserved;
+        }
+
         [DllImport("user32.dll")]
         internal static extern int GetSystemMetrics(int nIndex);
 
@@ -99,19 +122,56 @@ namespace WpfUi.Common.Interop
             return TryGetWindowsBuild(out int build) && build >= 17763;
         }
 
+        private static int _cachedBuild;
+
         private static bool TryGetWindowsBuild(out int build)
         {
-            build = 0;
+            build = WindowsBuild();
+            return build > 0;
+        }
+
+        /// <summary>
+        /// 真实系统内部版本号。<see cref="Environment.OSVersion"/> 在 .NET Framework 上取的是
+        /// GetVersionEx，受宿主应用清单 supportedOS 声明限制：没声明 Win10/11 兼容的 net46 程序
+        /// 永远读到 6.2.9200，Mica、圆角、深色标题栏会被误判成「系统不支持」而整体退回经典外观。
+        /// 故改走不经兼容性垫片（compatibility shim）的 ntdll!RtlGetVersion，取不到才退回 OSVersion。
+        /// </summary>
+        private static int WindowsBuild()
+        {
+            if (_cachedBuild != 0)
+            {
+                return _cachedBuild;
+            }
+
+            int build = 0;
             try
             {
-                // Environment.OSVersion.Version.Build 在带 manifest 的进程中返回真实内部版本号
-                build = Environment.OSVersion.Version.Build;
-                return build > 0;
+                OsVersionInfoEx info = new OsVersionInfoEx();
+                info.dwOSVersionInfoSize = Marshal.SizeOf(typeof(OsVersionInfoEx));
+                if (RtlGetVersion(ref info) == 0 && info.dwBuildNumber > 0)
+                {
+                    build = info.dwBuildNumber;
+                }
             }
-            catch
+            catch (Exception)
             {
-                return false;
+                build = 0;
             }
+
+            if (build == 0)
+            {
+                try
+                {
+                    build = Environment.OSVersion.Version.Build;
+                }
+                catch (Exception)
+                {
+                    build = 0;
+                }
+            }
+
+            _cachedBuild = build;
+            return build;
         }
     }
 }

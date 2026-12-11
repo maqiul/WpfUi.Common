@@ -2,10 +2,13 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFrameworks>net46;net472;net6.0-windows;net8.0-windows;net9.0-windows;net10.0-windows;net11.0-windows</TargetFrameworks>
+    <UseWPF>true</UseWPF>
     <RootNamespace>WpfUi.Common.Smoke</RootNamespace>
     <AssemblyName>WpfUi.Common.Smoke</AssemblyName>
     <IsPackable>false</IsPackable>
+    <!-- 自检工程是 Exe，SDK 会对已停止支持的 net6.0-windows 报 NETSDK1138；这里恰恰要跑通 net6 运行时，故关掉该提示 -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
   </PropertyGroup>
 
   <ItemGroup>

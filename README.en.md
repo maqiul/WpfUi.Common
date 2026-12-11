@@ -44,10 +44,15 @@ events, compilable examples and usage notes.
 
 | Target framework | Description |
 | --- | --- |
-| `net46` | .NET Framework 4.6 and above (4.6.1 / 4.6.2 / 4.7.x / 4.8.x all take this asset) |
+| `net46` | .NET Framework 4.6 / 4.6.1 / 4.6.2 |
+| `net472` | .NET Framework 4.7.2 and above (4.7.x / 4.8.x take this asset, with the DPI-aware text measurement overload) |
 | `net6.0-windows` | .NET 6 |
 | `net8.0-windows` | .NET 8 |
+| `net9.0-windows` | .NET 9 |
 | `net10.0-windows` | .NET 10 |
+| `net11.0-windows` | .NET 11 |
+
+All seven target frameworks run the same smoke suite; NuGet picks the highest asset that does not exceed the host framework.
 
 Operating system: runs normally on Windows 10 and above. The Mica / Acrylic / Tabbed system backdrops are optional
 (`WindowBackdrop`, requires Windows 11 22H2+); on older versions the library falls back to a solid background without throwing.
@@ -261,10 +266,30 @@ source temporarily (`<add key="local" value="../../src/WpfUi.Common/bin/Release"
 delete `~/.nuget/packages/wpfui.common` and run `dotnet pack` plus a rebuild so the global cache holds the local
 artifacts.
 
-Multi-target builds need the matching .NET SDK versions (`net46` needs the .NET Framework reference assemblies;
-`Microsoft.NETFramework.ReferenceAssemblies` is already referenced conditionally in the project).
+Multi-target builds need the matching .NET SDK versions (`net46` / `net472` need the .NET Framework reference
+assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced conditionally in the project).
 
 ## Version notes
+
+### 1.0.2
+
+- Target frameworks grew from four to seven: `net472` / `net9.0-windows` / `net11.0-windows` were added.
+  `net472` ships as its own asset so hosts on .NET Framework 4.7.2+ resolve the DPI-aware `FormattedText`
+  overload (the `net46` asset still uses the constructor without `pixelsPerDip`, so 4.6.x hosts never load
+  something they cannot use).
+- Fixed window effects silently reverting to the classic look on .NET Framework because the OS version was
+  read too low: the build number came from `Environment.OSVersion`, which on .NET Framework goes through
+  `GetVersionEx` and is capped by the host manifest's `supportedOS` declarations — a program that declares
+  no Windows 10/11 support always reports 6.2.9200, so the Mica / Tabbed backdrops, DWM rounded corners and
+  the dark caption were judged "unsupported" and fell back to a solid background. The library now calls
+  `ntdll!RtlGetVersion`, which bypasses the compatibility shim (falling back to `Environment.OSVersion` only
+  if that fails), and caches the result per process. Hosts no longer need a manifest for this.
+- `ControlsDictionary` loads through a relative component URI. The previous absolute
+  `pack://application:,,,/…` URI sat in a static field initializer, which carries `beforefieldinit`
+  semantics and can be hoisted by the CLR ahead of WPF registering the `pack` scheme — that threw
+  `UriFormatException` ("the port number is invalid") and permanently poisoned the type with a
+  `TypeInitializationException`.
+- The smoke suite now runs on every one of the seven target frameworks: 155 checks pass on each.
 
 ### 1.0.1
 
@@ -338,9 +363,11 @@ Multi-target builds need the matching .NET SDK versions (`net46` needs the .NET 
 - **Dialogs and the tray area**: `FluentMessageBox` / `FluentContentDialog` follow WPF's window / popup model, and
   `FluentNotifyIcon` manages its Shell icon lifetime itself, so call `Dispose` before exiting (with `using` or from
   `Window.Closed`).
-- **`net46` limits**: the Mica / Tabbed backdrops and per-pixel-transparent materials of `FluentWindow` fall back to a
-  solid color on .NET Framework (they do not throw when the system API is missing); every other control behaves as on
-  .NET 8.
+- **`net46` limits**: only text measurement remains — the `net46` asset uses the `FormattedText` constructor
+  without `pixelsPerDip`, and hosts on 4.7.2+ resolve the `net472` asset instead, where this disappears. The window
+  effects (Mica / Acrylic / Tabbed, rounded corners, dark caption) depend on the OS version only, not the target
+  framework: since 1.0.2 a .NET Framework host needs no `supportedOS` declaration for them, and they fall back to a
+  solid color without throwing when the system API is missing.
 
 ## License
 
