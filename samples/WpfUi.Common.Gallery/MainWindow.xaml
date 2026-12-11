@@ -877,7 +877,7 @@
                             </ui:FluentComboBox>
                             <ui:FluentToggleButton x:Name="NavPaneToggle"
                                                    Margin="0,0,12,0"
-                                                   Content="展开导航栏"
+                                                   Content="收起导航栏"
                                                    IsChecked="True"
                                                    Checked="OnNavPaneChecked"
                                                    Unchecked="OnNavPaneChecked" />

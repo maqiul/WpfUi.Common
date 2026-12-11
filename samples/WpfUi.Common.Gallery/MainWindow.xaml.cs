@@ -783,6 +783,8 @@ namespace WpfUi.Common.Gallery
 
             string mode = (NavModeBox.SelectedItem as FluentComboBoxItem).Content.ToString();
             NavDemo.PaneDisplayMode = (NavigationPaneDisplayMode)Enum.Parse(typeof(NavigationPaneDisplayMode), mode);
+            NavPaneToggle.IsChecked = NavDemo.IsPaneOpen;
+            NavPaneToggle.Content = NavDemo.IsPaneOpen ? "收起导航栏" : "展开导航栏";
             NavHint.Text = "导航模式：" + mode;
         }
 

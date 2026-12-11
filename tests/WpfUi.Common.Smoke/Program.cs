@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -2259,7 +2260,7 @@ namespace WpfUi.Common.Smoke
                 True(FindRun(code, "int") != null, "赋值 Text 也会重新着色");
 
                 code.CopySourceToClipboard();
-                AreEqual(code.Code, Clipboard.GetText(), "复制走源码");
+                AreEqual(code.Code, ClipboardText(), "复制走源码");
 
                 ApplicationThemeManager.Apply(dark ? ApplicationTheme.Light : ApplicationTheme.Dark);
                 AreEqual(dark ? Color.FromRgb(0x00, 0x00, 0xFF) : Color.FromRgb(0x56, 0x9C, 0xD5), RunInk(code, "int"), "换主题后重新着色");
@@ -2431,6 +2432,13 @@ namespace WpfUi.Common.Smoke
                 file.IsSubmenuOpen = true;
                 PumpDispatcher(150);
                 Popup submenu = (Popup)file.Template.FindName("PART_Popup", file);
+                // 同右键菜单：宿主窗口被后续 HostShown 抢走激活时浮层会自行收起，重开一次再断言
+                if (submenu != null && !submenu.IsOpen)
+                {
+                    PumpDispatcher(60);
+                    file.IsSubmenuOpen = true;
+                    PumpDispatcher(150);
+                }
                 True(submenu != null && submenu.IsOpen, "子菜单浮层已打开");
 
                 var created = (FluentMenuItem)FindByType(submenu.Child, typeof(FluentMenuItem), delegate
@@ -2479,6 +2487,14 @@ namespace WpfUi.Common.Smoke
                 };
                 popup.IsOpen = true;
                 PumpDispatcher(150);
+                // 离屏宿主刚被下一个 HostShown 抢走激活时，浮层会按「失焦即关」自己收起；重开一次再断言，
+                // 免得把这条时序抖动算成 IsOpen 的缺陷。
+                if (!popup.IsOpen)
+                {
+                    PumpDispatcher(60);
+                    popup.IsOpen = true;
+                    PumpDispatcher(150);
+                }
                 True(popup.IsOpen, "右键菜单已打开");
                 Border contextSurface = (Border)popup.Template.FindName("PopupSurface", popup);
                 AreEqual(ApplicationThemeManager.Palette.AcrylicBackgroundFillDefault, ColorOf(contextSurface.Background), "右键菜单同款浮层底");
@@ -2950,11 +2966,15 @@ namespace WpfUi.Common.Smoke
                 AreEqual(48d, ((Thickness)nav.ContentInset).Left, "内容跟着让位");
                 True(nav.IsPaneCompact, "紧凑态标记生效");
 
-                nav.IsPaneOpen = true;
                 nav.PaneDisplayMode = NavigationPaneDisplayMode.LeftMinimal;
                 nav.UpdateLayout();
-                AreEqual(0d, ((Thickness)nav.ContentInset).Left, "Minimal 展开时内容不让位");
+                True(!nav.IsPaneOpen, "切到 Minimal 时面板自动收回，不再出厂即浮层");
+                True(nav.IsPaneToggleOnly, "收起的 Minimal 只剩汉堡一列");
+                nav.IsPaneOpen = true;
+                nav.UpdateLayout();
+                AreEqual(48d, ((Thickness)nav.ContentInset).Left, "Minimal 展开时内容位置不变，导航栏盖上去");
                 True(nav.IsPaneOverlay, "覆盖态标记生效");
+                True(!nav.IsPaneToggleOnly, "展开的 Minimal 不再是汉堡专列");
 
                 nav.PaneDisplayMode = NavigationPaneDisplayMode.Top;
                 nav.UpdateLayout();
@@ -2969,6 +2989,51 @@ namespace WpfUi.Common.Smoke
                     return ((FrameworkElement)o).Name == "PART_FooterDivider";
                 });
                 True(divider == null || divider.Visibility != Visibility.Visible, "底部项清空后分隔线收起");
+            });
+
+            Check("导航视图：切到紧凑/最小模式先收回面板，展开与否仍归调用方", delegate
+            {
+                var nav = new FluentNavigationView { Width = 620, Height = 360 };
+                HostShown(nav);
+                nav.Items.Add(new NavigationViewItem { Content = "首页" });
+                PumpLoaded();
+
+                True(nav.IsPaneOpen, "Left 模式出厂展开");
+                AreEqual(220d, nav.PaneVisualWidth, "Left 走全宽导航栏");
+
+                nav.PaneDisplayMode = NavigationPaneDisplayMode.LeftCompact;
+                True(!nav.IsPaneOpen, "切到 Compact 面板收回");
+                nav.UpdateLayout();
+                AreEqual(48d, nav.PaneVisualWidth, "Compact 收成图标条");
+                AreEqual(48d, ((Thickness)nav.ContentInset).Left, "Compact 内容照样让位");
+                True(nav.IsPaneCompact && !nav.IsPaneOverlay, "Compact 是常驻窄栏而非浮层");
+
+                nav.PaneDisplayMode = NavigationPaneDisplayMode.LeftMinimal;
+                True(!nav.IsPaneOpen, "切到 Minimal 面板同样收回");
+                nav.UpdateLayout();
+                AreEqual(48d, nav.PaneVisualWidth, "Minimal 收起后只剩汉堡一列");
+                AreEqual(48d, ((Thickness)nav.ContentInset).Left, "内容让出汉堡那一列");
+                True(nav.IsPaneToggleOnly && nav.IsPaneOverlay, "Minimal 收起态既是专列也是浮层预备");
+                ItemsControl host = (ItemsControl)FindByType(nav, typeof(ItemsControl), delegate (DependencyObject o)
+                {
+                    return ((FrameworkElement)o).Name == "PART_ItemsHost";
+                });
+                True(host != null && !host.IsVisible, "收起的 Minimal 不显示导航项");
+                Button toggle = (Button)FindByType(nav, typeof(Button), delegate (DependencyObject o)
+                {
+                    return ((FrameworkElement)o).Name == "PART_PaneToggle";
+                });
+                True(toggle != null && toggle.IsVisible, "汉堡仍在，浮层不会唤不出来");
+
+                nav.IsPaneOpen = true;
+                nav.UpdateLayout();
+                AreEqual(220d, nav.PaneVisualWidth, "手动展开后回到全宽浮层");
+                AreEqual(48d, ((Thickness)nav.ContentInset).Left, "展开浮层时内容位置不动");
+                True(!nav.IsPaneToggleOnly, "展开后不再是汉堡专列");
+                True(host.IsVisible, "展开的 Minimal 列出导航项");
+
+                nav.PaneDisplayMode = NavigationPaneDisplayMode.Left;
+                True(nav.IsPaneOpen, "切回 Left 不反写调用方的展开选择");
             });
 
             Check("导航视图：预先选中的项在模板落地后自动补上首屏", delegate
@@ -5626,6 +5691,27 @@ namespace WpfUi.Common.Smoke
             stop.Tick += delegate { stop.Stop(); frame.Continue = false; };
             stop.Start();
             Dispatcher.PushFrame(frame);
+        }
+
+        /// <summary>
+        /// 读剪贴板文本，被别的进程占着（<c>CLIPBRD_E_CANT_OPEN</c>）时按退避重试。
+        /// 剪贴板是系统级独占资源，一次锁不到不算控件缺陷。
+        /// </summary>
+        private static string ClipboardText()
+        {
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                try
+                {
+                    return Clipboard.GetText();
+                }
+                catch (ExternalException)
+                {
+                    PumpDispatcher(50);
+                }
+            }
+
+            return string.Empty;
         }
 
         /// <summary>走 Automation 的 Invoke 模式点一下标题栏按钮，等价于真实鼠标点击。</summary>

@@ -271,6 +271,29 @@ assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced c
 
 ## Version notes
 
+### 1.0.3
+
+- `FluentNavigationView` now sets `IsPaneOpen` back to false when you switch to `LeftCompact` / `LeftMinimal`:
+  collapsing by default is the whole intent of those two values, while `IsPaneOpen` defaulted to true and the
+  geometry only looks at it — so Minimal shipped as an overlay with its scrim pressed onto the content, and
+  Compact degraded into the full-width permanent rail of `Left`. The rewrite is one-directional: going back to
+  `Left` / `Top` never sets it to true, so a collapse the caller asked for is not overwritten.
+- Fixed `LeftMinimal` becoming impossible to summon once collapsed. Collapsing used to compute a pane width of
+  0, but the hamburger lives inside `PART_Pane`, which has `ClipToBounds="True"` — the button was clipped away
+  together with the items and the overlay could never be opened again (invisible before, because the mode
+  started open). A collapsed Minimal now keeps a `CompactPaneWidth`-wide hamburger-only column, with a new
+  read-only `IsPaneToggleOnly` that the template uses to collapse the item list; `ContentInset` stays at that
+  width under `LeftMinimal`, so opening and closing no longer shifts the content.
+- Wording corrected (behaviour unchanged): `FluentProgressRing` with `IsActive=false` stops spinning and hides
+  the ring but still reserves its `Width` / `Height`, which is what the blueprint does (it skips painting and
+  never changes `Size`). The source comment, the designer `Description` and the manuals all claimed the control
+  hides entirely; they now state the truth.
+- `FluentCodeBlock.CopySourceToClipboard` no longer throws `COMException: OpenClipboard failed`
+  (0x800401D0, `CLIPBRD_E_CANT_OPEN`) when another process holds the clipboard: it retries 5 times with a 40 ms
+  backoff and then gives up silently. One copy click should never take the host application down.
+- The smoke suite gained a navigation display-mode check: 156 checks, passing on every one of the seven target
+  frameworks.
+
 ### 1.0.2
 
 - Target frameworks grew from four to seven: `net472` / `net9.0-windows` / `net11.0-windows` were added.

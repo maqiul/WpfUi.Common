@@ -10,10 +10,12 @@ namespace WpfUi.Common.Controls
 {
     /// <summary>
     /// 进度环：强调色描出的 270° 圆弧匀速旋转，用于等待型反馈。
-    /// 对应 WinformUi 的 <c>FluentProgressRing</c>；停转即收起，和 WinformUi 的 <c>IsActive</c> 一致。
+    /// 对应 WinformUi 的 <c>FluentProgressRing</c>；<c>IsActive=False</c> 时停转并收起圆环，但控件仍按
+    /// <c>Width</c> / <c>Height</c> 占位——蓝本停转后控件尺寸也不变，占位可避免布局在忙/闲之间跳动。
+    /// 要整块消失请改本控件的 <c>Visibility</c>。
     /// </summary>
     [ToolboxItem(true)]
-    [Description("Fluent 进度环，IsActive=False 时停转并隐藏。")]
+    [Description("Fluent 进度环，IsActive=False 时停转并收起圆环（控件仍占位，隐藏请改 Visibility）。")]
     [TemplatePart(Name = "PART_Ring", Type = typeof(Ellipse))]
     public class FluentProgressRing : Control
     {

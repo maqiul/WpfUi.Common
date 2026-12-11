@@ -111,7 +111,7 @@ No public events or methods of its own.
 FluentProgressRing ring = new FluentProgressRing { Width = 48, Height = 48 };
 panel.Children.Add(ring);
 
-// Collapse when the work finishes (stops spinning and collapses, freeing the layout space)
+// Stop the ring when the work finishes (the ring collapses; the control still reserves its Width / Height)
 ring.IsActive = false;
 ```
 
@@ -119,7 +119,7 @@ ring.IsActive = false;
 
 - The style presets `Width` / `Height` to 32 and `Focusable` = False; the template is a single centered `Ellipse` (`PART_Ring`) with stroke `SystemAccentColorPrimaryBrush` and `StrokeDashCap` Round.
 - Stroke thickness adapts to the size: `max(2, min(ActualWidth, ActualHeight) / 10)`; the `Ellipse`'s actual width/height are then derived from `size - thickness`, which yields the dash length. Size changes are recomputed via `SizeChanged`.
-- `IsActive = false` is the only way to "hide" the ring (the template trigger collapses `PART_Ring`); to make the whole area disappear while keeping its layout slot, change the control's own `Visibility` instead.
+- `IsActive = false` only removes the ring; the control still reserves its `Width` / `Height` (the template trigger collapses `PART_Ring`) — the blueprint's ring keeps its size once stopped too, and a stable footprint stops the layout from jumping between busy and idle. To drop the reserved space as well, set this control's own `Visibility` to `Collapsed`.
 - When disabled the template drops `Opacity` to 0.45; the animation still follows `IsActive`.
 
 ## FluentStepBar

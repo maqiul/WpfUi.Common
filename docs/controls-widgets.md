@@ -379,7 +379,7 @@ open.Icon = new SymbolIcon(SymbolRegular.Open24);
 | 成员 | 说明 |
 | --- | --- |
 | `SyntaxLanguage` 枚举（`Controls/Input/FluentCodeBlock.cs`） | 四值：`Autodetect`（首个非空字符是 `<` 当 XAML，否则当 C#；空文本按 XAML）、`Xaml`、`CSharp`、`Plain`（不着色）。 |
-| `void CopySourceToClipboard()` | 把 `Code` 放进剪贴板（`Code` 为空时什么都不做），等价于蓝本上的复制按钮。 |
+| `void CopySourceToClipboard()` | 把 `Code` 放进剪贴板（`Code` 为空时什么都不做），等价于蓝本上的复制按钮。剪贴板被别的进程占着时（`CLIPBRD_E_CANT_OPEN`）按 40 毫秒退避重试 5 次，仍打不开就静默放弃——一次复制不该把宿主应用炸掉。 |
 | CodeProperty / CodeLanguageProperty | 两项依赖属性标识。 |
 
 ### 示例

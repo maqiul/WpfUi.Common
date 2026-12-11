@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -133,12 +134,31 @@ namespace WpfUi.Common.Controls
             set { Code = value ?? string.Empty; }
         }
 
-        /// <summary>把源码文本放进剪贴板，等价于参考实现上的复制按钮。</summary>
+        /// <summary>
+        /// 把源码文本放进剪贴板，等价于参考实现上的复制按钮。
+        /// <para>WPF 的 <c>Clipboard.SetText</c> 在剪贴板被别的进程占着时（上一个持有者还没释放、
+        /// 远程桌面/剪贴板历史同步）会抛 <c>COMException：OpenClipboard 失败</c>
+        /// （HRESULT 0x800401D0，<c>CLIPBRD_E_CANT_OPEN</c>）。用户只是点了下复制，
+        /// 不该把宿主应用炸掉，故按退避重试；始终拿不到就静默放弃。</para>
+        /// </summary>
         public void CopySourceToClipboard()
         {
-            if (!string.IsNullOrEmpty(Code))
+            if (string.IsNullOrEmpty(Code))
             {
-                Clipboard.SetText(Code);
+                return;
+            }
+
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    Clipboard.SetText(Code);
+                    return;
+                }
+                catch (ExternalException)
+                {
+                    System.Threading.Thread.Sleep(40);
+                }
             }
         }
 

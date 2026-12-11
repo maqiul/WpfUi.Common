@@ -4,7 +4,7 @@
     <TargetFrameworks>net46;net472;net6.0-windows;net8.0-windows;net9.0-windows;net10.0-windows;net11.0-windows</TargetFrameworks>
     <RootNamespace>WpfUi.Common</RootNamespace>
     <AssemblyName>WpfUi.Common</AssemblyName>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Description>Fluent Design (Windows 11 / WinUI 3) style controls for WPF, aligned with the WinformUi control set. Supports .NET Framework 4.6 and 4.7.2+, and .NET 6 / 8 / 9 / 10 / 11 on Windows.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -17,9 +17,9 @@
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>wpf;fluent;fluent-design;winui;winui3;controls;ui;dark-theme;mica;data-binding</PackageTags>
-    <PackageReleaseNotes>1.0.2: target frameworks expanded to net46 / net472 / net6.0-windows / net8.0-windows / net9.0-windows / net10.0-windows / net11.0-windows. .NET Framework 4.7.2+ now takes the DPI-aware text measurement path. Windows build detection no longer goes through the manifest-filtered Environment.OSVersion, so Mica / Acrylic / Tabbed backdrops, rounded corners and the dark caption work in .NET Framework apps that declare no supportedOS. ControlsDictionary loads through a relative component URI, so merging it can no longer throw UriFormatException from a type initializer that runs before WPF registers the pack scheme.
-1.0.1: full English manual mirror (docs/en + README.en.md), implicit style for native ScrollBar, FluentListView DetailsView / Columns / SubItemSelector, blueprint member aliases and the remaining documented deviations.
-1.0.0: initial WPF implementation of the WinformUi control catalog.</PackageReleaseNotes>
+    <PackageReleaseNotes>1.0.3: FluentNavigationView collapses the pane (IsPaneOpen=false) when PaneDisplayMode is set to LeftCompact or LeftMinimal, so LeftMinimal no longer ships as an overlay covering the content. A collapsed LeftMinimal keeps a CompactPaneWidth-wide hamburger-only column instead of clipping to zero width, which previously hid the toggle together with the items and made the overlay impossible to summon; ContentInset stays at that width so opening and closing no longer moves the content. New read-only IsPaneToggleOnly for custom templates. FluentCodeBlock.CopySourceToClipboard retries the clipboard with a backoff instead of throwing COMException CLIPBRD_E_CANT_OPEN when another process holds it. FluentProgressRing documentation corrected: stopping the ring keeps the control reserving its Width/Height, matching the blueprint (behaviour unchanged).
+1.0.2: target frameworks expanded to net46 / net472 / net6.0-windows / net8.0-windows / net9.0-windows / net10.0-windows / net11.0-windows. .NET Framework 4.7.2+ now takes the DPI-aware text measurement path. Windows build detection no longer goes through the manifest-filtered Environment.OSVersion, so Mica / Acrylic / Tabbed backdrops, rounded corners and the dark caption work in .NET Framework apps that declare no supportedOS. ControlsDictionary loads through a relative component URI, so merging it can no longer throw UriFormatException from a type initializer that runs before WPF registers the pack scheme.
+1.0.1: full English manual mirror (docs/en + README.en.md), implicit style for native ScrollBar, FluentListView DetailsView / Columns / SubItemSelector, blueprint member aliases and the remaining documented deviations.</PackageReleaseNotes>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>

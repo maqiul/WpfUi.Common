@@ -111,7 +111,7 @@ Fluent 进度环：用虚线数组在整圈描边上截出 270°（`ArcSweep` = 
 FluentProgressRing ring = new FluentProgressRing { Width = 48, Height = 48 };
 panel.Children.Add(ring);
 
-// 工作完成后收起（停转并折叠，不再占布局空间）
+// 工作完成后停转（环收起，控件仍按 Width / Height 占位）
 ring.IsActive = false;
 ```
 
@@ -119,7 +119,7 @@ ring.IsActive = false;
 
 - 样式预设 `Width` / `Height` 均为 32、`Focusable` = False；模板只有一个居中的 `Ellipse`（`PART_Ring`），描边色 `SystemAccentColorPrimaryBrush`，`StrokeDashCap` 为 Round。
 - 弧的粗细随尺寸自适应：`max(2, min(ActualWidth, ActualHeight) / 10)`，随后按 `尺寸 - 粗细` 反推 `Ellipse` 的实际宽高，再换算出虚线段长度。尺寸变化通过 `SizeChanged` 重新计算。
-- `IsActive = false` 是"隐藏"的唯一途径（模板触发器折叠 `PART_Ring`）；想让整块区域消失但保留布局，请改控件自身的 `Visibility`。
+- `IsActive = false` 只把环收掉，控件仍按 `Width` / `Height` 占位（模板触发器折叠 `PART_Ring`）——蓝本的进度环停转后尺寸同样不变，占位稳定可避免布局在忙/闲之间跳动。要连占位一起收掉，请改本控件的 `Visibility` 为 `Collapsed`。
 - 禁用时模板把 `Opacity` 降到 0.45，动画仍按 `IsActive` 决定。
 
 ## FluentStepBar

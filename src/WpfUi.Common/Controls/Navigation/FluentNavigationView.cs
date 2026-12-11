@@ -322,14 +322,17 @@ namespace WpfUi.Common.Controls
             view.RefreshHosts();
         }
 
-        /// <summary>导航栏摆放方式。</summary>
+        /// <summary>
+        /// 导航栏摆放方式。切到 <see cref="NavigationPaneDisplayMode.LeftCompact"/> /
+        /// <see cref="NavigationPaneDisplayMode.LeftMinimal"/> 会把 <see cref="IsPaneOpen"/> 置回 false。
+        /// </summary>
         [Category("Fluent UI")]
-        [Description("导航栏摆放方式。")]
+        [Description("导航栏摆放方式。切到 Compact/Minimal 时会自动收起导航栏。")]
         public static readonly DependencyProperty PaneDisplayModeProperty = DependencyProperty.Register(
             "PaneDisplayMode",
             typeof(NavigationPaneDisplayMode),
             typeof(FluentNavigationView),
-            new PropertyMetadata(NavigationPaneDisplayMode.Left, OnLayoutChanged));
+            new PropertyMetadata(NavigationPaneDisplayMode.Left, OnPaneDisplayModeChanged));
 
         public NavigationPaneDisplayMode PaneDisplayMode
         {
@@ -367,7 +370,11 @@ namespace WpfUi.Common.Controls
             set { SetValue(CompactPaneWidthProperty, value); }
         }
 
-        /// <summary>导航栏是否展开。汉堡按钮切换它；Minimal 模式下展开即为浮层。</summary>
+        /// <summary>
+        /// 导航栏是否展开。汉堡按钮切换它；Minimal 模式下展开即为浮层。
+        /// 赋 <see cref="PaneDisplayMode"/> 为 Compact / Minimal 时会把它改成 false，反向不会自动改，
+        /// 所以在切换模式之后再显式设 <c>true</c> 仍然有效。
+        /// </summary>
         [Category("Fluent UI")]
         [Description("导航栏是否展开。")]
         public static readonly DependencyProperty IsPaneOpenProperty = DependencyProperty.Register(
@@ -797,6 +804,24 @@ namespace WpfUi.Common.Controls
             ((FluentNavigationView)d).UpdateMetrics();
         }
 
+        /// <summary>
+        /// 切到 <c>LeftCompact</c> / <c>LeftMinimal</c> 时把 <see cref="IsPaneOpen"/> 落回 false。
+        /// 两者的设计意图都是「默认收起」（前者收成图标条、后者藏到汉堡后面），而 <c>IsPaneOpen</c> 的默认值是
+        /// true 且几何只看它，不改写就会出现：Minimal 出厂即浮层 + 遮罩压住内容，Compact 直接退化成 <c>Left</c> 的全宽常驻栏。
+        /// 之后消费者再显式赋 <c>IsPaneOpen</c> 仍然有效（属性赋值顺序决定谁最终生效）。
+        /// </summary>
+        private static void OnPaneDisplayModeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            FluentNavigationView view = (FluentNavigationView)d;
+            NavigationPaneDisplayMode mode = (NavigationPaneDisplayMode)e.NewValue;
+            if (mode == NavigationPaneDisplayMode.LeftCompact || mode == NavigationPaneDisplayMode.LeftMinimal)
+            {
+                view.IsPaneOpen = false;
+            }
+
+            view.UpdateMetrics();
+        }
+
         /// <summary>顶栏模式下导航栏的高度。</summary>
         public const double TopPaneHeight = 48;
 
@@ -814,11 +839,30 @@ namespace WpfUi.Common.Controls
             private set { SetValue(IsPaneOverlayPropertyKey, value); }
         }
 
+        private static readonly DependencyPropertyKey IsPaneToggleOnlyPropertyKey = DependencyProperty.RegisterReadOnly(
+            "IsPaneToggleOnly", typeof(bool), typeof(FluentNavigationView), new PropertyMetadata(false));
+
+        /// <summary><see cref="IsPaneToggleOnly"/> 的依赖属性。</summary>
+        public static readonly DependencyProperty IsPaneToggleOnlyProperty = IsPaneToggleOnlyPropertyKey.DependencyProperty;
+
+        /// <summary>
+        /// 导航栏此刻是否只剩汉堡按钮那一列：仅在 <see cref="NavigationPaneDisplayMode.LeftMinimal"/> 且未展开时为 true。
+        /// 模板据此把项列表整块折叠，只留唤出浮层的按钮。
+        /// </summary>
+        [Browsable(false)]
+        public bool IsPaneToggleOnly
+        {
+            get { return (bool)GetValue(IsPaneToggleOnlyProperty); }
+            private set { SetValue(IsPaneToggleOnlyPropertyKey, value); }
+        }
+
         private void UpdateMetrics()
         {
+            bool minimal = PaneDisplayMode == NavigationPaneDisplayMode.LeftMinimal;
             bool compact = PaneDisplayMode != NavigationPaneDisplayMode.Top && !IsPaneOpen;
             IsPaneCompact = compact;
-            IsPaneOverlay = PaneDisplayMode == NavigationPaneDisplayMode.LeftMinimal;
+            IsPaneOverlay = minimal;
+            IsPaneToggleOnly = minimal && !IsPaneOpen;
 
             if (PaneDisplayMode == NavigationPaneDisplayMode.Top)
             {
@@ -829,14 +873,16 @@ namespace WpfUi.Common.Controls
 
             if (compact)
             {
-                PaneVisualWidth = IsPaneOverlay ? 0 : CompactPaneWidth;
-                ContentInset = new Thickness(PaneVisualWidth, 0, 0, 0);
+                // Minimal 也保留一条 CompactPaneWidth 宽的列（模板把项列表折起来，只剩汉堡）。
+                // 按 0 宽收起会把汉堡一起裁掉，浮层再也唤不出来。
+                PaneVisualWidth = CompactPaneWidth;
+                ContentInset = new Thickness(CompactPaneWidth, 0, 0, 0);
                 return;
             }
 
             PaneVisualWidth = PaneWidth;
-            // Minimal 展开时内容不让位，导航栏盖上去；其余模式照常预留宽度
-            ContentInset = IsPaneOverlay ? new Thickness(0) : new Thickness(PaneWidth, 0, 0, 0);
+            // Minimal 展开时导航栏盖在内容之上，内容仍旧只让出那一列，展开/收起不改变内容位置
+            ContentInset = minimal ? new Thickness(CompactPaneWidth, 0, 0, 0) : new Thickness(PaneWidth, 0, 0, 0);
             RefreshHosts();
         }
     }

@@ -300,6 +300,10 @@
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- Minimal 收起：只留唤出浮层的汉堡，项列表整块退场 -->
+                        <Trigger Property="IsPaneToggleOnly" Value="True">
+                            <Setter TargetName="PaneScroll" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
                                 <Condition Property="IsPaneOverlay" Value="True" />

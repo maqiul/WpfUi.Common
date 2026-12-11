@@ -32,18 +32,19 @@
 | Items | ObservableCollection&lt;NavigationViewItemBase&gt; | 空集合（DP 元数据为 null，构造时创建） | 只读依赖属性（`ItemsPropertyKey`）。导航栏主体项，可混入 `NavigationViewItemHeader`/`NavigationViewItemSeparator` 分组。集合变化会自动重挂到模板的 `PART_ItemsHost` 并触发收养预选项逻辑。 |
 | FooterItems | ObservableCollection&lt;NavigationViewItemBase&gt; | 空集合（同上） | 只读依赖属性（`FooterItemsPropertyKey`）。钉在导航栏底部的项，常放"设置"。`Top` 模式下模板把 `PART_FooterItemsHost` 折叠，底部项不显示。 |
 | ItemsSource | IEnumerable | null | 数据源形式。赋值会先 `Items.Clear()`，再按顺序把其中**属于 `NavigationViewItemBase` 的元素**加入 `Items`，其他类型的元素被忽略（无模板化、无自动生成容器）。 |
-| PaneDisplayMode | NavigationPaneDisplayMode | Left | 导航栏摆放方式，取值行为差异见下文专节。变化时重算几何。 |
+| PaneDisplayMode | NavigationPaneDisplayMode | Left | 导航栏摆放方式，取值行为差异见下文专节。变化时重算几何；切到 `LeftCompact`/`LeftMinimal` 还会把 `IsPaneOpen` 置回 false。 |
 | PaneWidth | double | 220 | 展开态导航栏宽度（DIP）。 |
 | CompactPaneWidth | double | 48 | 收起态（仅图标）导航栏宽度（DIP）。 |
-| IsPaneOpen | bool | true | 导航栏是否展开。注册为 `BindsTwoWayByDefault`，模板里的汉堡按钮（`PART_PaneToggle`）点击即取反它；`LeftMinimal` 展开时是浮层。 |
+| IsPaneOpen | bool | true | 导航栏是否展开。注册为 `BindsTwoWayByDefault`，模板里的汉堡按钮（`PART_PaneToggle`）点击即取反它；`LeftMinimal` 展开时是浮层。赋 `PaneDisplayMode` 为 `LeftCompact`/`LeftMinimal` 时会被改成 false（反向不会自动置 true）。 |
 | IsBackButtonVisible | bool | true | 是否显示返回按钮。为 false 时模板把 `PART_BackButton` 折叠。 |
 | PaneBackground | Brush | null（样式里设为 Transparent） | 导航栏底色。`LeftMinimal` 展开成浮层时模板强制改用 `AcrylicBackgroundFillDefaultBrush` 并加右描边，否则透明底色会让页面文字从导航栏后面透出来。 |
 | SelectedItem | NavigationViewItem | null | 只读依赖属性 + 公开 setter。读取当前选中项；赋值等价于 `SelectItem(value, true)`，即同时导航。标了 `[Browsable(false)]`。 |
 | Frame | FluentFrame | 模板应用前为 null | 内嵌的导航帧（`PART_Frame`）。需要直接控制导航、设 `CacheSize`/`PageFactory`、订阅 `Navigated` 时用它。 |
-| PaneVisualWidth | double | 220 | 只读依赖属性。导航栏此刻占据的宽度：`Top` 模式恒为 0，浮层收起时也是 0。供模板绑定 `PART_Pane.Width`。 |
-| ContentInset | Thickness | 220,0,0,0 | 只读依赖属性。内容区为让开导航栏所需的边距，模板用它给内容列定位；`Top` 模式为 `0,48,0,0`。 |
+| PaneVisualWidth | double | 220 | 只读依赖属性。导航栏此刻占据的宽度：`Top` 模式恒为 0，其余（含 `LeftMinimal` 收起后的汉堡列）为 `PaneWidth` 或 `CompactPaneWidth`。供模板绑定 `PART_Pane.Width`。 |
+| ContentInset | Thickness | 220,0,0,0 | 只读依赖属性。内容区为让开导航栏所需的边距，模板用它给内容列定位；`Top` 模式为 `0,48,0,0`，`LeftMinimal` 无论展开收起恒为 `48,0,0,0`（浮层盖内容，不推挤）。 |
 | IsPaneCompact | bool | false | 只读依赖属性。导航栏是否处于仅图标的收起态；导航项样式据此隐藏文字、分区标题整行让位。 |
 | IsPaneOverlay | bool | false | 只读依赖属性。导航栏此刻是否以浮层方式盖在内容之上（仅 `LeftMinimal` 为 true）。 |
+| IsPaneToggleOnly | bool | false | 只读依赖属性。导航栏是否只剩汉堡那一列（`LeftMinimal` 且未展开时为 true），模板据此折叠 `PaneScroll`、只留 `PART_PaneToggle`。 |
 | CanGoBack | bool | false | 只读依赖属性。内嵌帧是否有可后退的历史；模板据此把返回按钮置为不可用。 |
 | TopPaneHeight | const double | 48 | 顶栏模式下导航栏高度的公开常量（`FluentNavigationView.TopPaneHeight`）。 |
 
@@ -72,18 +73,20 @@
 
 ### PaneDisplayMode 各取值的行为差异
 
-四个成员：`Left`、`LeftCompact`、`LeftMinimal`、`Top`（枚举 `NavigationPaneDisplayMode`）。几何推导集中在 `UpdateMetrics()`，它只看两件事：`PaneDisplayMode` 是否为 `Top`、`IsPaneOpen` 是否为 false。
+四个成员：`Left`、`LeftCompact`、`LeftMinimal`、`Top`（枚举 `NavigationPaneDisplayMode`）。几何推导集中在 `UpdateMetrics()`，它看三件事：`PaneDisplayMode` 是否为 `Top`、是否为 `LeftMinimal`、`IsPaneOpen` 是否为 false。改 `PaneDisplayMode` 时先走 `OnPaneDisplayModeChanged`：落到 `LeftCompact`/`LeftMinimal` 会把 `IsPaneOpen` 写成 false（这两档的设计意图就是"默认收起"，否则 `IsPaneOpen` 的默认 true 会让 Minimal 出厂即浮层盖住内容、Compact 退化成 `Left` 的全宽常驻栏），随后再调 `UpdateMetrics()`。改回 `Left`/`Top` 不会反向置 true——收起还是展开由调用方决定。
 
 | 取值 | IsPaneCompact | PaneVisualWidth | ContentInset | 是否浮层 | 视觉与交互 |
 | --- | --- | --- | --- | --- | --- |
 | Left | 收起（`IsPaneOpen=false`）时为 true | 展开 `PaneWidth`；收起 `CompactPaneWidth` | 左侧同宽，其余 0 | 否（顶开内容） | 标准左栏。汉堡按钮可用；收起态只留 16×16 图标、项文字隐藏、分区标题整行让位（高 0）、分隔线降到 12。 |
-| LeftCompact | 同上 | 同上 | 同上 | 否 | **代码路径与 `Left` 完全一致**：枚举值本身不会让栏子变窄，"默认收成图标条"要靠你在 XAML 里写 `IsPaneOpen="False"` 实现。差别只是设计意图（展开时把内容顶过去）。 |
-| LeftMinimal | 收起时为 true | 收起 0；展开 `PaneWidth` | 恒为 0（内容不让位） | 恒为 true（`IsPaneOverlay=true`） | 窄窗模式。`IsPaneOpen` 默认 true 且切模式不改写它，所以本模式出厂就是展开态浮层：栏盖在内容之上并显示 `PART_Scrim` 遮罩（`SmokeFillDefault`）。想要"默认收起"必须自己在 XAML 写 `IsPaneOpen="False"`。点遮罩把 `IsPaneOpen` 置回 false。 |
+| LeftCompact | 同上 | 同上 | 同上 | 否 | 赋值该模式即把 `IsPaneOpen` 写成 false，所以出厂就是 48 宽的图标条；此后仍可展开，展开时把内容顶过去。除此之外代码路径与 `Left` 一致——枚举值本身不改变收起/展开的宽度算法。 |
+| LeftMinimal | 收起时为 true | 收起 `CompactPaneWidth`（汉堡专列）；展开 `PaneWidth` | 恒为 `CompactPaneWidth,0,0,0`（展开的浮层不推挤内容） | 恒为 true（`IsPaneOverlay=true`） | 窄窗模式。赋值该模式把 `IsPaneOpen` 写成 false，出厂收成一条只有汉堡的窄列（`IsPaneToggleOnly=true`，模板折叠 `PaneScroll`）；宽度不能压到 0，否则汉堡连同导航项一起被 `PART_Pane` 裁掉，浮层再也唤不出来。点汉堡展开成 `PaneWidth` 浮层盖在内容之上，并显示 `PART_Scrim` 遮罩（`SmokeFillDefault`）；点遮罩把 `IsPaneOpen` 置回 false。 |
 | Top | 恒为 false | 恒为 0 | `0, TopPaneHeight(48), 0, 0` | 否 | 顶部横向一行：`PART_Pane` 高 48、横向铺满，`PART_PaneToggle` 与 `PART_FooterItemsHost` 折叠，底部描边线折叠；项面板换成横向 `StackPanel`、横向滚动条自动、纵向关闭。项高 40、最小宽 72，选中指示条从左侧 3×16 变成底边居中的 16×3；分区标题高 0（不占位），分隔线变成 1×16 的竖线。 |
 
 要点：
 
-- `IsPaneOverlay` 只在 `LeftMinimal` 下为 true，因此"顶开内容 / 盖住内容"的区分完全由这个只读属性驱动，`Left` 与 `LeftCompact` 无论展开或收起都占据布局宽度。
+- 模式切换对 `IsPaneOpen` 是**单向**的：进 `LeftCompact`/`LeftMinimal` 强制收起，回 `Left`/`Top` 保持你当前的展开状态。因此想让 `LeftMinimal` 出厂就展开需要两行——先设模式、后置 `IsPaneOpen`。XAML 里属性按书写顺序赋值，把 `IsPaneOpen="True"` 写在 `PaneDisplayMode="LeftMinimal"` 之前会被覆盖。
+- `IsPaneOverlay` 只在 `LeftMinimal` 下为 true，"顶开内容 / 盖住内容"由它驱动：`Left` 与 `LeftCompact` 的导航栏始终占布局，`LeftMinimal` 展开的那一层是浮层。但 Minimal 并非零占位——`ContentInset` 始终保留 `CompactPaneWidth`，那是汉堡专列的位置。
+- `IsPaneToggleOnly` 只在 `LeftMinimal` 且未展开时为 true，模板用它折叠 `PaneScroll`（连同其中的 `PART_ItemsHost`、`PART_FooterItemsHost`、`PART_FooterDivider`），只留 `PART_PaneToggle`。想自己复刻这套视觉，绑这个只读属性即可。
 - `Top` 模式下 `IsPaneOpen` 仍然可读写，但不再影响宽度与边距（`UpdateMetrics` 提前返回），收起态样式也不会触发（`IsPaneCompact` 为 false）。
 - 选中项与内容联动只有一条链路：`SelectItem` → `Frame.Navigate(TargetPageType, Tag)` → 帧的 `Navigated` → `UpdateBackState()` 刷新 `CanGoBack`。反向同步（页面自己调 `Frame.Navigate` 换页）不会自动改高亮，只有 `GoBack`/`GoForward`/`Navigate`/`SelectItemByPageType` 这四条公开路径会同步高亮。
 
@@ -152,7 +155,7 @@ private void OnNavModeChanged(object sender, SelectionChangedEventArgs e)
 
 private void HookNavigation()
 {
-    this.NavDemo.IsPaneOpen = false;          // Left / LeftCompact 下收成 48 宽图标条
+    this.NavDemo.IsPaneOpen = false;          // Left 下收成 48 宽图标条；LeftCompact/LeftMinimal 在赋模式时已经自动收起
     this.NavDemo.SelectionChanged += delegate
     {
         NavigationViewItem current = this.NavDemo.SelectedItem;
@@ -639,7 +642,7 @@ private void BuildFrame()
 
 - `FluentNavigationView` 无 `ItemInvoked`、`SelectionChangeCompleted`、`Header`、`IsBackButtonEnabled`、`MenuItemTemplate`；`SelectionChanged` 的参数是空的 `EventArgs`。
 - 无 `NavigationViewItemInvokedEventArgs`/`NavigationViewSelectionChangedEventArgs` 一类的事件参数类型，导航上下文只有 `NavigationEventArgs`（来自 `FluentFrame.Navigated`）。
-- `PaneDisplayMode` 只有 `Left`/`LeftCompact`/`LeftMinimal`/`Top` 四个成员，无 `Right`、无 `Auto`；且 `LeftCompact` 与 `Left` 在代码里推导完全一致（默认收起需自行设 `IsPaneOpen="False"`）。
+- `PaneDisplayMode` 只有 `Left`/`LeftCompact`/`LeftMinimal`/`Top` 四个成员，无 `Right`，也没有 WinUI 里按窗口宽度自动切档的 `Auto`——切档时机由调用方决定，切档后 `IsPaneOpen` 的联动见上文专节。
 - 蓝本的 `MenuItems`/`FooterMenuItems` 在 WPF 版叫 `Items`/`FooterItems`，且集合元素类型是 `NavigationViewItemBase`。
 - `FluentFrame.CacheSize` 赋负值不抛异常（按 0 处理），蓝本的 `ArgumentOutOfRangeException` 行为未保留；`Navigate` 的页面基类要求是 `FrameworkElement` 而非 `Control`。
 - `FluentBreadcrumbBar` 无 `ItemClicked(object, int)` 形式的普通事件，只有路由事件；末项点击不触发。

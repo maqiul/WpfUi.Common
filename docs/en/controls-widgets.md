@@ -379,7 +379,7 @@ Inherited from `RichTextBox` / `FluentRichTextBox`: `IsReadOnly`, `Document`, `F
 | Member | Description |
 | --- | --- |
 | `SyntaxLanguage` enum (`Controls/Input/FluentCodeBlock.cs`) | Four values: `Autodetect` (first non-whitespace character `<` means XAML, otherwise C#; empty text is treated as XAML), `Xaml`, `CSharp`, `Plain` (no highlighting). |
-| `void CopySourceToClipboard()` | Puts `Code` on the clipboard (does nothing when `Code` is empty), equivalent to the copy button on the blueprint. |
+| `void CopySourceToClipboard()` | Puts `Code` on the clipboard (does nothing when `Code` is empty), equivalent to the copy button on the blueprint. When another process holds the clipboard (`CLIPBRD_E_CANT_OPEN`) it retries 5 times with a 40 ms backoff and then gives up silently — one copy click must not take the host application down. |
 | CodeProperty / CodeLanguageProperty | Dependency property identifiers of the two properties. |
 
 ### Examples

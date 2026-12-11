@@ -267,6 +267,25 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 
 ## 版本说明
 
+### 1.0.3
+
+- `FluentNavigationView` 切到 `LeftCompact` / `LeftMinimal` 时把 `IsPaneOpen` 落回 false：
+  这两档的设计意图就是「默认收起」，而 `IsPaneOpen` 默认为真且几何只看它，
+  原先 Minimal 出厂即浮层 + 遮罩压住内容、Compact 直接退化成 `Left` 的全宽常驻栏。
+  改写是单向的：切回 `Left` / `Top` 不会反向置 true，调用方手动收起的选择不会被覆盖。
+- 修掉 `LeftMinimal` 收起后浮层再也唤不出来：原先收起把导航栏宽度算成 0，
+  而汉堡按钮就住在带 `ClipToBounds` 的 `PART_Pane` 里，按钮连同导航项一起被裁掉
+  （旧版出厂展开所以没暴露）。现在收起态保留一条 `CompactPaneWidth` 宽的「汉堡专列」，
+  新增只读属性 `IsPaneToggleOnly` 供模板折叠项列表；`ContentInset` 在 Minimal 下恒为该宽度，
+  展开与收起之间内容位置不再跳动。
+- 文案纠偏（行为未变）：`FluentProgressRing.IsActive=false` 停转后仍按 `Width` / `Height` 占位，
+  这与蓝本一致（蓝本停转只跳过绘制、不改尺寸），但源码注释、设计器 `Description`
+  与手册原先都写成了「整块隐藏 / 不再占布局空间」，现已按事实改写。
+- `FluentCodeBlock.CopySourceToClipboard` 不再因为剪贴板被别的进程占着就抛
+  `COMException：OpenClipboard 失败`（0x800401D0，`CLIPBRD_E_CANT_OPEN`）：按 40 毫秒退避重试 5 次，
+  始终打不开就静默放弃。用户点一下复制不该把宿主应用炸掉。
+- 冒烟自检新增导航模式切换一项，共 156 项，七个目标框架逐个运行全绿。
+
 ### 1.0.2
 
 - 目标框架从四个扩到七个：新增 `net472` / `net9.0-windows` / `net11.0-windows`。
