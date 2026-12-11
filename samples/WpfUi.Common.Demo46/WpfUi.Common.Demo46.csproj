@@ -12,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- 用 NuGet 包引用而不是项目引用：本示例同时充当包本体的验收工程 -->
-    <PackageReference Include="WpfUi.Common" Version="1.0.2" />
+    <PackageReference Include="WpfUi.Common" Version="1.0.3" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>
