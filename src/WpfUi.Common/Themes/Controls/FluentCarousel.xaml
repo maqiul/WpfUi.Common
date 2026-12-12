@@ -1,5 +1,6 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:markup="clr-namespace:WpfUi.Common.Markup"
                     xmlns:ui="clr-namespace:WpfUi.Common.Controls">
 
     <ResourceDictionary.MergedDictionaries>
@@ -178,7 +179,7 @@
     </Style>
 
     <DataTemplate x:Key="UiCarouselDotTemplate" DataType="{x:Type ui:FluentCarouselItem}">
-        <Button Style="{StaticResource UiCarouselDotButtonStyle}" ToolTip="跳到这一页">
+        <Button Style="{StaticResource UiCarouselDotButtonStyle}" ToolTip="{markup:UiText GoToSlide}">
             <Button.Tag>
                 <MultiBinding Converter="{StaticResource UiCarouselIndexEqualsConverter}">
                     <Binding Path="(ItemsControl.AlternationIndex)" RelativeSource="{RelativeSource AncestorType={x:Type ContentPresenter}}" />
@@ -227,7 +228,7 @@
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center"
                                     Margin="10,0,0,0"
-                                    ToolTip="上一页"
+                                    ToolTip="{markup:UiText PreviousPage}"
                                     Visibility="{Binding ShowArrows, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource UiBoolToVisibility}}">
                                 <TextBlock Text="&#xF2AB;"
                                            FontFamily="{DynamicResource FluentSystemIcons}"
@@ -240,7 +241,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     Margin="0,0,10,0"
-                                    ToolTip="下一页"
+                                    ToolTip="{markup:UiText NextPage}"
                                     Visibility="{Binding ShowArrows, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource UiBoolToVisibility}}">
                                 <TextBlock Text="&#xF2B1;"
                                            FontFamily="{DynamicResource FluentSystemIcons}"

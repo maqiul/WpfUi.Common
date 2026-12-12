@@ -267,6 +267,21 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 
 ## 版本说明
 
+### 1.0.4
+
+- 库内界面文案不再写死中文：新增 `WpfUi.Common.Markup.UiText` 取词表与 `{ui:UiText 键名}` 标记扩展，
+  按 `CultureInfo.CurrentUICulture` 的语系定词——`zh` 取简体中文，其余一律英文。
+  库不分发卫星程序集，也不提供强制语言的入口。
+- 覆盖 13 处可见文案：`FluentCalendarWithClock` 的 `ConfirmText` / `CancelText` 默认值、
+  `FluentTabView.AddTab` 没给标题时的兜底页签名，以及轮播、导航视图、属性面板、页签四组模板里的
+  按钮文字与 `ToolTip`（上一页 / 下一页 / 返回 / 收起导航栏 / 按分类分组 / 新建页签 等）。
+- 定词时机已写进手册：依赖属性的默认值在类型初始化（进程内首次使用该控件）时定词，
+  库自带模板里的文案在该模板首次加载时定词，两者都不随运行期改文化刷新——
+  所以宿主要在**创建任何控件之前**设好文化，常规写法是放进 `App` 的构造函数。
+- `FluentMessageBox` 的按钮标题（`OK` / `Cancel` / `Yes` / `No` / `Retry` / `Abort` / `Ignore`）
+  有意不进这张表，与蓝本同字面。
+- 手册新增「界面文案取词」一节（中英同步），冒烟自检新增 2 项共 158 项，七个目标框架逐个运行全绿。
+
 ### 1.0.3
 
 - `FluentNavigationView` 切到 `LeftCompact` / `LeftMinimal` 时把 `IsPaneOpen` 落回 false：

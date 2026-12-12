@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:markup="clr-namespace:WpfUi.Common.Markup"
                     xmlns:ui="clr-namespace:WpfUi.Common.Controls">
 
     <ResourceDictionary.MergedDictionaries>
@@ -309,14 +310,14 @@
                                     <ToggleButton x:Name="PART_CategorizedButton"
                                                   Style="{StaticResource FluentPropertyGridToolToggleStyle}"
                                                   Margin="0,0,2,0"
-                                                  ToolTip="按分类分组" />
+                                                  ToolTip="{markup:UiText GroupByCategory}" />
                                     <ToggleButton x:Name="PART_AlphabeticalButton"
                                                   Style="{StaticResource FluentPropertyGridToolToggleStyle}"
                                                   Margin="0,0,2,0"
-                                                  ToolTip="按名称平铺" />
+                                                  ToolTip="{markup:UiText ShowAlphabetically}" />
                                     <Button x:Name="PART_ReloadButton"
                                             Style="{StaticResource FluentPropertyGridToolButtonStyle}"
-                                            ToolTip="重新读取值" />
+                                            ToolTip="{markup:UiText ReloadValues}" />
                                 </StackPanel>
                             </Border>
 

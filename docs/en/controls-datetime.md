@@ -253,8 +253,6 @@ Combined date and time picker (matching the blueprint `FluentCalendarWithClock`)
 | ShowClock | bool | true | Whether the right column (dial + hour/minute fields) is shown; turning it off leaves only the month calendar and the column gap also collapses to 0. |
 | ShowConfirmButtons | bool | true | Whether the confirm / cancel button row is shown. |
 | SelectTimeOnConfirm | bool | true | Whether the dial hands point at the selected time. true → the inner `FluentClock.UseSystemTime = false`; false → the dial falls back to the system clock, display only, with no write-back to `SelectedDateTime`. |
-| ConfirmText | string | `"确定"` (the literal Chinese for "OK") | Text of the confirm button, written into the content of the template part `PART_Confirm`. |
-| CancelText | string | `"取消"` (the literal Chinese for "Cancel") | Text of the cancel button, written into the content of the template part `PART_Cancel`. |
 | ActiveField | int | 0 | The currently highlighted field: 0 none, 1 hour, 2 minute (the blueprint's `_activeField`). Clicking a field, clicking an arrow or using the mouse wheel all set it, and style triggers draw the accent-colored border from it. |
 | VisibleMonth | DateTime | `DateTime.Today` (the constructor writes the first day of the current month) | Read-only dependency property (`VisibleMonthPropertyKey`), the month currently displayed; hidden from the property grid. |
 | HourText | string | `"00"` | Read-only, the zero-padded two-digit display text of the hour field (invariant culture). |

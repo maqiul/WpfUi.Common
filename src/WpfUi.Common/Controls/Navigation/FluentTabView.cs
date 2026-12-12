@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -137,7 +138,8 @@ namespace WpfUi.Common.Controls
 
         /// <summary>
         /// 新增一个页签：先抛 <see cref="TabAdding"/>，处理程序可以取消、也可以塞进自己的页签；
-        /// 没页签时按 <c>title</c>（或「页签 N」）建一个，加完立刻选中它。
+        /// 没页签时按 <c>title</c>（或按宿主 UI 文化取词的兜底名，见 <c>UiText.TabFallback</c>）建一个，
+        /// 加完立刻选中它。
         /// </summary>
         /// <returns>实际加入的页签；被取消时返回 null。</returns>
         public FluentTabViewItem AddTab(FluentTabViewItem tab, string title)
@@ -154,7 +156,7 @@ namespace WpfUi.Common.Controls
             {
                 target = new FluentTabViewItem();
                 args.Tab = target;
-                title = title ?? "页签 " + (Items.Count + 1);
+                title = title ?? UiText.TabFallback(Items.Count + 1);
             }
 
             RegisterPage(target, title);

@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:markup="clr-namespace:WpfUi.Common.Markup"
                     xmlns:ui="clr-namespace:WpfUi.Common.Controls">
 
     <ResourceDictionary.MergedDictionaries>
@@ -243,7 +244,7 @@
                                     Margin="4,4,0,0"
                                     HorizontalAlignment="Left"
                                     Style="{StaticResource UiNavIconButtonStyle}"
-                                    ToolTip="返回上一页">
+                                    ToolTip="{markup:UiText Back}">
                                 <TextBlock Text="&#xF15C;"
                                            FontFamily="{DynamicResource FluentSystemIcons}"
                                            FontSize="16"
@@ -273,7 +274,7 @@
                                         Margin="4"
                                         HorizontalAlignment="Left"
                                         Style="{StaticResource UiNavIconButtonStyle}"
-                                        ToolTip="展开或收起导航栏">
+                                        ToolTip="{markup:UiText TogglePane}">
                                     <TextBlock Text="&#xF0765;"
                                                FontFamily="{DynamicResource FluentSystemIcons}"
                                                FontSize="16"

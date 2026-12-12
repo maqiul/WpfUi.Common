@@ -271,6 +271,25 @@ assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced c
 
 ## Version notes
 
+### 1.0.4
+
+- Library interface text is no longer hardcoded Chinese: the new `WpfUi.Common.Markup.UiText` table and the
+  `{ui:UiText key}` markup extension resolve captions through `CultureInfo.CurrentUICulture` — a `zh` language
+  takes the Simplified Chinese column, every other culture English. No satellite assemblies are shipped and
+  there is no switch to force a language.
+- Thirteen visible strings are covered: the `FluentCalendarWithClock.ConfirmText` / `CancelText` defaults, the
+  fallback tab title `FluentTabView.AddTab` uses when no title is given, and the button text and tooltips inside
+  the carousel, navigation view, property grid and tab view templates (previous / next page, back, show or hide
+  the navigation pane, group by category, new tab, and so on).
+- The manuals now document when a word is fixed: dependency property defaults resolve at type initialization
+  (the first use of that control in the process) and text inside library templates at the first load of that
+  template — neither refreshes when the culture changes later, so the host must set the culture **before
+  creating any control**, normally in the `App` constructor.
+- The `FluentMessageBox` button captions (`OK` / `Cancel` / `Yes` / `No` / `Retry` / `Abort` / `Ignore`) are
+  deliberately left out of the table and keep the blueprint's literal wording.
+- The theming manual gained an "Interface text" section (both languages) and the smoke suite 2 checks, 158 in
+  total, passing on every one of the seven target frameworks.
+
 ### 1.0.3
 
 - `FluentNavigationView` now sets `IsPaneOpen` back to false when you switch to `LeftCompact` / `LeftMinimal`:

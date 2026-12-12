@@ -253,8 +253,8 @@ private void OnTimePickerTimeSelected(object sender, EventArgs e)
 | ShowClock | bool | true | 是否显示右列（表盘 + 时分字段）；关闭后只剩月历，列间距同时收到 0。 |
 | ShowConfirmButtons | bool | true | 是否显示确认 / 取消一行按钮。 |
 | SelectTimeOnConfirm | bool | true | 表盘指针是否指向选中时间。true → 内部 `FluentClock.UseSystemTime = false`；false → 表盘回落走系统时钟，仅展示，不写回 `SelectedDateTime`。 |
-| ConfirmText | string | `"确定"` | 确认按钮文字，写入模板部件 `PART_Confirm` 的内容。 |
-| CancelText | string | `"取消"` | 取消按钮文字，写入模板部件 `PART_Cancel` 的内容。 |
+| ConfirmText | string | `UiText.Confirm`：中文 `"确定"`、其余 `"OK"` | 确认按钮文字，写入模板部件 `PART_Confirm` 的内容。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」。 |
+| CancelText | string | `UiText.Cancel`：中文 `"取消"`、其余 `"Cancel"` | 取消按钮文字，写入模板部件 `PART_Cancel` 的内容。默认值同样按宿主 UI 文化取词。 |
 | ActiveField | int | 0 | 当前高亮的字段：0 无、1 时、2 分（对应蓝本 `_activeField`）。点字段、点箭头、滚轮都会置位，样式触发器据此画强调色描边。 |
 | VisibleMonth | DateTime | `DateTime.Today`（构造时写入当月 1 日） | 只读依赖属性（`VisibleMonthPropertyKey`），当前显示的月份；属性面板隐藏。 |
 | HourText | string | `"00"` | 只读，时字段的两位补零显示文本（不变区域）。 |

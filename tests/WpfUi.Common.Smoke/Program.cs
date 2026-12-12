@@ -28,6 +28,9 @@ namespace WpfUi.Common.Smoke
     {
         private static int _failed;
         private static int _passed;
+
+        /// <summary>进程启动时的 UI 文化：依赖属性默认值就冻在这个时刻，取词断言要拿它做基准。</summary>
+        private static readonly System.Globalization.CultureInfo InitialUiCulture = System.Threading.Thread.CurrentThread.CurrentUICulture;
         private static readonly System.Collections.Generic.List<Window> _roots = new System.Collections.Generic.List<Window>();
 
         [STAThread]
@@ -4755,6 +4758,99 @@ namespace WpfUi.Common.Smoke
                 var wide = Host(new ScrollBar { Orientation = Orientation.Horizontal });
                 wide.UpdateLayout();
                 AreEqual(14.0, wide.Height, "横向原生条按本库度量给高");
+            });
+
+            Check("界面文案：取词表按宿主 UI 文化给中英两套词", delegate
+            {
+                System.Globalization.CultureInfo original = System.Threading.Thread.CurrentThread.CurrentUICulture;
+                try
+                {
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("zh-CN");
+                    True(UiText.PreferChinese, "zh-CN 判为中文取词");
+                    AreEqual("确定", UiText.Confirm, "中文确认词");
+                    AreEqual("取消", UiText.Cancel, "中文取消词");
+                    AreEqual("页签 3", UiText.TabFallback(3), "中文兜底页签名");
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+                    True(!UiText.PreferChinese, "en-US 走英文取词");
+                    AreEqual("OK", UiText.Confirm, "英文确认词与蓝本同字面");
+                    AreEqual("Cancel", UiText.Cancel, "英文取消词");
+                    AreEqual("Tab 3", UiText.TabFallback(3), "英文兜底页签名");
+                    AreEqual("Next page", UiText.Get("NextPage"), "只给模板用的键也走同一张表");
+                    AreEqual("Next page", UiText.Get("nextpage"), "键名大小写不敏感");
+                    AreEqual("NotInTable", UiText.Get("NotInTable"), "表外键原样返回，不在模板实例化途中抛");
+                    AreEqual(string.Empty, UiText.Get(null), "null 键给空串");
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("zh-CN");
+                    var chinese = new System.Collections.Generic.List<string>();
+                    foreach (string key in UiText.Keys)
+                    {
+                        chinese.Add(UiText.Get(key));
+                    }
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+                    int slot = 0;
+                    foreach (string key in UiText.Keys)
+                    {
+                        string english = UiText.Get(key);
+                        True(!string.IsNullOrEmpty(english), key + " 的英文词非空");
+                        True(!string.Equals(chinese[slot], english, StringComparison.Ordinal), key + " 中英两词不同");
+                        slot++;
+                    }
+
+                    True(slot >= 12, "表里 12 个键全覆盖");
+                }
+                finally
+                {
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = original;
+                }
+            });
+
+            Check("界面文案：默认值、XAML 取词与模板加载时机都按口径生效", delegate
+            {
+                // 依赖属性默认值在类型初始化（进程内首次使用该控件）时定词，基准取进程启动时的文化
+                System.Threading.Thread.CurrentThread.CurrentUICulture = InitialUiCulture;
+                var picker = new FluentCalendarWithClock();
+                AreEqual(UiText.Confirm, picker.ConfirmText, "确认按钮默认取自取词表");
+                AreEqual(UiText.Cancel, picker.CancelText, "取消按钮默认取自取词表");
+
+                const string snippet =
+                    "<Button xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"" +
+                    " xmlns:ui=\"http://schemas.wpfui-common/2026/xaml\"" +
+                    " ToolTip=\"{ui:UiText NewTab}\" />";
+
+                System.Globalization.CultureInfo original = System.Threading.Thread.CurrentThread.CurrentUICulture;
+                try
+                {
+                    // XAML 里的扩展在每次解析时取词
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+                    AreEqual("New tab", ((Button)System.Windows.Markup.XamlReader.Parse(snippet)).ToolTip, "宿主写 {ui:UiText} 按英文取词");
+                    var enTabs = Host(new FluentTabView { Width = 320, Height = 180 });
+                    AreEqual("Tab 1", enTabs.AddTab().Title, "英文宿主下新建页签给英文兜底名");
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("zh-CN");
+                    AreEqual("新建页签", ((Button)System.Windows.Markup.XamlReader.Parse(snippet)).ToolTip, "同一份 XAML 换文化即换词");
+                    var zhTabs = Host(new FluentTabView { Width = 320, Height = 180 });
+                    AreEqual("页签 1", zhTabs.AddTab().Title, "换中文宿主后新建页签跟着换词");
+
+                    // 库自带模板的文案在模板首次加载时定词，同进程内不再重取：
+                    // 两次实例化跨文化也必须同词，且词必须来自取词表
+                    var firstCarousel = Host(new FluentCarousel { Width = 320, Height = 160 });
+                    firstCarousel.Items.Add(new FluentCarouselItem { Title = "第一页" });
+                    firstCarousel.UpdateLayout();
+                    object firstTip = NamedElement(firstCarousel, "PART_NextButton").ToolTip;
+                    True((string)firstTip == "下一页" || (string)firstTip == "Next page", "模板提示取自取词表");
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+                    var secondCarousel = Host(new FluentCarousel { Width = 320, Height = 160 });
+                    secondCarousel.Items.Add(new FluentCarouselItem { Title = "第一页" });
+                    secondCarousel.UpdateLayout();
+                    AreEqual(firstTip, NamedElement(secondCarousel, "PART_NextButton").ToolTip, "模板文案按首次加载时的文化定，运行期换文化不重取");
+                }
+                finally
+                {
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = original;
+                }
             });
 
 

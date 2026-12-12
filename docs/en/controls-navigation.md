@@ -293,7 +293,7 @@ Event arguments:
 
 | Type | Member | Description |
 | --- | --- | --- |
-| TabViewTabAddingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read/write), Page (blueprint-named alias, the very same object as `Tab`, also read/write), Cancel (inherited) | With `AddTab(null, title)` the initial `Tab` is null and the view creates one, setting its title to `title` (when `title` is null, `"Tab " + (Items.Count + 1)` is used). |
+| TabViewTabAddingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read/write), Page (blueprint-named alias, the very same object as `Tab`, also read/write), Cancel (inherited) | With `AddTab(null, title)` the initial `Tab` is null and the view creates one, setting its title to `title` (when `title` is null, `UiText.TabFallback(Items.Count + 1)` supplies the name in the host UI language). |
 | TabViewTabClosingEventArgs : CancelEventArgs | Tab (`FluentTabViewItem`, read-only), Page (blueprint-named alias, read-only, the very same object as `Tab`), Cancel (inherited) | The tab about to close. |
 
 Public methods:
@@ -301,7 +301,7 @@ Public methods:
 | Method | Description |
 | --- | --- |
 | FluentTabViewItem AddTab() | Equivalent to clicking the plus button, i.e. `AddTab(null, null)`. |
-| FluentTabViewItem AddTab(FluentTabViewItem tab, string title) | Raises `TabAdding` first; returns null when cancelled. Creates a new tab when none is given, taking the title from `title` or "Tab N"; when a tab is given and `title` is non-empty its `Title` is rewritten. A new tab that was not explicitly assigned `IsClosable` inherits the current `CanCloseTabs`. It is selected immediately after being added, and the tab actually added is returned. |
+| FluentTabViewItem AddTab(FluentTabViewItem tab, string title) | Raises `TabAdding` first; returns null when cancelled. Creates a new tab when none is given, taking the title from `title` or, when that is null, a fallback name picked from the host UI culture via `UiText.TabFallback` ("Tab N" under an English culture, the Chinese equivalent otherwise); when a tab is given and `title` is non-empty its `Title` is rewritten. A new tab that was not explicitly assigned `IsClosable` inherits the current `CanCloseTabs`. It is selected immediately after being added, and the tab actually added is returned. |
 | bool CloseTab(FluentTabViewItem tab) | Removes from `Items` after going through `TabClosing`. Returns false when tab is null, does not belong to this view, or the close is cancelled. |
 | bool CloseSelectedTab() | Closes `SelectedTab`. |
 | void AddPage(FluentTabViewItem page) | The blueprint's `AddPage(page)`: equivalent to `AddPage(page, null)`. |

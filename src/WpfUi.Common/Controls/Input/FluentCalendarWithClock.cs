@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -254,14 +255,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(SelectTimeOnConfirmProperty, value); }
         }
 
-        /// <summary>确认按钮文字，默认 <c>确定</c>，对应蓝本的 <c>ConfirmText</c>。</summary>
+        /// <summary>
+        /// 确认按钮文字，对应蓝本的 <c>ConfirmText</c>。默认随宿主 UI 文化取词：
+        /// 中文 <c>确定</c>、其余 <c>OK</c>（蓝本固定写 <c>OK</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [Description("确认按钮的文字。")]
+        [Description("确认按钮的文字，默认随宿主 UI 文化取词（中文「确定」/其余「OK」）。")]
         public static readonly DependencyProperty ConfirmTextProperty = DependencyProperty.Register(
             "ConfirmText",
             typeof(string),
             typeof(FluentCalendarWithClock),
-            new PropertyMetadata("确定", OnConfirmTextChanged));
+            new PropertyMetadata(UiText.Confirm, OnConfirmTextChanged));
 
         /// <summary>确认按钮文字。</summary>
         public string ConfirmText
@@ -270,14 +274,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(ConfirmTextProperty, value); }
         }
 
-        /// <summary>取消按钮文字，默认 <c>取消</c>，对应蓝本的 <c>CancelText</c>。</summary>
+        /// <summary>
+        /// 取消按钮文字，对应蓝本的 <c>CancelText</c>。默认随宿主 UI 文化取词：
+        /// 中文 <c>取消</c>、其余 <c>Cancel</c>（蓝本固定写 <c>Cancel</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [Description("取消按钮的文字。")]
+        [Description("取消按钮的文字，默认随宿主 UI 文化取词（中文「取消」/其余「Cancel」）。")]
         public static readonly DependencyProperty CancelTextProperty = DependencyProperty.Register(
             "CancelText",
             typeof(string),
             typeof(FluentCalendarWithClock),
-            new PropertyMetadata("取消", OnCancelTextChanged));
+            new PropertyMetadata(UiText.Cancel, OnCancelTextChanged));
 
         /// <summary>取消按钮文字。</summary>
         public string CancelText

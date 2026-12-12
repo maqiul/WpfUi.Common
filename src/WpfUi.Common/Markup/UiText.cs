@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Windows.Markup;
+
+namespace WpfUi.Common.Markup
+{
+    /// <summary>
+    /// 库内界面文案的取词表：按 <see cref="CultureInfo.CurrentUICulture"/> 取词，
+    /// 语系是 <c>zh</c> 给简体中文，其余一律英文。
+    /// <para>库不分发卫星程序集，也不提供强制语言的入口：宿主把线程的
+    /// <c>CurrentUICulture</c> 设好（WPF 应用的常规做法是在 <c>App</c> 的构造函数里设），
+    /// 界面文案就跟着走。取词时机有三处，都只发生一次、不随运行期改文化而刷新——
+    /// 依赖属性的默认值在类型初始化（进程内首次使用该控件）时定词，库自带模板里的文案在该模板首次加载时定词，
+    /// 宿主自己 XAML 里的 <see cref="UiTextExtension"/> 在每次解析时定词。所以要在运行期切语言，
+    /// 得由宿主改写属性或重建控件。</para>
+    /// <para>要固定的不是表里那套措辞，就直接设对应属性（如 <c>ConfirmText</c>、浮层按钮的
+    /// <c>ToolTip</c>），或按 <c>FluentMessageBox.ButtonContent</c> 那样自己改写文案。</para>
+    /// </summary>
+    public static class UiText
+    {
+        // 键 -> { 简体中文, English }
+        private static readonly Dictionary<string, string[]> Entries = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Confirm", new string[] { "确定", "OK" } },
+            { "Cancel", new string[] { "取消", "Cancel" } },
+            { "TabFallback", new string[] { "页签 {0}", "Tab {0}" } },
+            { "GoToSlide", new string[] { "跳到这一页", "Go to this page" } },
+            { "PreviousPage", new string[] { "上一页", "Previous page" } },
+            { "NextPage", new string[] { "下一页", "Next page" } },
+            { "Back", new string[] { "返回上一页", "Back" } },
+            { "TogglePane", new string[] { "展开或收起导航栏", "Show or hide the navigation pane" } },
+            { "GroupByCategory", new string[] { "按分类分组", "Group by category" } },
+            { "ShowAlphabetically", new string[] { "按名称平铺", "Show alphabetically" } },
+            { "ReloadValues", new string[] { "重新读取值", "Reload values" } },
+            { "NewTab", new string[] { "新建页签", "New tab" } }
+        };
+
+        /// <summary>当前是否按简体中文取词。</summary>
+        public static bool PreferChinese
+        {
+            get { return string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "zh", StringComparison.OrdinalIgnoreCase); }
+        }
+
+        /// <summary>表里的全部键（大小写不敏感）。</summary>
+        public static IEnumerable<string> Keys
+        {
+            get { return Entries.Keys; }
+        }
+
+        /// <summary>
+        /// 取一条文案。
+        /// <paramref name="key"/> 不在表里时原样返回它本身——宁可让宿主在界面上看见拼错的键，
+        /// 也不要在模板实例化途中抛异常把整块控件换掉。
+        /// </summary>
+        public static string Get(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return string.Empty;
+            }
+
+            string[] pair;
+            if (!Entries.TryGetValue(key, out pair))
+            {
+                return key;
+            }
+
+            return PreferChinese ? pair[0] : pair[1];
+        }
+
+        /// <summary>取一条带 <c>{0}</c> 占位符的文案并填参，按当前 UI 文化格式化。</summary>
+        public static string Format(string key, params object[] args)
+        {
+            return string.Format(CultureInfo.CurrentUICulture, Get(key), args);
+        }
+
+        /// <summary>确认按钮文字：中文「确定」/ 其余「OK」。</summary>
+        public static string Confirm
+        {
+            get { return Get("Confirm"); }
+        }
+
+        /// <summary>取消按钮文字：中文「取消」/ 其余「Cancel」。</summary>
+        public static string Cancel
+        {
+            get { return Get("Cancel"); }
+        }
+
+        /// <summary>页签没给标题时的兜底名：中文「页签 3」/ 其余「Tab 3」。</summary>
+        public static string TabFallback(int index)
+        {
+            return Format("TabFallback", index);
+        }
+    }
+
+    /// <summary>
+    /// XAML 里按宿主 UI 文化取界面文案：<code>ToolTip="{ui:UiText NewTab}"</code>。
+    /// 取词发生在解析时，库内模板则在模板首次加载时，见 <see cref="UiText"/>。
+    /// </summary>
+    [ContentProperty("Key")]
+    [MarkupExtensionReturnType(typeof(string))]
+    public class UiTextExtension : MarkupExtension
+    {
+        public UiTextExtension()
+        {
+        }
+
+        public UiTextExtension(string key)
+        {
+            Key = key;
+        }
+
+        [ConstructorArgument("key")]
+        public string Key { get; set; }
+
+        public override object ProvideValue(IServiceProvider serviceProvider)
+        {
+            return UiText.Get(Key);
+        }
+    }
+}

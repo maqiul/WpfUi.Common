@@ -1,5 +1,6 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:markup="clr-namespace:WpfUi.Common.Markup"
                     xmlns:ui="clr-namespace:WpfUi.Common.Controls">
 
     <ResourceDictionary.MergedDictionaries>
@@ -182,13 +183,13 @@
                                                  Width="78"
                                                  Height="30"
                                                  Appearance="Primary"
-                                                 Content="确定" />
+                                                 Content="{markup:UiText Confirm}" />
                                 <ui:FluentButton x:Name="PART_Cancel"
                                                  Width="78"
                                                  Height="30"
                                                  Margin="8,0,0,0"
                                                  Appearance="Secondary"
-                                                 Content="取消" />
+                                                 Content="{markup:UiText Cancel}" />
                             </StackPanel>
                         </Grid>
                     </Grid>

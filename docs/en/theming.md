@@ -387,6 +387,50 @@ The appearance matrix values are attached at runtime by `AppearanceBehavior` thr
 control's `Background` / `Foreground` / `BorderBrush` (switching prefix/suffix on hover, pressed, disabled and
 selected state changes); properties the user explicitly set to a concrete value are no longer overwritten.
 
+## Interface text
+
+No control caption in the library is hardcoded Chinese: default button text, the fallback tab title and
+template tooltips all come from the `UiText` (static class) table, resolved by the language of
+`CultureInfo.CurrentUICulture` — the `zh` language takes the Simplified Chinese column, everything else English.
+The library ships no satellite assemblies and exposes no switch to force a language.
+
+### `UiText` (static class)
+
+| Member | Returns | Notes |
+| --- | --- | --- |
+| `PreferChinese` | `bool` | Whether the Chinese column is in effect. Looks only at whether `TwoLetterISOLanguageName` is `zh`, so `zh-CN` / `zh-TW` / `zh-Hans` all land on Simplified Chinese. |
+| `Get(string key)` | `string` | Reads one entry. Key lookup ignores case; a key absent from the table is returned verbatim (better to show a misspelled key in the UI than to throw while a template loads); null yields an empty string. |
+| `Format(string key, params object[] args)` | `string` | Reads an entry containing `{0}` and formats it with `CurrentUICulture`. |
+| `Keys` | `IEnumerable&lt;string&gt;` | Every key in the table. |
+
+### Keys and where they are used
+
+In XAML write `{ui:UiText key}`, where `ui` is the namespace `http://schemas.wpfui-common/2026/xaml` (the type lives in `WpfUi.Common.Markup`).
+
+| Key | Chinese | English | Used by |
+| --- | --- | --- | --- |
+
+### When the language is resolved
+
+Each of the three places resolves text once; changing `CurrentUICulture` later does not refresh what was already read:
+
+| Location | Resolved at | Scope |
+| --- | --- | --- |
+| Dependency property defaults | Type initialization, i.e. first use of that control in the process | Every instance created afterwards of that type |
+| Text inside library templates | First load of that template | Every later instantiation of that template |
+| `{ui:UiText …}` in the host's own XAML | Every parse | The single element being parsed |
+
+So the host must set the culture **before creating any control**; the usual place is the `App` constructor:
+
+```csharp
+System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+```
+
+To use different wording, set the property (`ConfirmText`, `ToolTip`) or rewrite captions through
+`FluentMessageBox.ButtonContent`. The `FluentMessageBox` captions (`OK` / `Cancel` / `Yes` / `No` / `Retry` /
+`Abort` / `Ignore`) keep the blueprint's literal wording and are **not** part of this table; the blueprint's own
+`FluentCalendarWithClock` buttons read `OK` / `Cancel`, which is what this library shows under an English culture.
+
 ## Metrics and typography
 
 ### `FluentMetrics` (static class)

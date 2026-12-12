@@ -385,6 +385,63 @@ python tools/gen_palette.py --source <FluentPalette.cs 路径> --out <输出目�
 `Background` / `Foreground` / `BorderBrush` 上(悬停、按下、禁用、选中状态切换前缀/后缀),
 用户显式赋过实值的属性不再覆盖。
 
+## 界面文案取词
+
+库内没有写死的中文界面文案：按钮默认文字、页签兜底名、模板提示都取自 `UiText`(静态类) 这张表，
+按 `CultureInfo.CurrentUICulture` 的语系定词——语系是 `zh` 给简体中文，其余一律英文。
+库不分发卫星程序集，也不提供强制语言的开关。
+
+### `UiText`(静态类)
+
+| 成员 | 返回 | 说明 |
+| --- | --- | --- |
+| `PreferChinese` | `bool` | 当前是否按中文取词。只看 `TwoLetterISOLanguageName` 是否为 `zh`，故 `zh-CN` / `zh-TW` / `zh-Hans` 都落在简中那一列。 |
+| `Get(string key)` | `string` | 取一条文案。键名大小写不敏感；表外的键原样返回键名（宁可让宿主在界面上看见拼错的键，也不要在模板加载途中抛异常）；传 null 给空串。 |
+| `Format(string key, params object[] args)` | `string` | 取带 `{0}` 占位符的文案，按 `CurrentUICulture` 填参。 |
+| `Confirm` | `string` | `确定` / `OK`，等价于 `Get("Confirm")`。 |
+| `Cancel` | `string` | `取消` / `Cancel`。 |
+| `TabFallback(int index)` | `string` | `页签 3` / `Tab 3`。 |
+| `Keys` | `IEnumerable&lt;string&gt;` | 表里的全部键。 |
+
+### 表内键与用途
+
+XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-common/2026/xaml`（类型在 `WpfUi.Common.Markup`）。
+
+| 键 | 中文 | English | 用在哪 |
+| --- | --- | --- | --- |
+| `Confirm` | 确定 | OK | `FluentCalendarWithClock.ConfirmText` 的默认值，也是模板里 `PART_Confirm` 的内容 |
+| `Cancel` | 取消 | Cancel | `FluentCalendarWithClock.CancelText` 的默认值，也是模板里 `PART_Cancel` 的内容 |
+| `TabFallback` | 页签 {0} | Tab {0} | `FluentTabView.AddTab` 没给标题时的页签名 |
+| `GoToSlide` | 跳到这一页 | Go to this page | `FluentCarousel` 指示点的 `ToolTip` |
+| `PreviousPage` | 上一页 | Previous page | `FluentCarousel` 左箭头 `PART_PreviousButton` 的 `ToolTip` |
+| `NextPage` | 下一页 | Next page | `FluentCarousel` 右箭头 `PART_NextButton` 的 `ToolTip` |
+| `Back` | 返回上一页 | Back | `FluentNavigationView` 的 `PART_BackButton` |
+| `TogglePane` | 展开或收起导航栏 | Show or hide the navigation pane | `FluentNavigationView` 的 `PART_PaneToggle` |
+| `GroupByCategory` | 按分类分组 | Group by category | `FluentPropertyGrid` 工具栏 `PART_CategorizedButton` |
+| `ShowAlphabetically` | 按名称平铺 | Show alphabetically | `FluentPropertyGrid` 工具栏 `PART_AlphabeticalButton` |
+| `ReloadValues` | 重新读取值 | Reload values | `FluentPropertyGrid` 工具栏 `PART_ReloadButton` |
+| `NewTab` | 新建页签 | New tab | `FluentTabView` 的 `PART_AddButton` |
+
+### 取词时机
+
+三处都只定一次词，运行期改 `CurrentUICulture` 不会刷新已经定下的词：
+
+| 位置 | 定词时刻 | 影响范围 |
+| --- | --- | --- |
+| 依赖属性的默认值 | 类型初始化，即进程内首次使用该控件 | 该类型之后新建的全部实例 |
+| 库自带模板里的文案 | 该模板首次加载 | 之后实例化的每个该模板 |
+| 宿主 XAML 里的 `{ui:UiText …}` | 每次解析 | 被解析的那一个元素 |
+
+所以宿主要在**创建任何控件之前**把文化设好，常规写法是放进 `App` 的构造函数：
+
+```csharp
+System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+```
+
+措辞不合口味就直接改属性（`ConfirmText`、`ToolTip`），或按 `FluentMessageBox.ButtonContent` 自己改写文案。
+`FluentMessageBox` 的按钮标题（`OK` / `Cancel` / `Yes` / `No` / `Retry` / `Abort` / `Ignore`）与蓝本同字面，**不进这张表**；
+蓝本 `FluentCalendarWithClock` 的确认/取消按钮也是 `OK` / `Cancel`，英文宿主下本库与之同词。
+
 ## 度量与排印
 
 ### `FluentMetrics`(静态类)

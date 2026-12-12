@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:markup="clr-namespace:WpfUi.Common.Markup"
                     xmlns:ui="clr-namespace:WpfUi.Common.Controls">
 
     <ResourceDictionary.MergedDictionaries>
@@ -354,7 +355,7 @@
                                     Margin="4,4,4,0"
                                     VerticalAlignment="Top"
                                     Style="{StaticResource UiTabAddButtonStyle}"
-                                    ToolTip="新建页签" />
+                                    ToolTip="{markup:UiText NewTab}" />
                         </Grid>
 
                         <Border x:Name="ContentSite"

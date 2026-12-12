@@ -293,7 +293,7 @@ private void BuildTabs()
 
 | 类型 | 成员 | 说明 |
 | --- | --- | --- |
-| TabViewTabAddingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，可读可改）、Page（蓝本命名的别名，与 `Tab` 同一个对象，同样可读可改）、Cancel（继承） | `AddTab(null, title)` 时 `Tab` 初值为 null，视图会自建一个并把标题设为 `title`（`title` 为 null 时用 `"页签 " + (Items.Count + 1)`）。 |
+| TabViewTabAddingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，可读可改）、Page（蓝本命名的别名，与 `Tab` 同一个对象，同样可读可改）、Cancel（继承） | `AddTab(null, title)` 时 `Tab` 初值为 null，视图会自建一个并把标题设为 `title`（`title` 为 null 时用 `UiText.TabFallback(Items.Count + 1)` 按宿主 UI 文化取兜底名）。 |
 | TabViewTabClosingEventArgs : CancelEventArgs | Tab（`FluentTabViewItem`，只读）、Page（蓝本命名的别名，只读，与 `Tab` 同一个对象）、Cancel（继承） | 即将关闭的页签。 |
 
 公开方法：
@@ -301,7 +301,7 @@ private void BuildTabs()
 | 方法 | 说明 |
 | --- | --- |
 | FluentTabViewItem AddTab() | 等价于点加号，即 `AddTab(null, null)`。 |
-| FluentTabViewItem AddTab(FluentTabViewItem tab, string title) | 先抛 `TabAdding`；被取消返回 null。未指定页签则新建，标题取 `title` 或"页签 N"；指定了页签且 `title` 非空则改写其 `Title`。新页签若未被显式设过 `IsClosable`，套用当前 `CanCloseTabs`。加入后立刻选中，返回实际加入的页签。 |
+| FluentTabViewItem AddTab(FluentTabViewItem tab, string title) | 先抛 `TabAdding`；被取消返回 null。未指定页签则新建，标题取 `title`，缺省用随宿主 UI 文化取词的兜底名（中文「页签 N」/其余 "Tab N"，见 `UiText.TabFallback`）；指定了页签且 `title` 非空则改写其 `Title`。新页签若未被显式设过 `IsClosable`，套用当前 `CanCloseTabs`。加入后立刻选中，返回实际加入的页签。 |
 | bool CloseTab(FluentTabViewItem tab) | 走 `TabClosing` 后从 `Items` 移除。tab 为 null、不属于本视图、或被取消时返回 false。 |
 | bool CloseSelectedTab() | 关掉 `SelectedTab`。 |
 | void AddPage(FluentTabViewItem page) | 蓝本的 `AddPage(page)`：等价于 `AddPage(page, null)`。 |
