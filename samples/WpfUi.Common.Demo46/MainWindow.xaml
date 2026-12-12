@@ -144,7 +144,7 @@
                               SizingGrip="True"
                               ItemClick="OnStatusBarItemClick">
             <ui:FluentStatusStripItem x:Name="StatusPageItem" Content="基础控件" />
-            <ui:FluentStatusStripItem Content="WpfUi.Common 1.0.3 · 包引用演示 · NuGet 本体验证"
+            <ui:FluentStatusStripItem Content="WpfUi.Common 1.0.4 · 包引用演示 · NuGet 本体验证"
                                       IsSpring="True"
                                       ToolTipText="当前构建引用的 WpfUi.Common 包版本" />
             <ui:FluentStatusStripItem>
