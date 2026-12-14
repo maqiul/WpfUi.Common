@@ -267,6 +267,23 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 
 ## 版本说明
 
+### 1.0.6
+
+- `FluentToast` 支持**锚定到应用窗口**：新增枚举 `ToastAnchor`（`WorkArea` / `OwnerWindow`）、数据类属性
+  `Owner` / `Anchor` / `OwnerTopInset`，静态 `Show` 把 `owner` 做成可选尾参
+  （`Show(title, message, severity, duration, owner)`，`Show(t, m, severity, owner: w)` 这类具名写法直接可用）。
+  1.0.5 的四参重载为二进制兼容原样保留（标了 `[EditorBrowsable(Never)]`），按旧签名编译过的程序集无需重编。
+- 锚定模式下通知按 owner 的右上角排布，并随它移动 / 缩放 / 最大化 / 还原 / 跨屏实时重排；同一窗口的多条
+  自上而下堆 12 DIP，不同窗口各成一叠互不影响。`Window.Owner` 建立从属关系，`Topmost` 摘掉——
+  从属关系已保证压在 owner 之上，置顶反而会盖住无关应用。owner 最小化时通知随之隐藏，恢复后回到原位。
+- 排布全程只用 DIP 窗口坐标，不做 `PointToScreen` 换算；唯一例外是最大化——WPF 报的窗口矩形含越出工作区的
+  那圈外框，改用 DWM 实际绘制的外框（`DWMWA_EXTENDED_FRAME_BOUNDS`）换算，通知才贴得到真正的屏幕边。
+  owner 是延伸标题栏的 `FluentWindow` 时整叠自动下移 `TitleBarHeight`（默认 48 DIP）让开标题栏，
+  `OwnerTopInset` 给显式值可覆盖。
+- 跟随订阅按窗口引用计数共用一组，最后一条通知收起时对称退订，不留事件泄漏；owner 关闭即收起它名下整叠。
+- 不传 owner（或 `Anchor = WorkArea`）时行为与 1.0.5 完全一致：屏幕工作区角 + 全局置顶。
+- 冒烟自检新增 4 项共 168 项，七个目标框架逐个运行全绿；中英手册结构 1:1 校验通过。
+
 ### 1.0.5
 
 - `FluentMaskedTextBox` 补齐蓝本的掩码语法：`#` 是可空数字位、`{n}` 重复上一个原子、`|` 转义其余字符、

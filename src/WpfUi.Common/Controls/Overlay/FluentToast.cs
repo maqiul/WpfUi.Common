@@ -1,16 +1,38 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using WpfUi.Common.Interop;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
 {
+    /// <summary>
+    /// 通知堆叠的原点模式：钉在屏幕工作区角，还是跟着某个宿主窗口角。
+    /// </summary>
+    public enum ToastAnchor
+    {
+        /// <summary>
+        /// 按 <see cref="SystemParameters.WorkArea"/>（主屏工作区）右上角排布。
+        /// 这是蓝本与 1.0.5 及以前的唯一行为，也是不传 owner 时的默认值。
+        /// </summary>
+        WorkArea,
+
+        /// <summary>
+        /// 按 <see cref="Window.Owner"/> 的右上角排布，随其移动 / 缩放 / 最大化 / 跨屏实时重排。
+        /// 该模式下宿主窗口不再是全局置顶（<see cref="Window.Topmost"/> 置 false）：
+        /// 从属关系已保证它压在 owner 之上，置顶反而会盖住无关应用。
+        /// </summary>
+        OwnerWindow
+    }
+
     /// <summary>
     /// 应用内 Fluent 通知：在主屏右上角滑入的无边框卡片，多条自动堆叠，
     /// 悬停暂停计时、移开后重新计时，到时淡出关闭。对应 WinformUi 的 <c>FluentToast</c>。
@@ -19,7 +41,8 @@ namespace WpfUi.Common.Controls
     /// <list type="bullet">
     /// <item><description><c>FluentToast</c>（纯数据类 + <c>Show()</c>）→ 同名同结构；
     /// <c>Title</c> / <c>Message</c> / <c>Severity</c> / <c>Duration</c> 属性同名，静态
-    /// <c>Show(title, message, severity, duration)</c> 重载签名一致。</description></item>
+    /// <c>Show(title, message, severity, duration)</c> 重载签名一致（该四参重载为二进制兼容原样保留，
+    /// 新代码走带可选 <c>owner</c> 的五参重载）。</description></item>
     /// <item><description><c>FluentToastHost : Form</c>（无边框顶层窗口）→ <see cref="FluentToastHost"/> :
     /// <c>Window</c>（<c>WindowStyle.None</c> + <c>AllowsTransparency</c>，与本库 <c>FluentMessageBoxWindow</c> 同款）；
     /// <c>ShowWithoutActivation</c> → WPF 的 <c>Show()</c> 本就不抢激活，另置 <c>ShowActivated=false</c>、<c>Focusable=false</c>。
@@ -27,7 +50,9 @@ namespace WpfUi.Common.Controls
     /// <see cref="FluentMetrics.MediumAnimationDuration"/> / <see cref="FluentMetrics.SlowAnimationDuration"/>）。</description></item>
     /// <item><description><c>FluentToastManager</c>（内部静态：右上角堆叠、间距 12）→ 同名内部静态类；
     /// <c>Screen.PrimaryScreen.WorkingArea</c> → <see cref="SystemParameters.WorkArea"/>（主屏工作区，DIP）。
-    /// 蓝本按 DPI 缩放像素值 → WPF 布局天然按 DIP，尺寸 340×74/50 直接用蓝本的 96DPI 设计值。</description></item>
+    /// 蓝本按 DPI 缩放像素值 → WPF 布局天然按 DIP，尺寸 340×74/50 直接用蓝本的 96DPI 设计值。
+    /// 蓝本只有屏幕角一种排布，<see cref="ToastAnchor.OwnerWindow"/>（锚定到某个应用窗口并跟随其移动 /
+    /// 缩放 / 最大化 / 跨屏，按窗口分组各成一叠）是本库在蓝本之外补的能力。</description></item>
     /// <item><description>卡片自绘（圆角 8、严重级淡背景 BlendOverParent、24 圆底严重级图标、右侧 22×22 关闭钮）
     /// → 模板化：底色用不透明 <c>SolidBackgroundFillQuarternaryBrush</c> 垫底、严重级半透明背景叠在上面，
     /// 等效蓝本「与父色混合」且不透出窗口下方内容；其余全部走调色板令牌（见 FluentNotification.xaml）。</description></item>
@@ -43,6 +68,7 @@ namespace WpfUi.Common.Controls
         {
             Duration = TimeSpan.FromSeconds(4);
             Severity = InfoBarSeverity.Informational;
+            OwnerTopInset = double.NaN;
         }
 
         /// <summary>标题（粗体行），与正文同时给出时各占一行。</summary>
@@ -57,6 +83,23 @@ namespace WpfUi.Common.Controls
         /// <summary>自动消失前的停留时长；指针悬停在卡片上期间暂停。</summary>
         public TimeSpan Duration { get; set; }
 
+        /// <summary>
+        /// 锚定宿主：给定时通知挂在该窗口之上，并随它移动 / 缩放 / 最小化恢复。
+        /// 与 <see cref="Anchor"/> 的配合：<see cref="ToastAnchor.OwnerWindow"/> 时排布原点取它的右上角；
+        /// <see cref="ToastAnchor.WorkArea"/> 时只借它做 z-order 与最小化联动，位置仍是屏幕角。
+        /// </summary>
+        public Window Owner { get; set; }
+
+        /// <summary>排布原点模式，默认 <see cref="ToastAnchor.WorkArea"/>（与旧版本行为一致）。</summary>
+        public ToastAnchor Anchor { get; set; }
+
+        /// <summary>
+        /// 锚定窗口时整叠通知额外下移的 DIP 数，用来避开自定义标题栏。
+        /// <c>double.NaN</c>（默认）表示自动：owner 是延伸标题栏的 <see cref="FluentWindow"/> 时取它的
+        /// <see cref="FluentWindow.TitleBarHeight"/>，否则取 0。
+        /// </summary>
+        public double OwnerTopInset { get; set; }
+
         /// <summary>显示这条通知，并返回承载它的宿主窗口供高级处理。</summary>
         public FluentToastHost Show()
         {
@@ -66,25 +109,48 @@ namespace WpfUi.Common.Controls
             return host;
         }
 
-        /// <summary>一步显示一条通知（蓝本同名静态重载）。</summary>
+        /// <summary>
+        /// 一步显示一条通知（蓝本同名静态重载）。为二进制兼容保留：1.0.5 及以前编译出来的调用方绑的就是这个签名。
+        /// 新代码用 <see cref="Show(string, string, InfoBarSeverity, TimeSpan?, Window)"/>。
+        /// </summary>
+        /// <param name="title">标题。</param>
+        /// <param name="message">正文。</param>
+        /// <param name="severity">严重级别。</param>
+        /// <param name="duration">停留时长。</param>
+        /// <returns>承载该通知的宿主窗口。</returns>
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public static FluentToastHost Show(string title, string message,
+            InfoBarSeverity severity, TimeSpan? duration)
+        {
+            return Show(title, message, severity, duration, null);
+        }
+
+        /// <summary>一步显示一条通知，可选锚定到指定窗口。</summary>
         /// <param name="title">标题。</param>
         /// <param name="message">正文。</param>
         /// <param name="severity">严重级别，默认信息级。</param>
         /// <param name="duration">停留时长，缺省用默认 4 秒。</param>
+        /// <param name="owner">锚定宿主窗口；给定时按它的右上角排布且不全局置顶，传 null 即屏幕工作区角。</param>
         /// <returns>承载该通知的宿主窗口。</returns>
         public static FluentToastHost Show(string title, string message,
-            InfoBarSeverity severity = InfoBarSeverity.Informational, TimeSpan? duration = null)
+            InfoBarSeverity severity = InfoBarSeverity.Informational, TimeSpan? duration = null, Window owner = null)
         {
             FluentToast toast = new FluentToast
             {
                 Title = title,
                 Message = message,
-                Severity = severity
+                Severity = severity,
+                Owner = owner
             };
 
             if (duration.HasValue)
             {
                 toast.Duration = duration.Value;
+            }
+
+            if (owner != null)
+            {
+                toast.Anchor = ToastAnchor.OwnerWindow;
             }
 
             return toast.Show();
@@ -120,6 +186,8 @@ namespace WpfUi.Common.Controls
         private TimeSpan _duration = TimeSpan.FromSeconds(4);
         private bool _fadingOut;
         private bool _hovered;
+        private bool _ownerAttached;
+        private bool _ownerPending;
 
         static FluentToastHost()
         {
@@ -157,6 +225,7 @@ namespace WpfUi.Common.Controls
             {
                 _autoClose.Stop();
                 ApplicationThemeManager.ThemeChanged -= OnThemeChanged;
+                DetachOwnerHooks();
                 FluentToastManager.NotifyClosed(this);
             };
         }
@@ -191,6 +260,40 @@ namespace WpfUi.Common.Controls
         {
             get { return (InfoBarSeverity)GetValue(SeverityProperty); }
             set { SetValue(SeverityProperty, value); }
+        }
+
+        /// <summary>排布原点模式：屏幕工作区角（默认）还是 <see cref="Window.Owner"/> 窗口角。</summary>
+        [Category("Fluent UI")]
+        [DefaultValue(ToastAnchor.WorkArea)]
+        public static readonly DependencyProperty AnchorProperty = DependencyProperty.Register(
+            "Anchor",
+            typeof(ToastAnchor),
+            typeof(FluentToastHost),
+            new PropertyMetadata(ToastAnchor.WorkArea, OnAnchorPropertyChanged));
+
+        /// <summary>排布原点模式。改成 <see cref="ToastAnchor.OwnerWindow"/> 需要 <see cref="Window.Owner"/> 或
+        /// <see cref="FluentToast.Owner"/> 给出锚定窗口，否则仍按屏幕工作区角排布。</summary>
+        public ToastAnchor Anchor
+        {
+            get { return (ToastAnchor)GetValue(AnchorProperty); }
+            set { SetValue(AnchorProperty, value); }
+        }
+
+        /// <summary>锚定窗口时整叠通知额外下移的 DIP 数；<c>double.NaN</c> 表示自动避开自定义标题栏。</summary>
+        [Category("Fluent UI")]
+        public static readonly DependencyProperty OwnerTopInsetProperty = DependencyProperty.Register(
+            "OwnerTopInset",
+            typeof(double),
+            typeof(FluentToastHost),
+            new PropertyMetadata(double.NaN, OnOwnerTopInsetPropertyChanged));
+
+        /// <summary>锚定窗口时整叠通知额外下移的 DIP 数（只在 <see cref="ToastAnchor.OwnerWindow"/> 下生效）。
+        /// 默认 <c>double.NaN</c>＝自动：锚定对象是延伸标题栏的 <see cref="FluentWindow"/> 时取它的
+        /// <see cref="FluentWindow.TitleBarHeight"/>，否则取 0。</summary>
+        public double OwnerTopInset
+        {
+            get { return (double)GetValue(OwnerTopInsetProperty); }
+            set { SetValue(OwnerTopInsetProperty, value); }
         }
 
         /// <summary>标题与正文是否都在的只读键（模板据此在两行版式与单行版式之间切换）。</summary>
@@ -298,8 +401,76 @@ namespace WpfUi.Common.Controls
             Title = toast.Title;
             Message = toast.Message;
             Severity = toast.Severity;
+            OwnerTopInset = toast.OwnerTopInset;
+            Anchor = toast.Anchor;
+            FollowOwner = toast.Owner;
             UpdateTextLayout();
             UpdateSeverityGlyphForeground();
+        }
+
+        /// <summary>要跟随的锚定窗口（从属关系可能还没建立，见 <see cref="EnsureOwnerAttached"/>）。</summary>
+        internal Window FollowOwner { get; set; }
+
+        /// <summary>当前已订阅跟随事件的窗口，用于对称退订。</summary>
+        internal Window WatchedOwner { get; set; }
+
+        /// <summary>建立与锚定窗口的从属关系。WPF 要求 owner 先有 HWND，没建好时挂 <c>SourceInitialized</c> 补一次。</summary>
+        internal void EnsureOwnerAttached()
+        {
+            Window owner = FollowOwner;
+            if (owner == null || _ownerAttached || ReferenceEquals(owner, this))
+            {
+                return;
+            }
+
+            if (PresentationSource.FromVisual(owner) != null)
+            {
+                AttachOwner(owner);
+                return;
+            }
+
+            if (_ownerPending)
+            {
+                return;
+            }
+
+            _ownerPending = true;
+            owner.SourceInitialized += OnOwnerSourceInitialized;
+            owner.Closed += OnOwnerClosedBeforeAttach;
+        }
+
+        private void AttachOwner(Window owner)
+        {
+            _ownerAttached = true;
+            _ownerPending = false;
+            Owner = owner;
+        }
+
+        private void OnOwnerSourceInitialized(object sender, EventArgs e)
+        {
+            Window owner = (Window)sender;
+            owner.SourceInitialized -= OnOwnerSourceInitialized;
+            owner.Closed -= OnOwnerClosedBeforeAttach;
+            AttachOwner(owner);
+            FluentToastManager.Layout();
+        }
+
+        private void OnOwnerClosedBeforeAttach(object sender, EventArgs e)
+        {
+            Window owner = (Window)sender;
+            owner.SourceInitialized -= OnOwnerSourceInitialized;
+            _ownerPending = false;
+        }
+
+        private void DetachOwnerHooks()
+        {
+            Window owner = FollowOwner;
+            if (_ownerPending && owner != null)
+            {
+                owner.SourceInitialized -= OnOwnerSourceInitialized;
+                owner.Closed -= OnOwnerClosedBeforeAttach;
+                _ownerPending = false;
+            }
         }
 
         /// <summary>淡入并开始自动消失计时；同时挂上主题变更订阅。</summary>
@@ -375,6 +546,25 @@ namespace WpfUi.Common.Controls
             ((FluentToastHost)d).UpdateSeverityGlyphForeground();
         }
 
+        private static void OnAnchorPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            FluentToastHost host = (FluentToastHost)d;
+            host.ApplyAnchorTopmost();
+            FluentToastManager.SyncWatch(host);
+            FluentToastManager.Layout();
+        }
+
+        private static void OnOwnerTopInsetPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            FluentToastManager.Layout();
+        }
+
+        /// <summary>锚定到窗口时摘掉全局置顶：从属关系已经保证压在 owner 之上，置顶会盖住无关应用。</summary>
+        private void ApplyAnchorTopmost()
+        {
+            Topmost = Anchor != ToastAnchor.OwnerWindow;
+        }
+
         /// <summary>按标题 / 正文的有无切换单双行版式，并同步蓝本的 74 / 50 高度。</summary>
         private void UpdateTextLayout()
         {
@@ -397,20 +587,28 @@ namespace WpfUi.Common.Controls
     }
 
     /// <summary>
-    /// 通知堆叠管理器：主屏工作区右上角、自上而下按 12 DIP 间距排布（蓝本同名内部类的直译）。
+    /// 通知堆叠管理器：按锚点分组排布，未锚定的沿用蓝本「主屏工作区右上角、自上而下 12 DIP 间距」，
+    /// 锚定到窗口的按该窗口右上角排布并随其移动 / 缩放 / 最大化 / 跨屏重排。
     /// 另负责兜底清理：应用主窗口关闭或调度器开始关闭时立刻收起所有在屏通知。
     /// </summary>
     internal static class FluentToastManager
     {
         private static readonly List<FluentToastHost> _open = new List<FluentToastHost>();
+        private static readonly Dictionary<Window, OwnerWatch> _watches = new Dictionary<Window, OwnerWatch>();
+
+        /// <summary>屏幕工作区分组的字典键（锚定分组用窗口对象本身作键，null 不能当键）。</summary>
+        private static readonly object ScreenKey = new object();
+
         private static bool _shutdownHooked;
         private static Window _watchedMainWindow;
 
-        /// <summary>登记并显示一张卡片，随后重排所有在屏卡片。</summary>
+        /// <summary>登记并显示一张卡片，随后重排该锚点下的整叠卡片。</summary>
         public static void Show(FluentToastHost host)
         {
             _open.Insert(0, host);
             HookShutdown();
+            host.EnsureOwnerAttached();
+            SyncWatch(host);
             Layout();
             host.Show();
         }
@@ -418,25 +616,69 @@ namespace WpfUi.Common.Controls
         /// <summary>从在屏列表移除并重排（卡片退场后调用）。</summary>
         public static void Remove(FluentToastHost host)
         {
-            if (_open.Remove(host))
+            if (!_open.Remove(host))
             {
-                Layout();
+                return;
             }
+
+            ReleaseWatch(host);
+            Layout();
         }
 
-        /// <summary>重排在屏卡片：右上角对齐，间距 12（蓝本 <c>Layout</c> 的 DIP 版）。</summary>
+        /// <summary>按宿主当前锚点补齐或撤掉窗口跟随订阅（登记时、以及 Anchor / 锚定窗口变化时调用）。</summary>
+        internal static void SyncWatch(FluentToastHost host)
+        {
+            Window target = host.Anchor == ToastAnchor.OwnerWindow ? host.FollowOwner : null;
+            if (ReferenceEquals(host.WatchedOwner, target))
+            {
+                return;
+            }
+
+            ReleaseWatch(host);
+            if (target == null)
+            {
+                return;
+            }
+
+            OwnerWatch watch;
+            if (_watches.TryGetValue(target, out watch))
+            {
+                watch.AddRef();
+            }
+            else
+            {
+                _watches[target] = new OwnerWatch(target);
+            }
+
+            host.WatchedOwner = target;
+        }
+
+        /// <summary>重排在屏卡片：按锚点各自成叠，组内自上而下间距 12（蓝本 <c>Layout</c> 的 DIP 版）。</summary>
         public static void Layout()
         {
-            Rect area = SystemParameters.WorkArea;
+            if (_open.Count == 0)
+            {
+                return;
+            }
+
             double gap = FluentToastHost.ScreenMargin;
-            double top = area.Top + gap;
+            Dictionary<object, double> tops = new Dictionary<object, double>();
             foreach (FluentToastHost host in _open)
             {
+                bool anchored = host.Anchor == ToastAnchor.OwnerWindow && host.FollowOwner != null;
+                Rect area = anchored ? AnchorRect(host) : SystemParameters.WorkArea;
+                object key = anchored ? (object)host.FollowOwner : ScreenKey;
                 double width = host.Width > 0 ? host.Width : FluentToastHost.CardWidth;
                 double height = host.Height > 0 ? host.Height : FluentToastHost.CardHeightCompact;
+                double top;
+                if (!tops.TryGetValue(key, out top))
+                {
+                    top = area.Top + gap;
+                }
+
                 host.Left = Math.Max(area.Left, area.Right - width - gap);
                 host.Top = top;
-                top += height + gap;
+                tops[key] = top + height + gap;
             }
         }
 
@@ -444,6 +686,189 @@ namespace WpfUi.Common.Controls
         internal static void NotifyClosed(FluentToastHost host)
         {
             Remove(host);
+        }
+
+        /// <summary>锚定窗口的排布矩形。窗口坐标与工作区同为 DIP，全程不做物理像素换算。</summary>
+        private static Rect AnchorRect(FluentToastHost host)
+        {
+            Window owner = host.FollowOwner;
+            double left = owner.Left;
+            double top = owner.Top;
+            double width = owner.ActualWidth > 0 ? owner.ActualWidth : owner.Width;
+            double height = owner.ActualHeight > 0 ? owner.ActualHeight : owner.Height;
+
+            if (double.IsNaN(left) || double.IsInfinity(left) || double.IsNaN(top) || double.IsInfinity(top) ||
+                width <= 0 || height <= 0)
+            {
+                // owner 还没定位（尚未显示）：这轮先按屏幕角排，它显示或移动后自会重排
+                return SystemParameters.WorkArea;
+            }
+
+            if (owner.WindowState == WindowState.Maximized)
+            {
+                Rect frame;
+                if (TryGetFrameRect(owner, out frame))
+                {
+                    // 最大化时 WPF 报的窗口矩形含越出工作区的那圈外框（Left / Top 常为负），换成 DWM 实际绘制的外框
+                    left = frame.Left;
+                    top = frame.Top;
+                    width = frame.Width;
+                    height = frame.Height;
+                }
+            }
+
+            double inset = ResolveTopInset(host, owner);
+            return new Rect(left, top + inset, width, Math.Max(0, height - inset));
+        }
+
+        /// <summary>顶部额外内缩：显式给值优先，否则锚定对象是延伸标题栏的 FluentWindow 时让开标题栏。</summary>
+        private static double ResolveTopInset(FluentToastHost host, Window owner)
+        {
+            double inset = host.OwnerTopInset;
+            if (!double.IsNaN(inset))
+            {
+                return Math.Max(0, inset);
+            }
+
+            FluentWindow fluent = owner as FluentWindow;
+            if (fluent != null && fluent.ExtendsContentIntoTitleBar)
+            {
+                return fluent.TitleBarHeight;
+            }
+
+            return 0;
+        }
+
+        /// <summary>取 DWM 实际绘制的外框并换算成 DIP。</summary>
+        private static bool TryGetFrameRect(Window window, out Rect rect)
+        {
+            rect = Rect.Empty;
+            IntPtr hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            NativeMethods.NativeRect frame;
+            if (NativeMethods.DwmGetWindowAttribute(hwnd, NativeMethods.DWMWA_EXTENDED_FRAME_BOUNDS, out frame,
+                Marshal.SizeOf(typeof(NativeMethods.NativeRect))) != 0)
+            {
+                return false;
+            }
+
+            PresentationSource source = PresentationSource.FromVisual(window);
+            if (source == null || source.CompositionTarget == null)
+            {
+                return false;
+            }
+
+            Point from = source.CompositionTarget.TransformFromDevice.Transform(new Point(frame.Left, frame.Top));
+            Point to = source.CompositionTarget.TransformFromDevice.Transform(new Point(frame.Right, frame.Bottom));
+            if (to.X <= from.X || to.Y <= from.Y)
+            {
+                return false;
+            }
+
+            rect = new Rect(from, to);
+            return true;
+        }
+
+        private static void ReleaseWatch(FluentToastHost host)
+        {
+            Window owner = host.WatchedOwner;
+            if (owner == null)
+            {
+                return;
+            }
+
+            host.WatchedOwner = null;
+            OwnerWatch watch;
+            if (!_watches.TryGetValue(owner, out watch))
+            {
+                return;
+            }
+
+            if (watch.Release() > 0)
+            {
+                return;
+            }
+
+            _watches.Remove(owner);
+            watch.Dispose();
+        }
+
+        /// <summary>一个锚定窗口的跟随订阅：同窗口的多张卡片共用一组处理器，最后一张收起时退订。</summary>
+        private sealed class OwnerWatch
+        {
+            private readonly Window _owner;
+            private int _refs;
+
+            internal OwnerWatch(Window owner)
+            {
+                _owner = owner;
+                _refs = 1;
+                owner.LocationChanged += OnOwnerMoved;
+                owner.SizeChanged += OnOwnerSized;
+                owner.StateChanged += OnOwnerMoved;
+                owner.Closed += OnOwnerClosed;
+            }
+
+            internal void AddRef()
+            {
+                _refs++;
+            }
+
+            /// <summary>减一张卡片，返回剩余引用数。</summary>
+            internal int Release()
+            {
+                _refs--;
+                return _refs;
+            }
+
+            internal void Dispose()
+            {
+                _owner.LocationChanged -= OnOwnerMoved;
+                _owner.SizeChanged -= OnOwnerSized;
+                _owner.StateChanged -= OnOwnerMoved;
+                _owner.Closed -= OnOwnerClosed;
+            }
+
+            private void OnOwnerMoved(object sender, EventArgs e)
+            {
+                Layout();
+            }
+
+            private void OnOwnerSized(object sender, SizeChangedEventArgs e)
+            {
+                Layout();
+            }
+
+            private void OnOwnerClosed(object sender, EventArgs e)
+            {
+                CloseOwnerGroup(_owner);
+            }
+        }
+
+        /// <summary>锚定窗口关闭时收起它名下整叠通知（<see cref="Remove"/> 里顺带退订并释放引用）。</summary>
+        private static void CloseOwnerGroup(Window owner)
+        {
+            foreach (FluentToastHost host in _open.ToArray())
+            {
+                if (!ReferenceEquals(host.FollowOwner, owner))
+                {
+                    continue;
+                }
+
+                Remove(host);
+                try
+                {
+                    host.Close();
+                }
+                catch (InvalidOperationException)
+                {
+                    // 已处于关闭流程中：忽略
+                }
+            }
         }
 
         /// <summary>应用退出时立刻收起全部通知，避免残留窗口阻止或延迟进程结束。</summary>

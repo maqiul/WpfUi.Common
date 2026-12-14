@@ -1696,7 +1696,7 @@ namespace WpfUi.Common.Gallery
 
         private void ShowDemoToast(string caption, InfoBarSeverity severity)
         {
-            FluentToast.Show(caption, "这条通知由 FluentToast.Show 一步弹出，挂在屏幕右下角。", severity, TimeSpan.FromSeconds(3));
+            FluentToast.Show(caption, "这条通知由 FluentToast.Show 一步弹出，挂在屏幕右上角。", severity, TimeSpan.FromSeconds(3));
             HintText.Text = "吐司：" + caption + "（" + severity + "）。";
         }
 
@@ -1718,6 +1718,14 @@ namespace WpfUi.Common.Gallery
         private void OnToastError(object sender, RoutedEventArgs e)
         {
             ShowDemoToast("出错了", InfoBarSeverity.Error);
+        }
+
+        private void OnToastAnchored(object sender, RoutedEventArgs e)
+        {
+            // 传 owner 即锚定到本窗：按窗口右上角排布、摘掉全局置顶，连点几条自上而下堆 12 DIP
+            FluentToast.Show("锚定通知", "这条挂在本窗右上角，拖动 / 最大化 / 还原窗口它跟着重排。",
+                InfoBarSeverity.Success, TimeSpan.FromSeconds(5), this);
+            HintText.Text = "锚定吐司已弹出（本窗右上角）。";
         }
 
         private void OpenDrawer(FluentDrawerPlacement placement)

@@ -11,6 +11,7 @@ namespace WpfUi.Common.Interop
     {
         // DwmSetWindowAttribute 的属性编号
         internal const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
+        internal const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;       // DWM 实际绘制的外框（设备像素，不含最大化时越界的那圈阴影）
         internal const int DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19; // Windows 10 2004 ~ 21H1
         internal const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;    // Windows 10 21H2+
         internal const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
@@ -41,6 +42,19 @@ namespace WpfUi.Common.Interop
 
         [DllImport("dwmapi.dll", PreserveSig = true)]
         internal static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int pvAttribute, int cbAttribute);
+
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        internal static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out NativeRect pvAttribute, int cbAttribute);
+
+        /// <summary>Win32 <c>RECT</c>，设备像素。</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct NativeRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
 
         [DllImport("user32.dll")]
         internal static extern int GetDpiForWindow(IntPtr hwnd);

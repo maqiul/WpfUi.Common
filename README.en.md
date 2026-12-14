@@ -271,6 +271,31 @@ assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced c
 
 ## Version notes
 
+### 1.0.6
+
+- `FluentToast` can now be **anchored to an application window**: new enum `ToastAnchor` (`WorkArea` /
+  `OwnerWindow`), new data-class properties `Owner` / `Anchor` / `OwnerTopInset`, and the static `Show` taking
+  `owner` as an optional trailing parameter (`Show(title, message, severity, duration, owner)`, so named forms
+  like `Show(t, m, severity, owner: w)` bind directly). The 1.0.5 four-parameter overload is kept unchanged for
+  binary compatibility (marked `[EditorBrowsable(Never)]`), so assemblies compiled against the old signature
+  need no rebuild.
+- In anchored mode the notifications lay out against the owner's top-right and re-layout live as it moves /
+  resizes / maximizes / restores / crosses screens; several toasts on one window stack 12 DIP apart
+  top-to-bottom, and different windows keep independent stacks. `Window.Owner` establishes the ownership
+  relation while `Topmost` is dropped — ownership already keeps a toast above its owner, and topmost would
+  instead cover unrelated apps. Minimizing the owner hides its toasts, and they return when it is restored.
+- Layout stays entirely in DIP window coordinates with no `PointToScreen` conversion. The one exception is the
+  maximized state: the rect WPF reports includes the frame overflowing the work area, so the frame DWM actually
+  paints (`DWMWA_EXTENDED_FRAME_BOUNDS`) is used instead, which is what keeps toasts on the real screen edge.
+  When the owner is a `FluentWindow` with the title bar extended, the stack shifts down by its
+  `TitleBarHeight` (48 DIP by default) to clear it; an explicit `OwnerTopInset` overrides that.
+- Follow subscriptions are shared per window with a reference count and unsubscribed symmetrically when the last
+  toast on that window goes away, so no event leaks remain; closing the owner collapses its whole stack.
+- Without an owner (or with `Anchor = WorkArea`) the behavior is exactly 1.0.5: the screen work-area corner plus
+  global topmost.
+- The smoke suite gains 4 checks, 168 in total, all green on each of the seven target frameworks; the Chinese and
+  English manuals stay structurally 1:1.
+
 ### 1.0.5
 
 - `FluentMaskedTextBox` now understands the blueprint's mask grammar: `#` is an optional digit position,

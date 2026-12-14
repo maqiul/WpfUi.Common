@@ -357,7 +357,14 @@ private void OnCityPicked(object sender, EventArgs e)
 
 ## FluentToast(含 FluentToastHost)
 
-应用内 Fluent 通知:`FluentToast` 是纯数据类(标题 / 正文 / 级别 / 时长),`Show()` 弹出一张主屏右上角滑入的无边框卡片并返回承载它的 `FluentToastHost : Window`;多条自动按 12 DIP 间距自上而下堆叠,悬停暂停计时、移开后按整段时长重新计时,到时淡出关闭。对应蓝本同名 `FluentToast`(纯数据类 + `Show()`)与内部 `FluentToastHost : Form`、`FluentToastManager`,静态重载签名一致。
+应用内 Fluent 通知:`FluentToast` 是纯数据类(标题 / 正文 / 级别 / 时长),`Show()` 弹出一张右上角滑入的无边框卡片并返回承载它的 `FluentToastHost : Window`;多条自动按 12 DIP 间距自上而下堆叠,悬停暂停计时、移开后按整段时长重新计时,到时淡出关闭。对应蓝本同名 `FluentToast`(纯数据类 + `Show()`)与内部 `FluentToastHost : Form`、`FluentToastManager`,静态重载签名一致。排布原点有两种(见 `ToastAnchor`):默认钉在**主屏工作区**右上角(蓝本行为),也可锚定到某个**应用窗口**右上角并跟随它移动 / 缩放 / 最大化 / 跨屏——锚定按窗口分组,各窗各成一叠。
+
+### ToastAnchor
+
+| 成员 | 说明 |
+| --- | --- |
+| `WorkArea` | 按 `SystemParameters.WorkArea`(主屏工作区)右上角排布。蓝本与 1.0.5 及以前的唯一行为,也是不传 `owner` 时的默认值。 |
+| `OwnerWindow` | 按 `Window.Owner` 的右上角排布,随其移动 / 缩放 / 最大化 / 跨屏实时重排。该模式下宿主不再全局置顶(`Topmost = false`):从属关系已保证它压在 owner 之上,置顶反而会盖住无关应用。 |
 
 ### FluentToast 属性
 
@@ -367,23 +374,29 @@ private void OnCityPicked(object sender, EventArgs e)
 | Message | string | null | 正文。 |
 | Severity | InfoBarSeverity | Informational | 严重级别,决定图标、圆底与卡片淡背景;枚举成员 `Informational` / `Success` / `Warning` / `Error`(定义见 FluentInfoBar)。 |
 | Duration | TimeSpan | 4 秒 | 自动消失前的停留时长;下限 500ms,悬停期间暂停。 |
+| Owner | Window | null | 锚定宿主:给定时通知挂在该窗口之上,并随它移动 / 缩放 / 最小化恢复。`Anchor = OwnerWindow` 时排布原点取它的右上角;`Anchor = WorkArea` 时只借它做 z-order 与最小化联动,位置仍是屏幕角。 |
+| Anchor | ToastAnchor | WorkArea | 排布原点模式,默认与旧版本一致。 |
+| OwnerTopInset | double | `double.NaN`(自动) | 锚定窗口时整叠通知额外下移的 DIP 数,用来避开自定义标题栏。自动时:owner 是延伸标题栏的 `FluentWindow` 则取它的 `TitleBarHeight`(默认 48),否则取 0。 |
 
 ### FluentToast 静态方法 / 实例方法
 
 | 签名 | 说明 |
 | --- | --- |
-| `static FluentToastHost Show(string title, string message, InfoBarSeverity severity = InfoBarSeverity.Informational, TimeSpan? duration = null)` | 一步显示一条通知(蓝本同名静态重载),返回宿主窗口。 |
+| `static FluentToastHost Show(string title, string message, InfoBarSeverity severity = InfoBarSeverity.Informational, TimeSpan? duration = null, Window owner = null)` | 一步显示一条通知,返回宿主窗口。`owner` 给定时按它的右上角排布、跟随其变化、`Topmost` 摘掉;传 null 即屏幕工作区角。全为可选尾参,`Show(t, m, severity, owner: w)` 这类具名写法直接可用。 |
+| `static FluentToastHost Show(string title, string message, InfoBarSeverity severity, TimeSpan? duration)` | 1.0.5 及以前的四参重载,为二进制兼容原样保留(标了 `[EditorBrowsable(Never)]`,IDE 不再提示),内部转调上面的重载。按旧签名编译过的程序集无需重编;新代码不必再写这个形式。 |
 | `FluentToastHost Show()` | 显示这条通知,返回承载它的宿主窗口供高级处理。 |
 
 ### FluentToastHost
 
-无边框顶层 `Window`(`WindowStyle.None` + `AllowsTransparency`、`ShowInTaskbar = false`、`ShowActivated = false` + `Focusable = false` 不抢激活、`Topmost = true`),对应蓝本 `ShowWithoutActivation`。
+无边框顶层 `Window`(`WindowStyle.None` + `AllowsTransparency`、`ShowInTaskbar = false`、`ShowActivated = false` + `Focusable = false` 不抢激活、`Topmost = true`),对应蓝本 `ShowWithoutActivation`。`Topmost` 只在 `Anchor = WorkArea` 时保留:改成 `OwnerWindow` 会立刻摘掉置顶(见 `ToastAnchor`)。
 
 | 成员 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Title | string | — | 直接沿用 `Window.Title`(无边框且不进任务栏,无副作用),不再另注册同名依赖属性。 |
 | Message | string | `""`(依赖属性元数据) | 正文。 |
 | Severity | InfoBarSeverity | Informational(依赖属性元数据) | 严重级别,驱动模板取色触发器。 |
+| Anchor | ToastAnchor | WorkArea(依赖属性元数据) | 排布原点模式。变更时同步置顶、补/撤窗口跟随订阅并重排。锚定窗口取自 `Window.Owner`(或 `FluentToast.Owner`),没有锚定窗口时仍按屏幕工作区角排布。 |
+| OwnerTopInset | double | `double.NaN`(自动,依赖属性元数据) | 锚定窗口时整叠额外下移的 DIP 数,只在 `OwnerWindow` 下生效;`NaN` 表示自动让开 `FluentWindow` 的自定义标题栏。变更即重排。 |
 | Dismiss | 方法 | — | `void Dismiss()` 立即开始淡出收起(蓝本内部同名方法公开化)。 |
 
 常量:`CardWidth = 340`、`CardHeightFull = 74`(标题+正文双行)、`CardHeightCompact = 50`(单行)、`MinAutoDismissMs = 500`、`ScreenMargin = 12`(与屏幕边缘及相邻卡片间距)。
@@ -406,13 +419,33 @@ FluentToast toast = new FluentToast
 };
 
 toast.Show();
+
+// 锚定到当前窗口:跟随移动 / 缩放 / 最大化,同窗堆叠一叠,不遮挡无关应用
+FluentToast.Show("打印完成", "任务清单已出纸。",
+    InfoBarSeverity.Success, TimeSpan.FromSeconds(6), this);
+
+// 数据类同款写法,并可自行指定让开标题栏的距离
+FluentToast pinned = new FluentToast
+{
+    Title = "磁盘空间不足",
+    Message = "导出前请清理缓存目录。",
+    Severity = InfoBarSeverity.Warning,
+    Owner = ownerWindow,
+    Anchor = ToastAnchor.OwnerWindow,
+    OwnerTopInset = 56
+};
+
+pinned.Show();
 ```
 
 ### 备注
 
 - 卡片视觉在 `Themes\Controls\FluentNotification.xaml`:表面底色取不透明 `SolidBackgroundFillQuarternaryBrush`,严重级别半透明背景(`SystemFillSuccessBackgroundBrush` / `SystemFillCautionBackgroundBrush` / `SystemFillCriticalBackgroundBrush`,信息级 `SystemFillAttentionBackgroundBrush`)叠在其上,等效蓝本 BlendOverParent 且不透出窗口下方内容;描边 `CardStrokeDefaultSolidBrush`、圆角 `CardCornerRadius`;24 圆底严重级图标(字形恒用反色文字令牌,仅浅色主题 Warning 改用 `TextFillPrimaryBrush`,与蓝本特例一致)、右侧 22×22 关闭钮(`PART_Dismiss`,悬停 `SubtleFillSecondaryBrush`)。
 - 淡入约 `FluentMetrics.MediumAnimationDuration`、淡出约 `SlowAnimationDuration`(`DoubleAnimation` 替代蓝本逐帧定时器)。
-- 内部静态 `FluentToastManager` 按 `SystemParameters.WorkArea` 右上角排布;应用主窗口关闭或调度器开始关闭时立刻收起全部在屏通知,避免残留窗口拖住进程退出。
+- 内部静态 `FluentToastManager` 按锚点分组排布:未锚定的沿用蓝本「`SystemParameters.WorkArea` 右上角、自上而下 12 DIP 间距」;锚定的以该窗口右上角为原点各成一叠(同一窗口的多条互相堆叠,不同窗口互不影响)。应用主窗口关闭或调度器开始关闭时立刻收起全部在屏通知,避免残留窗口拖住进程退出。
+- 锚定全程只用 DIP 窗口坐标,不做 `PointToScreen` 物理像素换算:WPF 的 `Window.Left/Top` 与 `SystemParameters.WorkArea` 同为设备无关坐标,多屏 / 非 100% DPI 下天然一致。唯一的例外是**最大化**——此时 WPF 报的窗口矩形含越出工作区的那圈外框(`Left/Top` 常为负),改用 DWM 实际绘制的外框(`DwmGetWindowAttribute` + `DWMWA_EXTENDED_FRAME_BOUNDS`,再经 `CompositionTarget.TransformFromDevice` 换回 DIP),通知才贴得到真正的屏幕边而不越界。
+- 锚定窗口尚未建立 HWND 时(如窗口还没 `Show()`),从属关系挂 `SourceInitialized` 补建,本轮先按屏幕角排布,等它显示或移动后自会重排;owner 是 `FluentWindow` 且 `ExtendsContentIntoTitleBar = true` 时整叠自动下移 `TitleBarHeight`(默认 48 DIP)让开自定义标题栏,`OwnerTopInset` 给显式值可覆盖。
+- 跟随订阅按窗口引用计数共用一组(`LocationChanged` / `SizeChanged` / `StateChanged` 触发重排,`Closed` 收起整叠),同窗口最后一条通知收起时对称退订,不留事件泄漏。owner 最小化时从属窗口随之隐藏(WPF 原生行为),恢复后自动回到原位。
 
 ## FluentDrawer
 

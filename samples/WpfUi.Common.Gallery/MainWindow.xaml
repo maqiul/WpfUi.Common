@@ -1774,7 +1774,7 @@
 
                         <ui:FluentSeparator Margin="0,14,0,10" />
 
-                        <ui:FluentLabel Text="FluentToast：屏幕角落的吐司通知，四种严重级别各配一个图标与底色，时长可给" UseSecondaryColor="False" />
+                        <ui:FluentLabel Text="FluentToast：角落的吐司通知，四种严重级别各配一个图标与底色，时长可给；传 owner 则锚定到该窗口并跟随它移动" UseSecondaryColor="False" />
                         <WrapPanel Margin="0,8,0,0">
                             <ui:FluentButton Margin="0,0,8,8"
                                              Content="信息"
@@ -1791,7 +1791,10 @@
                                              Appearance="Danger"
                                              Content="错误"
                                              Click="OnToastError" />
-                            <ui:FluentLabel Margin="4,6,0,0" Text="吐司挂在屏幕右下角，几秒后自动消失。" />
+                            <ui:FluentButton Margin="0,0,8,8"
+                                             Content="锚定到本窗"
+                                             Click="OnToastAnchored" />
+                            <ui:FluentLabel Margin="4,6,0,0" Text="不传 owner 的吐司挂在屏幕右上角；锚定版挂在本窗右上角，拖动或最大化窗口它跟着走。" />
                         </WrapPanel>
 
                         <ui:FluentSeparator Margin="0,14,0,10" />

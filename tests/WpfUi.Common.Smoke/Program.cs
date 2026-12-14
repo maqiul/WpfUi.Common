@@ -4005,6 +4005,138 @@ namespace WpfUi.Common.Smoke
                 AreEqual(FluentToastHost.CardHeightCompact, onlyMessage.Height, "单行时卡片高 50");
             });
 
+            Check("通知：锚定窗口时建从属关系、摘掉置顶，并贴窗口右上角随移动重排", delegate
+            {
+                Window owner = ToastOwnerWindow(-31000, -31000, 600, 400);
+                FluentToastHost host = FluentToast.Show("已同步", "正文两行", InfoBarSeverity.Success, TimeSpan.FromSeconds(30), owner);
+                PumpDispatcher(120);
+
+                try
+                {
+                    True(ReferenceEquals(host.Owner, owner), "owner 模式建立了从属关系");
+                    AreEqual(false, host.Topmost, "owner 模式摘掉全局置顶");
+
+                    double expectedLeft = OwnerRight(owner) - FluentToastHost.CardWidth - FluentToastHost.ScreenMargin;
+                    NearHost(expectedLeft, host.Left, "贴锚定窗口右上角");
+                    NearHost(owner.Top + FluentToastHost.ScreenMargin, host.Top, "距锚定窗口顶边 12");
+
+                    owner.Left = owner.Left + 420;
+                    owner.Top = owner.Top + 180;
+                    PumpDispatcher(80);
+                    NearHost(Math.Max(owner.Left, OwnerRight(owner) - FluentToastHost.CardWidth - FluentToastHost.ScreenMargin), host.Left, "窗口右移后重排");
+                    NearHost(owner.Top + FluentToastHost.ScreenMargin, host.Top, "窗口下移后重排");
+
+                    owner.Width = 900;
+                    owner.UpdateLayout();
+                    PumpDispatcher(80);
+                    NearHost(Math.Max(owner.Left, OwnerRight(owner) - FluentToastHost.CardWidth - FluentToastHost.ScreenMargin), host.Left, "窗口变宽后跟着右移");
+
+                    // 应用侧写法：severity 之后直接具名 owner，其余走默认值
+                    FluentToastHost named = FluentToast.Show("具名锚定", "只写 owner", InfoBarSeverity.Warning, owner: owner);
+                    PumpDispatcher(120);
+                    try
+                    {
+                        True(ReferenceEquals(named.Owner, owner), "具名 owner 同样建了从属关系");
+                        AreEqual(false, named.Topmost, "具名 owner 也摘掉置顶");
+                    }
+                    finally
+                    {
+                        named.Close();
+                    }
+                }
+                finally
+                {
+                    host.Close();
+                    owner.Close();
+                }
+            });
+
+            Check("通知：同一窗口自上而下堆叠 12 DIP，两个窗口各自成一叠", delegate
+            {
+                Window first = ToastOwnerWindow(-31000, -31000, 520, 380);
+                // 同位置、不同宽度：离屏窗口会被系统夹到同一个可视原点，靠宽度差才能把两叠分开
+                Window second = ToastOwnerWindow(-31000, -31000, 900, 380);
+                FluentToastHost older = FluentToast.Show("旧一条", "正文", InfoBarSeverity.Informational, TimeSpan.FromSeconds(30), first);
+                FluentToastHost newer = FluentToast.Show("新一句", "正文", InfoBarSeverity.Informational, TimeSpan.FromSeconds(30), first);
+                FluentToastHost other = FluentToast.Show("另一个窗口", "正文", InfoBarSeverity.Informational, TimeSpan.FromSeconds(30), second);
+                PumpDispatcher(120);
+
+                try
+                {
+                    double gap = FluentToastHost.ScreenMargin;
+                    NearHost(first.Top + gap, newer.Top, "同窗最新一条贴顶");
+                    NearHost(first.Top + gap + FluentToastHost.CardHeightFull + gap, older.Top, "上一条被双行卡高 74 + 间距压到下移");
+                    NearHost(other.Top, newer.Top, "两个窗口的首条同高");
+                    NearHost(Math.Max(second.Left, OwnerRight(second) - FluentToastHost.CardWidth - gap), other.Left, "另一叠按自己窗口的右上角");
+                    True(Math.Abs(other.Left - newer.Left) > 1, "两个窗口各按自己的右上角成叠");
+                }
+                finally
+                {
+                    older.Close();
+                    newer.Close();
+                    other.Close();
+                    first.Close();
+                    second.Close();
+                }
+            });
+
+            Check("通知：锚定窗口后显示也能补建从属关系，窗口关闭整叠收起且不再残留", delegate
+            {
+                var owner = new Window
+                {
+                    Width = 560,
+                    Height = 360,
+                    Left = -31000,
+                    Top = -31000,
+                    ShowInTaskbar = false,
+                    ShowActivated = false,
+                    WindowStyle = WindowStyle.None,
+                    AllowsTransparency = true,
+                    Opacity = 0
+                };
+
+                FluentToast toast = new FluentToast
+                {
+                    Title = "还没显示",
+                    Message = "owner 建句柄后补挂",
+                    Duration = TimeSpan.FromSeconds(30),
+                    Owner = owner,
+                    Anchor = ToastAnchor.OwnerWindow
+                };
+
+                FluentToastHost host = toast.Show();
+                PumpDispatcher(60);
+                True(!ReferenceEquals(host.Owner, owner), "owner 没有句柄时先不建从属关系");
+
+                owner.Show();
+                _roots.Add(owner);
+                PumpDispatcher(160);
+                True(ReferenceEquals(host.Owner, owner), "owner 建好句柄后补上从属关系");
+
+                owner.Close();
+                PumpDispatcher(160);
+                AreEqual(false, host.IsVisible, "锚定窗口关闭时整叠通知一起收起");
+            });
+
+            Check("通知：不传 owner 仍是屏幕工作区角 + 全局置顶（向后兼容）", delegate
+            {
+                Rect work = SystemParameters.WorkArea;
+                FluentToastHost host = FluentToast.Show("无锚定", "正文", InfoBarSeverity.Warning, TimeSpan.FromSeconds(30));
+                PumpDispatcher(120);
+
+                try
+                {
+                    AreEqual(true, host.Topmost, "未锚定时保持置顶");
+                    AreEqual(null, host.Owner, "未锚定时没有从属窗口");
+                    NearHost(Math.Max(work.Left, work.Right - FluentToastHost.CardWidth - FluentToastHost.ScreenMargin), host.Left, "未锚定贴屏幕工作区右上角");
+                    NearHost(work.Top + FluentToastHost.ScreenMargin, host.Top, "未锚定距屏幕顶 12");
+                }
+                finally
+                {
+                    host.Close();
+                }
+            });
+
             Check("抽屉：Placement 与厚度钳位、开关事件与动画收敛（时长归零免等）", delegate
             {
                 FluentDrawer drawer = new FluentDrawer();
@@ -6100,6 +6232,43 @@ namespace WpfUi.Common.Smoke
             window.Show();
             window.UpdateLayout();
             _roots.Add(window);
+        }
+
+        /// <summary>通知锚定用例的离屏锚定窗口：不激活、不进任务栏、全透明，位置与尺寸可随意改。</summary>
+        private static Window ToastOwnerWindow(double left, double top, double width, double height)
+        {
+            var owner = new Window
+            {
+                Width = width,
+                Height = height,
+                Left = left,
+                Top = top,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                WindowStyle = WindowStyle.None,
+                AllowsTransparency = true,
+                Opacity = 0
+            };
+
+            owner.Show();
+            _roots.Add(owner);
+            PumpDispatcher(80);
+            return owner;
+        }
+
+        /// <summary>窗口位置断言：HWND 最终落在整数设备像素上，回读值与 DIP 计算值可差不到 1 DIP。</summary>
+        private static void NearHost(double expected, double actual, string what)
+        {
+            if (Math.Abs(expected - actual) > 1.5)
+            {
+                throw new InvalidOperationException("期望 " + expected + "，实际 " + actual + "（" + what + "）");
+            }
+        }
+
+        /// <summary>窗口右边界的 DIP 坐标（<c>Window</c> 没有 <c>Right</c>，只能用 Left + 实际宽算）。</summary>
+        private static double OwnerRight(Window owner)
+        {
+            return owner.Left + (owner.ActualWidth > 0 ? owner.ActualWidth : owner.Width);
         }
 
         /// <summary>ItemsControl 的容器工厂是 protected，自检只能借派生类探一下。</summary>
