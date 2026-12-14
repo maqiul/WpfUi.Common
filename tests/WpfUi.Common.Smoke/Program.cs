@@ -5048,6 +5048,51 @@ namespace WpfUi.Common.Smoke
                 AreEqual("上海", plain == null ? null : plain.Text, "撤掉委托回到 DisplayMember 口径");
             });
 
+            Check("TextSelector 压过 DisplayMemberPath 时行里真能出字（不是只改了 Content）", delegate
+            {
+                List<ComboCity> cities = new List<ComboCity>
+                {
+                    new ComboCity { Name = "北京", Code = "BJ" },
+                    new ComboCity { Name = "上海", Code = "SH" }
+                };
+
+                var list = new FluentListBox { Width = 160, Height = 120, DisplayMemberPath = "Name" };
+                list.ItemsSource = cities;
+                HostShown(list);
+                list.UpdateLayout();
+                AreEqual("北京", CellText(list.ItemContainerGenerator.ContainerFromIndex(0)), "没给委托时按 DisplayMemberPath 出字");
+
+                list.TextSelector = delegate (object o) { return "城:" + ((ComboCity)o).Name; };
+                list.UpdateLayout();
+                AreEqual("城:北京", CellText(list.ItemContainerGenerator.ContainerFromIndex(0)),
+                    "委托生效即摘掉框架为 DisplayMemberPath 挂的模板选择器，行按委托出字");
+
+                list.TextSelector = null;
+                list.UpdateLayout();
+                AreEqual("北京", CellText(list.ItemContainerGenerator.ContainerFromIndex(0)), "撤掉委托后路径口径原样回来");
+
+                var combo = new FluentComboBox { Width = 160, DisplayMemberPath = "Name" };
+                combo.ItemsSource = cities;
+                HostShown(combo);
+                combo.IsDropDownOpen = true;
+                combo.UpdateLayout();
+                AreEqual("北京", CellText(combo.ItemContainerGenerator.ContainerFromIndex(0)), "下拉行按 DisplayMemberPath 出字");
+                combo.TextSelector = delegate (object o) { return "选:" + ((ComboCity)o).Name; };
+                combo.UpdateLayout();
+                AreEqual("选:北京", CellText(combo.ItemContainerGenerator.ContainerFromIndex(0)), "下拉行同样按委托出字");
+                combo.IsDropDownOpen = false;
+
+                var drop = new FluentDropDownList { Width = 160, Height = 120 };
+                drop.DisplayMember = "Name";
+                drop.DataSource = cities;
+                HostShown(drop);
+                drop.UpdateLayout();
+                AreEqual("北京", CellText(drop.ItemContainerGenerator.ContainerFromIndex(0)), "裸下拉按 DisplayMember 出字");
+                drop.TextSelector = delegate (object o) { return "覆:" + ((ComboCity)o).Name; };
+                drop.UpdateLayout();
+                AreEqual("覆:北京", CellText(drop.ItemContainerGenerator.ContainerFromIndex(0)), "裸下拉的委托取字也真出字");
+            });
+
             Check("列表视图：蓝本的 DetailsView / Columns / SubItemSelector", delegate
             {
                 var view = new FluentListView { Width = 260, Height = 160 };
@@ -5384,6 +5429,18 @@ namespace WpfUi.Common.Smoke
         }
 
         /// <summary>沿视觉树深度优先查找第一个满足条件的子元素，用于取内联模板里的部件。</summary>
+        /// <summary>容器里第一个 TextBlock 的文字：取字口径要看的是「真渲染出来了」，不只看 Content。</summary>
+        private static string CellText(DependencyObject root)
+        {
+            if (root == null)
+            {
+                return "<容器未生成>";
+            }
+
+            TextBlock text = FindByType(root, typeof(TextBlock), delegate (DependencyObject d) { return true; }) as TextBlock;
+            return text == null ? "<无文字节点>" : text.Text;
+        }
+
         private static DependencyObject FindByType(DependencyObject root, Type type, Predicate<DependencyObject> match)
         {
             int children = VisualTreeHelper.GetChildrenCount(root);

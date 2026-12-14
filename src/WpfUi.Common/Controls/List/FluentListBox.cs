@@ -235,6 +235,7 @@ namespace WpfUi.Common.Controls
             }
 
             container.SetCurrentValue(ContentControl.ContentProperty, GetItemText(item));
+            FluentListBinding.ClearDisplayMemberTemplate(container);
         }
 
         /// <summary>
@@ -247,12 +248,17 @@ namespace WpfUi.Common.Controls
             get { return ItemTemplate != null || (ItemTemplateSelector != null && string.IsNullOrEmpty(DisplayMemberPath)); }
         }
 
-        /// <summary>委托换人后重刷已生成的容器（新容器走 <see cref="PrepareContainerForItemOverride"/>，老容器只能自己回填）。</summary>
+        /// <summary>委托换人后重刷已生成的容器（新容器走 <see cref="PrepareContainerForItemOverride"/>，老容器只能自己回填）。
+        /// 走完整的 Prepare 而非只写内容，是为了让撤掉委托时 WPF 重新挂回 DisplayMemberPath 的内部模板选择器。</summary>
         private void ApplyTextToContainers()
         {
             for (int i = 0; i < Items.Count; i++)
             {
-                WriteContainerText(ItemContainerGenerator.ContainerFromIndex(i), Items[i]);
+                DependencyObject container = ItemContainerGenerator.ContainerFromIndex(i);
+                if (container != null)
+                {
+                    PrepareContainerForItemOverride(container, Items[i]);
+                }
             }
         }
     }

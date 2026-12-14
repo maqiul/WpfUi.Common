@@ -240,6 +240,7 @@ namespace WpfUi.Common.Controls
             }
 
             container.SetCurrentValue(ContentControl.ContentProperty, GetItemText(item));
+            FluentListBinding.ClearDisplayMemberTemplate(container);
         }
 
         /// <summary>委托换人后重刷已生成的下拉行（滚动回收的老容器不会重走 Prepare）。</summary>
@@ -247,7 +248,11 @@ namespace WpfUi.Common.Controls
         {
             for (int i = 0; i < Items.Count; i++)
             {
-                PrepareContainerForItemOverride(ItemContainerGenerator.ContainerFromIndex(i), Items[i]);
+                DependencyObject container = ItemContainerGenerator.ContainerFromIndex(i);
+                if (container != null)
+                {
+                    PrepareContainerForItemOverride(container, Items[i]);
+                }
             }
         }
 

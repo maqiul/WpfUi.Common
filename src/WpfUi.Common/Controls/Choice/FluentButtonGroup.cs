@@ -488,6 +488,7 @@ namespace WpfUi.Common.Controls
             if (selector != null && !(item is UIElement))
             {
                 container.SetCurrentValue(ContentControl.ContentProperty, selector(item));
+                FluentListBinding.ClearDisplayMemberTemplate(container);
             }
 
             int index = ItemContainerGenerator.IndexFromContainer(container);
@@ -787,20 +788,18 @@ namespace WpfUi.Common.Controls
             }
         }
 
-        /// <summary>把 <see cref="TextSelector"/> 的结果重新写进每个已生成段容器。</summary>
+        /// <summary>把 <see cref="TextSelector"/> 的结果重新写进每个已生成段容器。
+        /// 走完整的 Prepare 而非只写内容：撤掉委托时得让 WPF 重新挂回 DisplayMemberPath 的内部模板选择器。</summary>
         private void ApplyTextToContainers()
         {
             int count = Items.Count;
             for (int i = 0; i < count; i++)
             {
-                Func<object, string> selector = TextSelector;
-                FluentButtonGroupItem container = ItemContainerGenerator.ContainerFromIndex(i) as FluentButtonGroupItem;
-                if (container == null || selector == null || Items[i] is UIElement)
+                DependencyObject container = ItemContainerGenerator.ContainerFromIndex(i);
+                if (container != null && !(Items[i] is UIElement))
                 {
-                    continue;
+                    PrepareContainerForItemOverride(container, Items[i]);
                 }
-
-                container.SetCurrentValue(ContentControl.ContentProperty, selector(Items[i]));
             }
         }
 

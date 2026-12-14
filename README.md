@@ -267,6 +267,22 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 
 ## 版本说明
 
+### 1.0.7
+
+- 修掉一个真渲染缺陷：`TextSelector` 与 `DisplayMemberPath` 同时设置时行里一片空白。WPF 一设 `DisplayMemberPath`，
+  就把框架内部的模板选择器**局部**挂到每个生成的容器上，且 `ContentControl.ContentTemplateSelector` 与附加的
+  `ContentPresenter.ContentTemplateSelector` 两处都挂；库把 `Content` 覆盖成委托返回的字符串后，那个模板仍拿路径
+  去绑字符串——文字明明在 `Content` 里，屏幕上什么都没有。
+- 库现在只摘这个内部选择器（按「框架程序集 + 类型名含 `DisplayMember`」判定），宿主自己给的
+  `ItemTemplateSelector` 原样保留；撤掉委托时重跑容器准备流程，`DisplayMemberPath` 的渲染自动接回。
+  覆盖共用同一条取字路径的整个列表族：`FluentListBox` / `FluentComboBox` / `FluentButtonGroup` /
+  `FluentCheckComboBox` / `FluentDropDownList`。
+- Gallery 控件总览补上此前欠的两个演示：**取字委托**卡让同一批数据同时带 `DisplayMemberPath` 与委托，
+  现场开关看谁盖住谁；**多列视图**卡演示 `FluentListView.DetailsView` + `Columns` + `SubItemSelector`，
+  可摘掉自动视图退回单列，也可加一列看列宽重新均分。
+- 冒烟自检新增 1 项共 169 项——断言取的是容器里真正渲染出的文字，不只是 `Content`；七个目标框架逐个运行全绿，
+  中英手册结构 1:1 校验通过。
+
 ### 1.0.6
 
 - `FluentToast` 支持**锚定到应用窗口**：新增枚举 `ToastAnchor`（`WorkArea` / `OwnerWindow`）、数据类属性

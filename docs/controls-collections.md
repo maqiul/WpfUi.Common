@@ -140,6 +140,7 @@ public sealed class ListDemoPanel : StackPanel
 - 行内左右留白与文本缩进（`Margin="12,4,8,4"`）、指示条尺寸都在样式里，改外观优先替换 `ItemContainerStyle` 或整块 `Template`；外壳模板为 `FluentListShellTemplate`，条目样式为 `FluentListBoxItemStyle`。
 - 虚拟化沿用原生 `VirtualizingStackPanel`（样式里 `ScrollViewer.CanContentScroll="True"`），大数据量下只生成可见容器。
 - 条目文字默认走 `ToString()`；要按成员取字用 `DisplayMemberPath`（或别名 `DisplayMember`），要逐条算文字用 `TextSelector`，要完全自定义用 `ItemTemplate` / `ItemTemplateSelector`。四者优先级见上表，模板优先，`TextSelector` 只在没有自带模板时改写行内容。
+- `TextSelector` 与 `DisplayMemberPath` 同时给出时，委托赢的不只是取字口径：WPF 会往容器上挂一个内部的 `DisplayMemberTemplateSelector`，内容换成委托给的字符串后它仍按路径去绑这个字符串，结果是「内容明明有字、行里一片空白」。因此委托生效期间本库会摘掉那个内部选择器（只认框架自己的类型，宿主设的 `ItemTemplateSelector` 原样保留），撤掉委托时由容器重新生成流程挂回，路径口径照常生效。列表族（`FluentListBox` / `FluentComboBox` 下拉行 / `FluentCheckComboBox` / `FluentDropDownList` / `FluentButtonGroup`）走的是同一条路。
 - `DataSource` / `DataMember` 走 `FluentListBinding` 反射展开，本库不引 `System.Data`；`DataSet` 不给 `DataMember` 时枚举到的是表而非行（与蓝本一致）。换 `DataSource` 或 `DataMember` 才会重挂 `ItemsSource`，同一实例（`Equals` 相等）赋值不重解析。
 - 禁用态由模板触发器统一换成 `ControlFillDisabled` 底与 `TextFillDisabled` 文字色。
 

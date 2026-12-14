@@ -271,6 +271,26 @@ assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced c
 
 ## Version notes
 
+### 1.0.7
+
+- Fixed a real rendering defect: with `TextSelector` and `DisplayMemberPath` both set, rows rendered empty.
+  Setting `DisplayMemberPath` makes WPF locally attach its internal template selector to every generated
+  container, on both `ContentControl.ContentTemplateSelector` and the attached
+  `ContentPresenter.ContentTemplateSelector`, so once the delegate overwrote `Content` with a plain string that
+  template kept binding the path against the string — the text was in `Content` yet nothing appeared on screen.
+- The library now clears only that internal selector (identified by its framework assembly plus a type name
+  containing `DisplayMember`), leaving a host-provided `ItemTemplateSelector` untouched, and removing the
+  delegate re-runs container preparation so the `DisplayMemberPath` rendering is restored. This covers the whole
+  list family that shares the text-writing path: `FluentListBox` / `FluentComboBox` / `FluentButtonGroup` /
+  `FluentCheckComboBox` / `FluentDropDownList`.
+- The Gallery control overview wires the two demos that were still missing: the **text selector** card keeps
+  `DisplayMemberPath` and the delegate on the same items so the priority order is visible live, and the
+  **multi-column** card demos `FluentListView.DetailsView` with `Columns` and `SubItemSelector`, detaching the
+  generated view back to a single column and adding a fourth column to watch the widths re-divide.
+- The smoke suite gains 1 check, 169 in total, asserting the text actually rendered inside the container rather
+  than `Content`, all green on each of the seven target frameworks; the Chinese and English manuals stay
+  structurally 1:1.
+
 ### 1.0.6
 
 - `FluentToast` can now be **anchored to an application window**: new enum `ToastAnchor` (`WorkArea` /

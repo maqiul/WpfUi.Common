@@ -91,6 +91,31 @@ namespace WpfUi.Common.Gallery
                 new { Name = "WpfUi.Common.Tests", Version = "0.1.5" }
             };
 
+            // TextSelector 取字优先级：同一批对象同时给 DisplayMemberPath 与委托，看谁盖住谁。
+            // 委托只能代码侧赋值（普通 CLR 属性，XAML 写不出 Func<> 字面量）。
+            List<DemoPackage> textSelRows = DemoPackages();
+            TextSelList.ItemsSource = textSelRows;
+            TextSelList.DisplayMemberPath = "Kind";
+            TextSelList.SelectedIndex = 0;
+            TextSelCombo.ItemsSource = textSelRows;
+            TextSelCombo.DisplayMemberPath = "Kind";
+            TextSelCombo.SelectedIndex = 0;
+            TextSelList.TextSelector = PackageText;
+            TextSelCombo.TextSelector = PackageText;
+
+            // DetailsView 蓝本口径：标题在 XAML 的 Columns 里，取字交给 SubItemSelector。
+            // DisplayMemberPath 只在摘掉自动视图、退回普通列表行时接手。
+            PackageDetails.DisplayMemberPath = "Name";
+            PackageDetails.SubItemSelector = delegate(object item)
+            {
+                DemoPackage row = item as DemoPackage;
+                return row == null
+                    ? null
+                    : new[] { row.Name, row.Version, row.Kind, row.Size };
+            };
+            PackageDetails.ItemsSource = DemoPackages();
+
+
             for (int i = 1; i <= 24; i++)
             {
                 LogLines.Children.Add(new FluentLabel { Text = "第 " + i + " 行日志" });
@@ -116,6 +141,64 @@ namespace WpfUi.Common.Gallery
         private void OnItemCheck(object sender, FluentItemCheckEventArgs e)
         {
             ListHint.Text = "「" + e.Item + "」变为 " + e.NewValue + "，已勾选 " + TaskList.CheckedItems.Count + " 项。";
+        }
+
+        /// <summary>演示用取字委托：把包名与版本号拼成一行，比 <c>ToString()</c> 和单列都信息更全。</summary>
+        private static string PackageText(object item)
+        {
+            DemoPackage row = item as DemoPackage;
+            return row == null ? string.Empty : row.Name + " · " + row.Version;
+        }
+
+        private void OnTextSelToggle(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            // 传 null 即撤掉委托：列表族按原生口径回填条目本身，这里是退回 DisplayMemberPath
+            Func<object, string> selector = TextSelToggle.IsChecked == true ? PackageText : null;
+            TextSelList.TextSelector = selector;
+            TextSelCombo.TextSelector = selector;
+            ListHint.Text = (TextSelToggle.IsChecked == true ? "TextSelector 生效，行文字：" : "撤掉委托，按 DisplayMemberPath 取字：")
+                + TextSelList.GetItemText(TextSelList.SelectedItem);
+        }
+
+        private void OnDetailsToggle(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            bool on = DetailsToggle.IsChecked == true;
+            PackageDetails.DetailsView = on;
+            ListHint.Text = on
+                ? "DetailsView 开启：自动生成 GridView，表头 30 高、行 30 高、列宽均分。"
+                : "DetailsView 关闭：只摘它自己生成的视图，行退回 DisplayMemberPath 的单列样式。";
+        }
+
+        private void OnAddDetailsColumn(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            // Columns 增删即重建自动视图，列宽随之重新均分
+            if (PackageDetails.Columns.Contains("大小"))
+            {
+                PackageDetails.Columns.Remove("大小");
+                AddKindColumn.Content = "加一列";
+                ListHint.Text = "去掉「大小」列：视图重建为 3 列，每列更宽。";
+            }
+            else
+            {
+                PackageDetails.Columns.Add("大小");
+                AddKindColumn.Content = "去掉这列";
+                ListHint.Text = "加了「大小」列：SubItemSelector 第 4 项直接落到新列，无需再声明绑定。";
+            }
         }
 
         private void OnBackdropChanged(object sender, SelectionChangedEventArgs e)
@@ -1140,6 +1223,8 @@ namespace WpfUi.Common.Gallery
             public string Version { get; set; }
 
             public string Kind { get; set; }
+
+            public string Size { get; set; }
         }
 
         /// <summary>属性面板的演示对象：分类 / 字母两种排序、下拉与勾选编辑器都能露一面。</summary>
@@ -1202,11 +1287,11 @@ namespace WpfUi.Common.Gallery
         {
             return new List<DemoPackage>
             {
-                new DemoPackage { Name = "WpfUi.Common", Version = "1.0.6", Kind = "控件库" },
-                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.0.6", Kind = "图标字体" },
-                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.0.6", Kind = "主题令牌" },
-                new DemoPackage { Name = "WpfUi.Common.Tools", Version = "0.3.1", Kind = "设计器支持" },
-                new DemoPackage { Name = "WpfUi.Common.Smoke", Version = "0.1.5", Kind = "冒烟测试" }
+                new DemoPackage { Name = "WpfUi.Common", Version = "1.0.6", Kind = "控件库", Size = "412 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.0.6", Kind = "图标字体", Size = "188 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.0.6", Kind = "主题令牌", Size = "24 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Tools", Version = "0.3.1", Kind = "设计器支持", Size = "96 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Smoke", Version = "0.1.5", Kind = "冒烟测试", Size = "61 KB" }
             };
         }
 

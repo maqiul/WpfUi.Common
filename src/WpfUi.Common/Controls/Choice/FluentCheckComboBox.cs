@@ -486,6 +486,7 @@ namespace WpfUi.Common.Controls
             if (TextSelector != null && !(item is UIElement))
             {
                 container.SetCurrentValue(ContentControl.ContentProperty, GetItemText(item));
+                FluentListBinding.ClearDisplayMemberTemplate(container);
             }
         }
 

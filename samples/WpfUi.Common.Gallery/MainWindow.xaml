@@ -324,7 +324,7 @@
                     </StackPanel>
                 </ui:FluentCard>
 
-                <UniformGrid x:Name="ListGrid" Columns="4">
+                <UniformGrid x:Name="ListGrid" Columns="3">
                     <ui:FluentCard Margin="0,0,8,0">
                         <StackPanel>
                             <ui:FluentLabel Text="列表框" Margin="0,0,0,6" />
@@ -349,6 +349,28 @@
                                                      ItemCheck="OnItemCheck" />
                         </StackPanel>
                     </ui:FluentCard>
+                    <ui:FluentCard>
+                        <StackPanel>
+                            <ui:FluentLabel Text="取字委托 TextSelector" Margin="0,0,0,6" />
+                            <ui:FluentListBox x:Name="TextSelList" Height="86" />
+                            <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                                <ui:FluentComboBox x:Name="TextSelCombo" Width="180" Margin="0,0,8,0" />
+                                <ui:FluentToggleButton x:Name="TextSelToggle"
+                                                       Content="委托取字"
+                                                       IsChecked="True"
+                                                       Checked="OnTextSelToggle"
+                                                       Unchecked="OnTextSelToggle" />
+                            </StackPanel>
+                            <ui:FluentLabel Margin="4,6,0,0"
+                                           FontSize="11"
+                                           Text="同一批对象、同样的 DisplayMemberPath=&quot;Kind&quot;：委托生效时行和选择框都改成「包名 · 版本」，撤掉委托才退回类型列。"
+                                           TextWrapping="Wrap"
+                                           UseSecondaryColor="True" />
+                        </StackPanel>
+                    </ui:FluentCard>
+                </UniformGrid>
+
+                <UniformGrid Columns="2" Margin="0,8,0,0">
                     <ui:FluentCard Margin="0,0,8,0">
                         <StackPanel>
                             <ui:FluentLabel Text="树视图" Margin="0,0,0,6" />
@@ -369,18 +391,52 @@
                     </ui:FluentCard>
                     <ui:FluentCard>
                         <StackPanel>
-                            <ui:FluentLabel Text="列表视图（GridView）" Margin="0,0,0,6" />
+                            <ui:FluentLabel Text="列表视图（手写 GridView 列）" Margin="0,0,0,6" />
                             <ui:FluentListView x:Name="PackageList" Height="150">
                                 <ui:FluentListView.View>
                                     <GridView>
-                                        <GridViewColumn Header="包名" Width="120" DisplayMemberBinding="{Binding Name}" />
+                                        <GridViewColumn Header="包名" Width="150" DisplayMemberBinding="{Binding Name}" />
                                         <GridViewColumn Header="版本" Width="70" DisplayMemberBinding="{Binding Version}" />
                                     </GridView>
                                 </ui:FluentListView.View>
                             </ui:FluentListView>
+                            <ui:FluentLabel Margin="4,6,0,0"
+                                           FontSize="11"
+                                           Text="原生写法：列自己给 DisplayMemberBinding 与列宽，DetailsView 不会改写手工视图。"
+                                           TextWrapping="Wrap"
+                                           UseSecondaryColor="True" />
                         </StackPanel>
                     </ui:FluentCard>
                 </UniformGrid>
+
+                <ui:FluentCard Margin="0,8,0,0">
+                    <StackPanel>
+                        <ui:FluentLabel Text="多列视图（FluentListView.DetailsView）" Margin="0,0,0,6" />
+                        <ui:FluentListView x:Name="PackageDetails" Height="140" DetailsView="True">
+                            <ui:FluentListView.Columns>
+                                <sys:String>包名</sys:String>
+                                <sys:String>版本</sys:String>
+                                <sys:String>类型</sys:String>
+                            </ui:FluentListView.Columns>
+                        </ui:FluentListView>
+                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                            <ui:FluentToggleButton x:Name="DetailsToggle"
+                                                   Content="DetailsView"
+                                                   IsChecked="True"
+                                                   Checked="OnDetailsToggle"
+                                                   Unchecked="OnDetailsToggle" />
+                            <ui:FluentButton x:Name="AddKindColumn"
+                                             Margin="8,0,0,0"
+                                             Content="加一列"
+                                             Click="OnAddDetailsColumn" />
+                        </StackPanel>
+                        <ui:FluentLabel Margin="4,6,0,0"
+                                        FontSize="11"
+                                        Text="蓝本写法：Columns 只填标题，视图自动生成、列宽均分可视宽度，单元格文字取自 SubItemSelector。"
+                                        TextWrapping="Wrap"
+                                        UseSecondaryColor="True" />
+                    </StackPanel>
+                </ui:FluentCard>
 
                 <ui:FluentCard Margin="0,8,0,0">
                     <StackPanel Orientation="Horizontal">
