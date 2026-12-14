@@ -52,6 +52,22 @@ namespace WpfUi.Common.Gallery
                     + "　填完：" + PhoneBox.MaskCompleted;
             };
 
+            // 掩码里的 {n} 重复语法 + 蓝本同款类型校验：填齐后按区域转成 DateTime
+            DateBox.ValidatingType = typeof(DateTime);
+            DateBox.TypeValidationCompleted += delegate(object sender, TypeValidationEventArgs e)
+            {
+                MaskValidateHint.Text = e.IsValid
+                    ? "类型校验通过：" + ((DateTime)e.TypedObject).ToString("yyyy 年 MM 月 dd 日")
+                    : "类型校验未过：" + e.ErrorMessage;
+            };
+
+            // DetectUrls：网址自动包成链接，点击只抛事件，开浏览器交给宿主
+            NoteBox.Text = "手册在 https://github.com/maqiul/WpfUi.Common ，旧站点 www.example.com 也能点。";
+            NoteBox.LinkClicked += delegate(object sender, LinkClickedEventArgs e)
+            {
+                RichLinkHint.Text = "点中链接：" + e.LinkText;
+            };
+
             FruitBox.ItemsSource = new[]
             {
                 "Apple", "Apricot", "Banana", "Blueberry", "Cherry",
@@ -68,8 +84,8 @@ namespace WpfUi.Common.Gallery
 
             PackageList.ItemsSource = new[]
             {
-                new { Name = "WpfUi.Common", Version = "1.0.4" },
-                new { Name = "WpfUi.Common.IconFont", Version = "1.0.4" },
+                new { Name = "WpfUi.Common", Version = "1.0.5" },
+                new { Name = "WpfUi.Common.IconFont", Version = "1.0.5" },
                 new { Name = "WpfUi.Common.Themes", Version = "0.9.2" },
                 new { Name = "WpfUi.Common.Tools", Version = "0.3.1" },
                 new { Name = "WpfUi.Common.Tests", Version = "0.1.5" }
@@ -1186,9 +1202,9 @@ namespace WpfUi.Common.Gallery
         {
             return new List<DemoPackage>
             {
-                new DemoPackage { Name = "WpfUi.Common", Version = "1.0.4", Kind = "控件库" },
-                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.0.4", Kind = "图标字体" },
-                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.0.4", Kind = "主题令牌" },
+                new DemoPackage { Name = "WpfUi.Common", Version = "1.0.5", Kind = "控件库" },
+                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.0.5", Kind = "图标字体" },
+                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.0.5", Kind = "主题令牌" },
                 new DemoPackage { Name = "WpfUi.Common.Tools", Version = "0.3.1", Kind = "设计器支持" },
                 new DemoPackage { Name = "WpfUi.Common.Smoke", Version = "0.1.5", Kind = "冒烟测试" }
             };

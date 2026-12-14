@@ -114,28 +114,57 @@ box.Clear();             // 清空密码
 
 带 Fluent 外壳的掩码输入框,继承 FluentTextBox。WPF 没有 WinForms 的原生 MaskedTextBox,掩码由本控件自行实现:按掩码位逐个校验、字面量自动占位、退格跳过字面量。适合电话、日期、邮编等字符位置和格式固定的输入。
 
-支持的掩码字符:`0` 必填数字、`9` 可选数字、`L` 必填字母、`?` 可选字母、`A` 必填字母或数字、`a` 可选字母或数字、`&` 必填任意非空白、`C` 可选任意字符、`<`/`>` 切换后续小写/大写、`\` 转义下一个字符,其余字符按字面量显示。蓝本的 `ValidatingType` 类型校验未移植,请在业务层用 `Text` 自行解析。
+### 掩码语法
+
+| 写法 | 含义 |
+| --- | --- |
+| `0` | 必填数字(0-9) |
+| `9` | 可选数字(允许空格) |
+| `#` | 可选数字,且允许 `+` / `-` |
+| `L` | 必填字母 |
+| `?` | 可选字母(允许空格) |
+| `A` | 必填字母或数字 |
+| `a` | 可选字母或数字(允许空格) |
+| `&` | 必填任意非空白字符 |
+| `C` | 可选任意字符 |
+| `<` / `>` | 把其后的位转成小写 / 大写,连字面量里的字母一起转 |
+| `\x` / `|x` | 转义:把下一个字符当字面量(如 `\9`、`|0000`) |
+| `x{n}` | 把前一位重复 n 次,`0{4}` 等价于 `0000` |
+| 其余字符 | 按字面量显示 |
+
+类型校验由 `ValidatingType` + `Culture` 提供,结果走 `TypeValidationCompleted` 事件(与蓝本同名)。两处刻意与蓝本不同:`Text` 始终是「提示字符 + 字面量」的定宽形态(蓝本的 `Text` 会随 `TextMaskFormat` 变长短),光标才能与掩码位一一对应;蓝本的 `PasswordChar` / `UseSystemPasswordChar` 依赖原生文本框的回显能力,WPF 文本框没有,需要密码回显请用 `FluentPasswordBox`。
 
 ### 属性
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Mask | string | ""(null 规范化为空串) | 掩码定义,如 `000-0000`、`(000) 000-0000`、`>LLLL \9` |
-| PromptChar | char | '_' | 未填写位置的提示字符 |
-| BeepOnError | bool | true | 拒绝非法输入时是否响铃 |
+| PromptChar | char | '_' | 未填写位置的提示字符;字母、数字、正负号与空白不能用(与蓝本同源约束) |
+| BeepOnError | bool | false | 拒绝非法输入时是否响铃 |
 | TextMaskFormat | MaskFormat | ExcludePrompt | MaskedText 的取法:是否含提示字符/字面量(枚举 ExcludePrompt、IncludePrompt、ExcludePromptAndLiterals、IncludePromptAndLiterals) |
+| CutCopyMaskFormat | MaskFormat | ExcludePromptAndLiterals | 复制/剪切写入剪贴板的口径,蓝本同名同默认值 |
 | AsciiOnly | bool | false | 只接受 ASCII 字符 |
+| SkipLiterals | bool | true | 输入时是否自动跳过字面量;关掉后字面量也要照着敲,敲错即拒绝 |
+| InsertKeyMode | MaskInsertKeyMode | Insert | `Insert` 把后面的内容后移一格(末位被挤掉),`Overwrite` 只顶掉当前位 |
+| ResetOnPrompt | bool | true | 敲入提示字符时清空该掩码位 |
+| ResetOnSpace | bool | false | 该位不接受空格时,敲空格是否等价于清空 |
+| AllowPromptAsInput | bool | true | 提示字符能否作为输入被接受;关掉后按非法拒绝 |
+| RejectInputOnFirstFailure | bool | true | 一次输入多个字符时,撞到第一个非法字符就整串不再往下走;关掉则跳过非法字符继续填 |
+| ValidatingType | Type | null | 填齐后要校验成的类型(数值、日期、枚举、Guid 及任何有 TypeConverter 的类型) |
+| Culture | CultureInfo | null | 类型校验用的区域设置,为空用 `CultureInfo.CurrentCulture` |
 | MaskCompleted | bool | —(计算属性) | 所有必填位是否已填完 |
 | MaskFull | bool | —(计算属性) | 必填位与可选位是否全部填写 |
 | MaskedText | string | —(计算属性) | 按当前 TextMaskFormat 取掩码内容 |
 
-继承 FluentTextBox 的 `PlaceholderText` / `Icon` / `CornerRadius` 与原生 `TextBox` 全部属性。注意 `Text` 始终是「提示字符 + 字面量」的定宽显示形态,业务取值请读 `MaskedText`。
+继承 FluentTextBox 的 `PlaceholderText` / `Icon` / `CornerRadius` 与原生 `TextBox` 全部属性。业务取值请读 `MaskedText`,不要读 `Text`。
 
 ### 事件
 
 | 事件 | 签名 | 说明 |
 | --- | --- | --- |
 | MaskInputRejected | EventHandler&lt;MaskInputRejectedEventArgs&gt; | 输入被某一位拒绝;参数含 `Position`(掩码位下标)与 `RejectionHint`(MaskRejection:Success、InvalidCharacter、EndOfStringReached、DeadCharacter) |
+| MaskChanged | EventHandler | `Mask` 变更后派发,蓝本同名 |
+| TypeValidationCompleted | EventHandler&lt;TypeValidationEventArgs&gt; | 设了 `ValidatingType` 时,每次输入完成与焦点离开各派发一次;参数含 `IsValid`、`TypedObject`、`Text`、`ErrorMessage`,蓝本同名同字段 |
 
 ### 方法
 
@@ -160,9 +189,23 @@ date.MaskInputRejected += delegate(object sender, MaskInputRejectedEventArgs e)
 string value = date.MaskedText;   // 按 TextMaskFormat 取业务值
 ```
 
+```csharp
+// 类型校验:填齐后按区域把掩码值转成 DateTime,转不过就取 ErrorMessage
+FluentMaskedTextBox birthday = new FluentMaskedTextBox
+{
+    Mask = "00/00/0000",
+    ValidatingType = typeof(DateTime),
+    Culture = CultureInfo.InvariantCulture
+};
+birthday.TypeValidationCompleted += delegate(object sender, TypeValidationEventArgs e)
+{
+    hint.Text = e.IsValid ? "日期合法: " + ((DateTime)e.TypedObject).ToString("yyyy-MM-dd") : e.ErrorMessage;
+};
+```
+
 ## FluentRichTextBox
 
-Fluent 富文本框:原生 `RichTextBox` 引擎换上 Fluent 圆角外壳,聚焦时同样显示 2px 强调色下划线,额外提供纯文本/RTF 读写与「禁止框选」开关。
+Fluent 富文本框:原生 `RichTextBox` 引擎换上 Fluent 圆角外壳,聚焦时同样显示 2px 强调色下划线,额外提供纯文本/RTF 读写、「禁止框选」开关与链接自动识别。
 
 ### 属性
 
@@ -171,19 +214,24 @@ Fluent 富文本框:原生 `RichTextBox` 引擎换上 Fluent 圆角外壳,聚焦
 | PlaceholderText | string | "" | 占位文字;内容为空时显示 |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
 | IsTextSelectionEnabled | bool | true | 置 false 拦下拖拽、双击取词、Shift 扩展、Ctrl+A,但光标定位与编辑不受影响;与 IsReadOnly 相互独立 |
+| DetectUrls | bool | false | 自动把正文里的 `http/https/ftp://` 协议头、`www.` 主机名与 `mailto:` 片段包成 `Hyperlink`(下划线 + 强调色 + 手型光标),点上去触发 `LinkClicked`;识别只改文档结构,`Text` 的纯文本一字不动;空白和中日韩文字都算链接边界,句末的 `,.;:!?)]}` 一类标点会摘回正文;关掉开关只停止后续识别,已生成的链接留在文档里(与蓝本转发的 `RichTextBox.DetectUrls` 同口径) |
 | HasText | bool | false | 当前是否已有内容(只读依赖属性) |
 | Text | string | —(计算属性) | 纯文本内容(不含富文本样式),赋 null 按空串处理;换行统一为 `\n` |
 | Rtf | string | —(计算属性) | RTF 内容;get 导出当前文档,整体替换 |
-| SelectedText | string | —(计算属性) | 当前选区文本;赋 null 按空串处理 |
-| SelectionStart | int | —(计算属性) | 选区起点在 `Text` 里的下标(无选区时即插入点),对应蓝本同名;赋值等价于以当前 `SelectionLength` 调 `Select`,与 `SelectionLength` 互相关联 |
-| SelectionLength | int | —(计算属性) | 选区长度(按 `Text` 的字符数,段落分隔算一个字符),对应蓝本同名;赋值等价于以当前 `SelectionStart` 调 `Select` |
+| SelectedText | string | —(计算属性) | 当前选区文本;赋 null 按空串处理。赋值后选区收成零宽、光标停在新内容之后——WPF 原生会把刚写进去的内容留着选中,蓝本不会 |
+| SelectionStart | int | —(计算属性) | 选区起点在 `Text` 里的下标(无选区时即插入点),对应蓝本同名;赋值保留当前 `SelectionLength`,但超出文末的部分按文末截断,与 `SelectionLength` 互相关联 |
+| SelectionLength | int | —(计算属性) | 选区长度(按 `Text` 的字符数,段落分隔算一个字符),对应蓝本同名;赋值以当前 `SelectionStart` 为起点,同样按文末截断 |
 | SelectedRtf | string | —(计算属性) | 选区内容的 RTF,对应蓝本同名;只序列化选区,无选区返回空串。赋值把 RTF 换进选区、其余内容保留,赋 null / 空串不做任何事 |
 
-继承原生 `RichTextBox` 的 `IsReadOnly`、`AcceptsTab`、`Document`、字体段落等全部属性。
+继承原生 `RichTextBox` 的 `IsReadOnly`、`AcceptsTab`、`Document`、字体段落等全部属性;蓝本的 `AppendText` / `SelectAll` / `MaxLength` / `Focus` 由原生基类直接提供,`ReadOnly` 即原生 `IsReadOnly`。蓝本转发原生 WinForms 控件的 `WordWrap`(关掉换行需固定页宽并放开横向滚动条,与 FlowDocument 的排版模型不合)、`SelectionFontValue` / `SelectionColorValue`(取的是 `System.Drawing` 的 `Font` / `Color`)与 `InnerRichTextBox`(本库控件自身就是编辑器,没有内层控件)属**有意不移植**。
 
 ### 事件
 
-无自定义事件,使用原生 `TextChanged`、`SelectionChanged` 等。
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| LinkClicked | `EventHandler<LinkClickedEventArgs>` | 点中 `DetectUrls` 识别出的链接时触发,对应蓝本同名事件;参数只有 `LinkText`(识别时的原文,`www.` 开头的不补协议头)。命中判定由控件在按下的隧道阶段自己做——WPF 的 `Hyperlink` 只在只读文档里响应鼠标,内部 `TextBoxView` 又会吃掉冒泡阶段的按下事件——所以可编辑与只读两种状态都收得到,且不吃鼠标消息,光标照常落到点处。本库不代开浏览器,`Hyperlink.NavigateUri` 已备好绝对地址,由宿主决定怎么打开;宿主自己写进文档的 `Hyperlink` 不走这里,仍由它自己的 `Click` 负责 |
+
+其余使用原生 `TextChanged`、`SelectionChanged` 等。
 
 ### 方法
 
@@ -203,6 +251,15 @@ Fluent 富文本框:原生 `RichTextBox` 引擎换上 Fluent 圆角外壳,聚焦
 FluentRichTextBox editor = new FluentRichTextBox();
 editor.Rtf = savedRtf;                    // 恢复富文本
 string plain = editor.Text;               // 读纯文本
+```
+
+```csharp
+editor.DetectUrls = true;                 // 开启后整篇补识别
+editor.LinkClicked += delegate(object sender, LinkClickedEventArgs e)
+{
+    // 与蓝本一样只抛事件,浏览器交给宿主自己开
+    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.LinkText) { UseShellExecute = true });
+};
 ```
 
 ## FluentNumberBox
@@ -254,7 +311,7 @@ count.ValueChanged += delegate
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| PlaceholderText | string | "Search" | 占位文字(构造函数同时把默认文案设为 "Search") |
+| PlaceholderText | string | `UiText.Get("Search")`：中文 `"搜索"`、其余 `"Search"` | 占位文字(默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」；蓝本固定写 "Search") |
 | Icon | IconElement | null(XAML 未显式设置时构造函数注入 Search24 放大镜) | 前导图标 |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | 外壳圆角 |
 | ShowClearButton | bool | true | 有内容时是否显示右侧清除按钮 |

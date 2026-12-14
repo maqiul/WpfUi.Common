@@ -69,6 +69,7 @@ menu.Items.Add(file);
 - 原生 `Menu` 与 `FluentMenu` 共用同一套外观，两者的区别只是样式键不同；用原生 `Menu` 也能得到同样的 Fluent 观感。
 - 下拉部分自动获得 Fluent 弹出层外观（见 `FluentMenuItem` 的浮层模板片段）。
 - 分隔线建议写 `ui:FluentSeparator` 或原生 `Separator`；浮层内容拿不到应用级隐式样式，控件在生成容器时会显式套上 `UiMenuSeparatorStyle`（源码里的 `MenuSeparatorStyle.Apply`）。
+- 蓝本菜单的配色与绘制由 `FluentColorTable` / `FluentToolStripRenderer` 两个 GDI+ 渲染器类型承担，本库无同名类；不移植的理由与等价写法见 `FluentToolBar` 一节末尾的备注。
 
 ---
 
@@ -261,6 +262,7 @@ private void OnToolBarItemClick(object sender, System.Windows.RoutedEventArgs e)
 - 蓝本 `GripStyle`（抓取把手）未移植——WPF 工具条没有这个概念；蓝本 `AutoSize` / `Dock = Top` 交给宿主面板（`DockPanel` / `RowDefinition`）处理。
 - 蓝本的 `ToolStripItem.ToolTipText` 直接写 WPF 的 `ToolTip`；`Enabled = false` 的置灰由条目禁用态令牌 `TextFillDisabled` 承担。
 - 蓝本的 `FluentToolTip`（自绘主题提示）本库没有同名类，属**刻意不移植**：外观已由 `Themes/Controls/Common.xaml` 的隐式 `ToolTip` 样式统一提供（亚克力底 + 悬浮描边 + 圆角 + `Padding = 8,6`），而蓝本的 `InitialDelay = 400` / `ReshowDelay = 100` / `AutoPopDelay = 8000` 在 WPF 里对应**宿主元素**上的 `ToolTipService.InitialShowDelay` / `ReshowDelay` / `ShowDuration` 附加属性——`ToolTip` 派生类读不到宿主之外的这三项，样式也无法代设，再包一层只会得到空壳。需要同款节奏时在宿主上写 `ToolTipService.InitialShowDelay="400"` 即可。
+- 蓝本的 `FluentColorTable`（`ProfessionalColorTable` 子类，把弹出层令牌翻成 GDI+ 配色：条身与菜单渐变全置 `Transparent`、悬停 `AccentColor.Blend(SubtleFillSecondary, AcrylicBackgroundFillDefault)`、按下转 `SubtleFillTertiary`、描边 `SurfaceStrokeFlyout`、勾选块 `SystemAccentColorPrimary`）与 `FluentToolStripRenderer`（`ToolStripProfessionalRenderer` 子类，`RoundedEdges = false` 后逐个重写 `OnRender*` 画条目背景、勾选框、分隔线）同属**刻意不移植**：两者是 WinForms 位图绘制管线的产物，职责是把「谁在悬停、谁在按下」翻译成一组 `System.Drawing.Color`。WPF 里这层职责由 `Themes/Controls/FluentMenu.xaml` 与 `FluentToolBar.xaml` 的模板触发器加 `DynamicResource` 令牌承担，深浅色切换由资源字典自身热换，没有任何需要接管的绘制回调，也没有 `Color` 类型跨框架的转换需求——留一个同名类只会得到无人调用的空壳。
 
 ---
 

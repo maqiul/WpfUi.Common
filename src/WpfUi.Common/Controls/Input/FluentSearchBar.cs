@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -60,7 +61,6 @@ namespace WpfUi.Common.Controls
         {
             ApplicationThemeManager.EnsureInstalled(this);
             Icon = new SymbolIcon(SymbolRegular.Search24);
-            PlaceholderText = "Search";
             _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _debounce.Tick += delegate
             {
@@ -80,15 +80,17 @@ namespace WpfUi.Common.Controls
         [Description("内容被清空时触发。")]
         public event EventHandler SearchCleared;
 
-        /// <summary>占位文字；文本为空时显示。</summary>
+        /// <summary>
+        /// 占位文字；文本为空时显示。默认随宿主 UI 文化取词：中文 <c>搜索</c>、其余 <c>Search</c>
+        /// （蓝本固定写 <c>Search</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [DefaultValue("Search")]
-        [Description("占位文字。")]
+        [Description("占位文字，默认随宿主 UI 文化取词（中文「搜索」/其余「Search」）。")]
         public static readonly DependencyProperty PlaceholderTextProperty = DependencyProperty.Register(
             "PlaceholderText",
             typeof(string),
             typeof(FluentSearchBar),
-            new PropertyMetadata("Search"));
+            new PropertyMetadata(UiText.Get("Search")));
 
         public string PlaceholderText
         {

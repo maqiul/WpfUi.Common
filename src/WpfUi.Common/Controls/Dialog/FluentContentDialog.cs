@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -103,14 +104,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(SecondaryButtonTextProperty, value); }
         }
 
-        /// <summary>关闭按钮文字，默认 Close。</summary>
+        /// <summary>
+        /// 关闭按钮文字。默认随宿主 UI 文化取词：中文 <c>关闭</c>、其余 <c>Close</c>（蓝本固定写 <c>Close</c>），
+        /// 取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [DefaultValue("Close")]
+        [Description("关闭按钮的文字，默认随宿主 UI 文化取词（中文「关闭」/其余「Close」）。")]
         public static readonly DependencyProperty CloseButtonTextProperty = DependencyProperty.Register(
             "CloseButtonText",
             typeof(string),
             typeof(FluentContentDialog),
-            new PropertyMetadata("Close", OnButtonTextChanged));
+            new PropertyMetadata(UiText.Get("Close"), OnButtonTextChanged));
 
         public string CloseButtonText
         {

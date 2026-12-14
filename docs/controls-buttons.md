@@ -130,8 +130,8 @@ private void OnPinChanged(object sender, RoutedEventArgs e)
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| OnContent | string | "On" | 勾选时轨道右侧显示的文字;空串时该段折叠 |
-| OffContent | string | "Off" | 未勾选时轨道右侧显示的文字;空串时该段折叠 |
+| OnContent | string | `UiText.Get("On")`：中文 `"开"`、其余 `"On"` | 勾选时轨道右侧显示的文字;空串时该段折叠。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」。 |
+| OffContent | string | `UiText.Get("Off")`：中文 `"关"`、其余 `"Off"` | 未勾选时轨道右侧显示的文字;空串时该段折叠。默认值同样按宿主 UI 文化取词。 |
 | Content | object | null | 轨道左侧的说明文字(继承自 `ContentControl`) |
 | IsChecked | bool? | false | 开关状态 |
 

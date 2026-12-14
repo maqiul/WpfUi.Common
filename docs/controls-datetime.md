@@ -101,7 +101,7 @@ private void OnCalendarDisplayMonthChanged(object sender, EventArgs e)
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | SelectedDate | DateTime? | null | 选中日期；null 时显示 `PlaceholderText`。代码赋值同样触发 `DateSelected`。标识符 `SelectedDateProperty`。 |
-| PlaceholderText | string | `"Pick a date"` | 未选日期时的占位文字，取 `TextPlaceholderBrush` 色。标识符 `PlaceholderTextProperty`。 |
+| PlaceholderText | string | `UiText.Get("PickDate")`：中文 `"选择日期"`、其余 `"Pick a date"` | 未选日期时的占位文字，取 `TextPlaceholderBrush` 色。标识符 `PlaceholderTextProperty`。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」。 |
 | DateFormat | string | `"d"` | 已选日期的显示格式（.NET 自定义/标准格式串），按当前区域渲染；null 时退回 `"d"`。标识符 `DateFormatProperty`。 |
 | IsDropDownOpen | bool | false | 只读，继承自 `FluentPickerBase`；浮层是否展开。 |
 

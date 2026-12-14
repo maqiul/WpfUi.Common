@@ -1,8 +1,10 @@
 using System;
 using System.Globalization;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using WpfUi.Common.Controls;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Demo46.Pages
@@ -10,7 +12,7 @@ namespace WpfUi.Common.Demo46.Pages
     /// <summary>
     /// 设置页（对应蓝本 SettingsPage）：外观深浅色开关与主窗口「深色模式」菜单双向同步、
     /// 系统入口（托盘注册 / 标题栏演示窗）、关于信息；
-    /// 库内特有的三态主题切换、强调色说明与 FluentWindow 窗口效果排在蓝本区块之后。
+    /// 库内特有的三态主题切换、强调色说明、FluentWindow 窗口效果与界面文案取词排在蓝本区块之后。
     /// </summary>
     public partial class ThemePage : FluentPage
     {
@@ -28,6 +30,7 @@ namespace WpfUi.Common.Demo46.Pages
             SyncToggleFromTheme();
             UpdateThemeEcho();
             UpdateAccentEcho();
+            UpdateCultureEcho();
         }
 
         // ------------------------------------------------------------ 一、外观
@@ -209,6 +212,89 @@ namespace WpfUi.Common.Demo46.Pages
             {
                 host.GotoPage(typeof(DateTimePage));
             }
+        }
+
+        // ------------------------------------------------------------ 库内特有：界面文案取词
+
+        /// <summary>把线程 UI 文化切到简体中文并刷新回显。</summary>
+        private void OnCultureChinese(object sender, RoutedEventArgs e)
+        {
+            ApplyUiCulture("zh-CN");
+        }
+
+        /// <summary>把线程 UI 文化切到英文并刷新回显。</summary>
+        private void OnCultureEnglish(object sender, RoutedEventArgs e)
+        {
+            ApplyUiCulture("en-US");
+        }
+
+        /// <summary>
+        /// 改线程的 UI 文化：取词表下一次取词就走新语言。已经定词的依赖属性默认值与库模板文案不受影响，
+        /// 这正是「运行期换语言要由宿主改写属性或重建控件」那条口径的来处，所以本演示不承诺界面全自动跟随。
+        /// </summary>
+        private void ApplyUiCulture(string name)
+        {
+            Thread.CurrentThread.CurrentUICulture = new CultureInfo(name);
+            UpdateCultureEcho();
+        }
+
+        /// <summary>宿主侧的运行期换语言：把取词结果直接写进属性，绕开「默认值在类型初始化定词」的限制。</summary>
+        private void OnApplyUiText(object sender, RoutedEventArgs e)
+        {
+            if (CultureCalendar == null)
+            {
+                return;
+            }
+
+            CultureCalendar.ConfirmText = UiText.Confirm;
+            CultureCalendar.CancelText = UiText.Cancel;
+            CultureToggle.OnContent = UiText.Get("On");
+            CultureToggle.OffContent = UiText.Get("Off");
+            CultureSearch.PlaceholderText = UiText.Get("Search");
+            CultureDatePicker.PlaceholderText = UiText.Get("PickDate");
+            UpdateCultureEcho();
+        }
+
+        /// <summary>
+        /// 不传标题调 <c>AddTab</c>：兜底名现场取词（见 <c>UiText.TabFallback</c>），
+        /// 因此切完文化再点，新页签标题立刻是另一种语言。
+        /// </summary>
+        private void OnAddCultureTab(object sender, RoutedEventArgs e)
+        {
+            if (CultureTabView == null)
+            {
+                return;
+            }
+
+            FluentTabViewItem added = CultureTabView.AddTab();
+            if (added != null)
+            {
+                added.Content = new FluentLabel
+                {
+                    Text = "标题来自 UiText.TabFallback：「" + added.Title + "」",
+                    UseSecondaryColor = true,
+                    Margin = new Thickness(12)
+                };
+            }
+
+            UpdateCultureEcho();
+        }
+
+        /// <summary>回显当前 UI 文化与几处取词入口的实时结果。</summary>
+        private void UpdateCultureEcho()
+        {
+            if (CultureEchoLabel == null)
+            {
+                return;
+            }
+
+            CultureEchoLabel.Text = "当前 UI 文化:" + CultureInfo.CurrentUICulture.Name
+                + " ｜ UiText.Confirm=" + UiText.Confirm
+                + " ｜ UiText.TabFallback(3)=" + UiText.TabFallback(3)
+                + " ｜ UiText.Get(\"Close\")=" + UiText.Get("Close")
+                + " ｜ UiText.Get(\"Search\")=" + UiText.Get("Search")
+                + " ｜ UiText.Get(\"On\")=" + UiText.Get("On")
+                + " ｜ UiText.Get(\"PickDate\")=" + UiText.Get("PickDate");
         }
     }
 }

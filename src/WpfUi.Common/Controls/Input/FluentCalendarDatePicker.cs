@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -56,14 +57,17 @@ namespace WpfUi.Common.Controls
             }
         }
 
-        /// <summary>未选日期时显示的占位文字。</summary>
+        /// <summary>
+        /// 未选日期时显示的占位文字。默认随宿主 UI 文化取词：中文 <c>选择日期</c>、其余 <c>Pick a date</c>
+        /// （蓝本固定写 <c>Pick a date</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [Description("未选日期时的占位文字。")]
+        [Description("未选日期时的占位文字，默认随宿主 UI 文化取词（中文「选择日期」/其余「Pick a date」）。")]
         public static readonly DependencyProperty PlaceholderTextProperty = DependencyProperty.Register(
             "PlaceholderText",
             typeof(string),
             typeof(FluentCalendarDatePicker),
-            new FrameworkPropertyMetadata("Pick a date", FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(UiText.Get("PickDate"), FrameworkPropertyMetadataOptions.AffectsRender));
 
         public string PlaceholderText
         {

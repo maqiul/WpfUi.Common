@@ -33,7 +33,23 @@ namespace WpfUi.Common.Markup
             { "GroupByCategory", new string[] { "按分类分组", "Group by category" } },
             { "ShowAlphabetically", new string[] { "按名称平铺", "Show alphabetically" } },
             { "ReloadValues", new string[] { "重新读取值", "Reload values" } },
-            { "NewTab", new string[] { "新建页签", "New tab" } }
+            { "NewTab", new string[] { "新建页签", "New tab" } },
+
+            // 以下按蓝本的英文原词命名（大小写不敏感），宿主也能直接用 Get("Yes") 取同一份措辞
+            { "OK", new string[] { "确定", "OK" } },
+            { "Yes", new string[] { "是", "Yes" } },
+            { "No", new string[] { "否", "No" } },
+            { "Retry", new string[] { "重试", "Retry" } },
+            { "Abort", new string[] { "中止", "Abort" } },
+            { "Ignore", new string[] { "忽略", "Ignore" } },
+            { "Close", new string[] { "关闭", "Close" } },
+            { "Loading", new string[] { "加载中...", "Loading..." } },
+            { "Search", new string[] { "搜索", "Search" } },
+            { "Available", new string[] { "可选项", "Available" } },
+            { "Selected", new string[] { "已选项", "Selected" } },
+            { "On", new string[] { "开", "On" } },
+            { "Off", new string[] { "关", "Off" } },
+            { "PickDate", new string[] { "选择日期", "Pick a date" } }
         };
 
         /// <summary>当前是否按简体中文取词。</summary>

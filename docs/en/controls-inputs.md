@@ -114,28 +114,57 @@ box.Clear();             // clear the password
 
 A masked input box with a Fluent shell, derived from FluentTextBox. WPF has no native MaskedTextBox like WinForms, so the mask is implemented by this control itself: each mask position is validated in turn, literals are filled in automatically, and backspace steps over literals. Suited to phone numbers, dates, postcodes and other input with fixed character positions and format.
 
-Supported mask characters: `0` required digit, `9` optional digit, `L` required letter, `?` optional letter, `A` required letter or digit, `a` optional letter or digit, `&` required non-whitespace, `C` optional any character, `<`/`>` switch subsequent characters to lower/upper case, `\` escapes the next character; any other character is shown as a literal. The blueprint's `ValidatingType` type checking was not ported; parse `Text` in the business layer instead.
+### Mask syntax
+
+| Syntax | Meaning |
+| --- | --- |
+| `0` | Required digit (0-9) |
+| `9` | Optional digit (a space is allowed) |
+| `#` | Optional digit that also accepts `+` / `-` |
+| `L` | Required letter |
+| `?` | Optional letter (a space is allowed) |
+| `A` | Required letter or digit |
+| `a` | Optional letter or digit (a space is allowed) |
+| `&` | Required non-whitespace character |
+| `C` | Optional character of any kind |
+| `<` / `>` | Convert the following positions to lower / upper case, letters inside literals included |
+| `\x` / `|x` | Escape: treat the next character as a literal (`\9`, `|0000`) |
+| `x{n}` | Repeat the previous position n times; `0{4}` is the same as `0000` |
+| anything else | Shown as a literal |
+
+Type checking is provided by `ValidatingType` + `Culture`, with the outcome raised through `TypeValidationCompleted` (same name as in the blueprint). Two deliberate differences from the blueprint: `Text` here is always the fixed-width "prompt characters + literals" form — the blueprint's `Text` changes length with `TextMaskFormat` — because only then does the caret map one-to-one onto mask positions; and the blueprint's `PasswordChar` / `UseSystemPasswordChar` rely on an echoing capability the native WPF text box does not have, so use `FluentPasswordBox` when you need a password echo.
 
 ### Properties
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | Mask | string | "" (null normalized to an empty string) | Mask definition, such as `000-0000`, `(000) 000-0000`, `>LLLL \9` |
-| PromptChar | char | '_' | Character shown in unfilled positions |
-| BeepOnError | bool | true | Whether a beep sounds when invalid input is rejected |
+| PromptChar | char | '_' | Character shown in unfilled positions; letters, digits, `+`/`-` and whitespace are not allowed (the same constraint the blueprint inherits) |
+| BeepOnError | bool | false | Whether a beep sounds when invalid input is rejected |
 | TextMaskFormat | MaskFormat | ExcludePrompt | How MaskedText is taken: whether prompt characters/literals are included (enum values ExcludePrompt, IncludePrompt, ExcludePromptAndLiterals, IncludePromptAndLiterals) |
+| CutCopyMaskFormat | MaskFormat | ExcludePromptAndLiterals | Format written to the clipboard on copy/cut; same name and default as the blueprint |
 | AsciiOnly | bool | false | Accept ASCII characters only |
+| SkipLiterals | bool | true | Whether input steps over literals automatically; when off, literals must be typed and a wrong one is rejected |
+| InsertKeyMode | MaskInsertKeyMode | Insert | `Insert` shifts the following content one position right (the last position is pushed out); `Overwrite` replaces the current position only |
+| ResetOnPrompt | bool | true | Typing the prompt character clears that mask position |
+| ResetOnSpace | bool | false | Whether typing a space at a position that does not accept spaces clears it |
+| AllowPromptAsInput | bool | true | Whether the prompt character is accepted as input; when off it is rejected as invalid |
+| RejectInputOnFirstFailure | bool | true | With multi-character input, stop the whole batch at the first invalid character; when off, skip the bad character and keep filling |
+| ValidatingType | Type | null | Type the completed value is validated against (numbers, dates, enums, Guid and anything with a TypeConverter) |
+| Culture | CultureInfo | null | Culture used by the type check; falls back to `CultureInfo.CurrentCulture` |
 | MaskCompleted | bool | — (computed property) | Whether every required position is filled |
 | MaskFull | bool | — (computed property) | Whether both required and optional positions are all filled |
 | MaskedText | string | — (computed property) | The masked content, formatted per the current TextMaskFormat |
 
-Inherits FluentTextBox's `PlaceholderText` / `Icon` / `CornerRadius` and every property of the native `TextBox`. Note that `Text` is always the fixed-width display of "prompt characters + literals"; read `MaskedText` for the business value.
+Inherits FluentTextBox's `PlaceholderText` / `Icon` / `CornerRadius` and every property of the native `TextBox`. Read `MaskedText` for the business value rather than `Text`.
 
 ### Events
 
 | Event | Signature | Description |
 | --- | --- | --- |
 | MaskInputRejected | EventHandler&lt;MaskInputRejectedEventArgs&gt; | Input was rejected at a given position; arguments carry `Position` (mask position index) and `RejectionHint` (MaskRejection: Success, InvalidCharacter, EndOfStringReached, DeadCharacter) |
+| MaskChanged | EventHandler | Raised after `Mask` changes; same name as in the blueprint |
+| TypeValidationCompleted | EventHandler&lt;TypeValidationEventArgs&gt; | Raised after each completed input and on focus loss when `ValidatingType` is set; arguments carry `IsValid`, `TypedObject`, `Text` and `ErrorMessage`, same name and fields as the blueprint |
 
 ### Methods
 
@@ -160,9 +189,24 @@ date.MaskInputRejected += delegate(object sender, MaskInputRejectedEventArgs e)
 string value = date.MaskedText;   // business value per TextMaskFormat
 ```
 
+```csharp
+// Type validation: once complete, the masked value is converted to DateTime using the given
+// culture; when it fails, read ErrorMessage
+FluentMaskedTextBox birthday = new FluentMaskedTextBox
+{
+    Mask = "00/00/0000",
+    ValidatingType = typeof(DateTime),
+    Culture = CultureInfo.InvariantCulture
+};
+birthday.TypeValidationCompleted += delegate(object sender, TypeValidationEventArgs e)
+{
+    hint.Text = e.IsValid ? "Valid date: " + ((DateTime)e.TypedObject).ToString("yyyy-MM-dd") : e.ErrorMessage;
+};
+```
+
 ## FluentRichTextBox
 
-A Fluent rich text box: the native `RichTextBox` engine in a Fluent rounded shell, the same 2px accent underline on focus, plus plain-text/RTF read-write and a "disable text selection" switch.
+A Fluent rich text box: the native `RichTextBox` engine in a Fluent rounded shell, the same 2px accent underline on focus, plus plain-text/RTF read-write, a "disable text selection" switch and automatic link detection.
 
 ### Properties
 
@@ -171,19 +215,24 @@ A Fluent rich text box: the native `RichTextBox` engine in a Fluent rounded shel
 | PlaceholderText | string | "" | Placeholder text; shown while the content is empty |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
 | IsTextSelectionEnabled | bool | true | Setting false blocks drag selection, double-click word selection, Shift extension and Ctrl+A, while caret placement and editing still work; independent of IsReadOnly |
+| DetectUrls | bool | false | Wraps `http/https/ftp://` schemes, `www.` hostnames and `mailto:` fragments found in the text as a `Hyperlink` (underline + accent colour + hand cursor); clicking it raises `LinkClicked`. Detection only changes document structure, so `Text` keeps every character; whitespace and CJK characters both end a link, and trailing punctuation such as `,.;:!?)]}` is handed back to the text. Turning the switch off only stops further detection and leaves the existing links in place, same as the `RichTextBox.DetectUrls` the blueprint forwards |
 | HasText | bool | false | Whether there is content now (read-only dependency property) |
 | Text | string | — (computed property) | Plain text content (rich formatting not included); assigning null is treated as an empty string; line breaks are normalized to `\n` |
 | Rtf | string | — (computed property) | RTF content; get exports the current document, set replaces it wholesale |
-| SelectedText | string | — (computed property) | Text of the current selection; assigning null is treated as an empty string |
-| SelectionStart | int | — (computed property) | Index of the selection start within `Text` (the caret itself when nothing is selected), corresponding to the blueprint name; assigning is equivalent to calling `Select` with the current `SelectionLength`, the two are interlinked |
-| SelectionLength | int | — (computed property) | Length of the selection (counted in `Text` characters, a paragraph separator counts as one character), corresponding to the blueprint name; assigning is equivalent to calling `Select` with the current `SelectionStart` |
+| SelectedText | string | — (computed property) | Text of the current selection; assigning null is treated as an empty string. After assigning, the selection collapses to zero width and the caret sits after the new content — natively WPF keeps what was just written selected, the blueprint does not |
+| SelectionStart | int | — (computed property) | Index of the selection start within `Text` (the caret itself when nothing is selected), corresponding to the blueprint name; assigning keeps the current `SelectionLength` but the part past the end of the text is clipped to it, the two are interlinked |
+| SelectionLength | int | — (computed property) | Length of the selection (counted in `Text` characters, a paragraph separator counts as one character), corresponding to the blueprint name; assigning starts at the current `SelectionStart` and is likewise clipped to the end of the text |
 | SelectedRtf | string | — (computed property) | RTF of the selection, corresponding to the blueprint name; only the selection is serialized and an empty selection returns an empty string. Assigning swaps the RTF into the selection and keeps the rest; assigning null or an empty string does nothing |
 
-Inherits every property of the native `RichTextBox`: `IsReadOnly`, `AcceptsTab`, `Document`, font and paragraph properties, and so on.
+Inherits every property of the native `RichTextBox`: `IsReadOnly`, `AcceptsTab`, `Document`, font and paragraph properties, and so on; the blueprint's `AppendText` / `SelectAll` / `MaxLength` / `Focus` come straight from the native base class, and blueprint `ReadOnly` is the native `IsReadOnly`. The blueprint's pass-throughs to the WinForms control — `WordWrap` (turning wrapping off means a fixed page width plus a horizontal scrollbar, which does not fit the FlowDocument layout model), `SelectionFontValue` / `SelectionColorValue` (they carry `System.Drawing` `Font` / `Color`) and `InnerRichTextBox` (this control is the editor itself, there is no inner control) — are **deliberately not ported**.
 
 ### Events
 
-No custom events; use the native `TextChanged`, `SelectionChanged`, and so on.
+| Event | Signature | Description |
+| --- | --- | --- |
+| LinkClicked | `EventHandler<LinkClickedEventArgs>` | Raised when a link detected by `DetectUrls` is clicked, corresponding to the blueprint event of the same name; the argument only carries `LinkText` (the text as recognized, so a `www.` entry keeps no scheme). Hit detection happens in the control itself during the tunneling phase of the mouse-down, because WPF's `Hyperlink` only answers the mouse in a read-only document and the inner `TextBoxView` swallows the bubbling mouse-down — so the event arrives in both editable and read-only states, and the mouse message is not consumed, the caret still lands where you clicked. This library does not open a browser for you: `Hyperlink.NavigateUri` already holds an absolute address and the host decides how to open it. A `Hyperlink` the host put in the document does not go through here — it keeps using its own `Click` |
+
+Other events are the native `TextChanged`, `SelectionChanged`, and so on.
 
 ### Methods
 
@@ -203,6 +252,15 @@ No custom events; use the native `TextChanged`, `SelectionChanged`, and so on.
 FluentRichTextBox editor = new FluentRichTextBox();
 editor.Rtf = savedRtf;                    // restore the rich text
 string plain = editor.Text;               // read the plain text
+```
+
+```csharp
+editor.DetectUrls = true;                 // turning it on re-scans the whole document
+editor.LinkClicked += delegate(object sender, LinkClickedEventArgs e)
+{
+    // like the blueprint: only raise the event, let the host open the browser
+    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.LinkText) { UseShellExecute = true });
+};
 ```
 
 ## FluentNumberBox
@@ -254,7 +312,7 @@ A search box: derived directly from the native `TextBox`, with a leading magnifi
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| PlaceholderText | string | "Search" | Placeholder text (the constructor sets the default wording to "Search" as well) |
+| PlaceholderText | string | `UiText.Get("Search")`: literal Chinese `"搜索"`, `"Search"` otherwise | Placeholder text (the default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md); the blueprint hardcodes "Search") |
 | Icon | IconElement | null (when not set in XAML the constructor injects the Search24 magnifier) | Leading icon |
 | CornerRadius | CornerRadius | ControlCornerRadius(4) | Shell corner radius |
 | ShowClearButton | bool | true | Whether the clear button on the right appears when there is content |

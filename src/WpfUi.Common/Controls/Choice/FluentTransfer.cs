@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -214,15 +215,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(TargetItemsProperty, value); }
         }
 
-        /// <summary>源列表标题，蓝本默认 <c>Available</c>；为空时不显示计数。</summary>
+        /// <summary>
+        /// 源列表标题。默认随宿主 UI 文化取词：中文 <c>可选项</c>、其余 <c>Available</c>（蓝本固定写 <c>Available</c>）；
+        /// 为空时不显示计数。取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [Description("源列表上方的标题。")]
-        [DefaultValue("Available")]
+        [Description("源列表上方的标题，默认随宿主 UI 文化取词（中文「可选项」/其余「Available」）。")]
         public static readonly DependencyProperty SourceTitleProperty = DependencyProperty.Register(
             "SourceTitle",
             typeof(string),
             typeof(FluentTransfer),
-            new PropertyMetadata("Available", OnTitlePropertyChanged));
+            new PropertyMetadata(UiText.Get("Available"), OnTitlePropertyChanged));
 
         /// <summary>源列表标题。</summary>
         public string SourceTitle
@@ -231,15 +234,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(SourceTitleProperty, value); }
         }
 
-        /// <summary>目标列表标题，蓝本默认 <c>Selected</c>。</summary>
+        /// <summary>
+        /// 目标列表标题。默认随宿主 UI 文化取词：中文 <c>已选项</c>、其余 <c>Selected</c>（蓝本固定写 <c>Selected</c>），
+        /// 取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [Description("目标列表上方的标题。")]
-        [DefaultValue("Selected")]
+        [Description("目标列表上方的标题，默认随宿主 UI 文化取词（中文「已选项」/其余「Selected」）。")]
         public static readonly DependencyProperty TargetTitleProperty = DependencyProperty.Register(
             "TargetTitle",
             typeof(string),
             typeof(FluentTransfer),
-            new PropertyMetadata("Selected", OnTitlePropertyChanged));
+            new PropertyMetadata(UiText.Get("Selected"), OnTitlePropertyChanged));
 
         /// <summary>目标列表标题。</summary>
         public string TargetTitle

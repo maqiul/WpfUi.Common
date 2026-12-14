@@ -138,6 +138,8 @@ Fluent 步骤条：编号圆标 + 连接线，每步带标题与可选说明行�
 | ShowDescriptions | bool | true | 是否绘制说明行；为 false 时即使 `Descriptions` 有内容也不画，横向默认高度也随之减少 16。 |
 | Count | int | —（只读） | 步骤数，按 `max(1, Steps.Count)` 计算，供外部做"下一步"边界判断。标注 `[Browsable(false)]`。 |
 
+步骤集合在蓝本里是 `FluentStepCollection`（`StringCollection` 子类，构造器 `internal`，靠宿主传入的重绘委托在 `Add` / `AddRange` / 索引赋值里回写控件），本库改用 `ObservableCollection<string>`：`CollectionChanged` 覆盖同样的「改了就重绘」契约，XAML 能逐项追加，宿主也能整体替换集合实例。
+
 公开常量：`MarkerSize` = 28（圆标直径）、`MarkerFontSize` = 11（勾形基准字号，实际取 0.75 倍）、`PreferredWidth` = 520、`PreferredHeight` = 92。
 
 `FluentStepStatus` 枚举（定义于 `WpfUi.Common.Controls`）：
@@ -667,7 +669,7 @@ Fluent 加载遮罩：整块盖住宿主窗口，中间是 48 像素进度环加
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| LoadingText | string | "Loading..." | 进度环下方居中的提示文字（`BodyLargeFontSize`）。 |
+| LoadingText | string | `UiText.Get("Loading")`：中文 `"加载中..."`、其余 `"Loading..."` | 进度环下方居中的提示文字（`BodyLargeFontSize`）。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」；静态 `Show(owner, text)` 传 null 仍是空串，不走取词。 |
 | IsShowing | bool | —（只读） | 是否已贴在宿主窗口上，即内部挂载器是否存活。标注 `[Browsable(false)]`。 |
 
 公开常量 `RingSize` = 48，模板中的 `FluentProgressRing` 用它作为 `Width` / `Height`。

@@ -130,8 +130,8 @@ A toggle switch: a 40×20 pill track plus a sliding knob, with the text to the r
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| OnContent | string | "On" | Text shown to the right of the track when checked; the segment collapses when empty |
-| OffContent | string | "Off" | Text shown to the right of the track when unchecked; the segment collapses when empty |
+| OnContent | string | `UiText.Get("On")`: literal Chinese `"开"`, `"On"` otherwise | Text shown to the right of the track when checked; the segment collapses when empty. The default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md). |
+| OffContent | string | `UiText.Get("Off")`: literal Chinese `"关"`, `"Off"` otherwise | Text shown to the right of the track when unchecked; the segment collapses when empty. Same culture-resolved default. |
 | Content | object | null | Label text to the left of the track (inherited from `ContentControl`) |
 | IsChecked | bool? | false | Switch state |
 

@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -30,14 +31,17 @@ namespace WpfUi.Common.Controls
             Focusable = false;
         }
 
-        /// <summary>提示文字。</summary>
+        /// <summary>
+        /// 提示文字。默认随宿主 UI 文化取词：中文 <c>加载中...</c>、其余 <c>Loading...</c>
+        /// （蓝本固定写 <c>Loading...</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [DefaultValue("Loading...")]
+        [Description("提示文字，默认随宿主 UI 文化取词（中文「加载中...」/其余「Loading...」）。")]
         public static readonly DependencyProperty LoadingTextProperty = DependencyProperty.Register(
             "LoadingText",
             typeof(string),
             typeof(FluentLoadingScreen),
-            new PropertyMetadata("Loading..."));
+            new PropertyMetadata(UiText.Get("Loading")));
 
         public string LoadingText
         {

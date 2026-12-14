@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -240,7 +241,8 @@ namespace WpfUi.Common.Controls
 
         /// <summary>
         /// 按钮文字提供方：返回显示文本，参数为内置英文标签与对应结果。
-        /// 置空则用英文标签（与 WinformUi 一致）。
+        /// 置空则按宿主 UI 文化取词（见 <see cref="UiText"/>）。
+        /// 传给委托的一律是英文原词，不受文化影响。
         /// </summary>
         [Browsable(false)]
         public ButtonContentProvider ButtonContent { get; set; }
@@ -297,9 +299,10 @@ namespace WpfUi.Common.Controls
 
         private FluentButton MakeButton(string text, FluentMessageBoxResult result, bool primary, bool cancel)
         {
+            // 委托拿到的始终是蓝本同字的英文标签；不给委托才按宿主文化取词
             var button = new FluentButton
             {
-                Content = ButtonContent == null ? text : ButtonContent(text, result),
+                Content = ButtonContent == null ? UiText.Get(text) : ButtonContent(text, result),
                 Width = FluentMessageBox.ButtonWidth,
                 Height = FluentMessageBox.ButtonHeight,
                 MinHeight = FluentMessageBox.ButtonHeight,

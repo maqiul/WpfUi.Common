@@ -74,7 +74,7 @@ The `Window` subclass hosted inside `FluentMessageBox` (`WindowStyle.None` + `Al
 | Buttons | FluentMessageBoxButtons | OK (dependency property metadata) | Button set; changes immediately rebuild the footer buttons. |
 | Severity | FluentMessageBoxIcon | None (dependency property metadata) | Severity icon; `Window.Icon` is already taken, so the info bar's naming is kept. |
 | Result | FluentMessageBoxResult | None | Read-only; the result of the user's click. |
-| ButtonContent | `FluentMessageBoxWindow.ButtonContentProvider` delegate | null | Button-caption provider, signature `string ButtonContentProvider(string defaultText, FluentMessageBoxResult result)`; leaving it null uses the built-in English captions (as in the blueprint). |
+| ButtonContent | `FluentMessageBoxWindow.ButtonContentProvider` delegate | null | Button-caption provider, signature `string ButtonContentProvider(string defaultText, FluentMessageBoxResult result)`; leaving it null resolves the captions through the host UI culture (literal Chinese `"确定 / 取消 / 是 / 否 / 重试 / 中止 / 忽略"` under a zh culture). The `defaultText` handed to the delegate is **always the English literal**, whatever the culture. |
 
 | Method | Signature | Description |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ FluentMessageBoxResult custom = dialog.ShowDialog(this);
 ### Notes
 
 - `Show` is a blocking modal call; the return value is the button the user clicked, and the internal window is already closed before it returns.
-- Button captions default to the English OK/Cancel/Yes/No/Retry/Abort/Ignore; for localization go through `FluentMessageBoxWindow.ButtonContent` or switch to `FluentContentDialog`.
+- Button captions default to the host UI culture (the blueprint literals OK/Cancel/Yes/No/Retry/Abort/Ignore are the `UiText` key names; see [Theming](theming.md)). Captions are resolved on every rebuild, so switching culture and changing `Buttons` or showing the box again yields the new wording. To take over the wording completely use `FluentMessageBoxWindow.ButtonContent`, whose argument is always the English literal.
 - On modal close, `Window.DialogResult` is written back per `FluentMessageBoxResult` (true for OK/Yes/Retry/Ignore, false for Cancel/No/Abort, null for None), but only when shown via `ShowDialog`, to avoid the exception WPF throws when assigning it non-modally.
 
 ## FluentContentDialog
@@ -132,7 +132,7 @@ Fluent content dialog: a `ContentControl` that presses a translucent smoke cover
 | Content | object | null | Content slot inherited from `ContentControl`, placed below the title; the content area has `MinHeight = 60` in the style. |
 | PrimaryButtonText | string | `""` (dependency property metadata) | Caption of the primary (accent) button; the button collapses entirely when empty. |
 | SecondaryButtonText | string | `""` (dependency property metadata) | Secondary button caption; collapses when empty. |
-| CloseButtonText | string | `"Close"` (dependency property metadata) | Close button caption; set to an empty string to hide it. |
+| CloseButtonText | string | `UiText.Get("Close")`: literal Chinese `"关闭"`, `"Close"` otherwise (dependency property metadata) | Close button caption; set to an empty string to hide it. The default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md). |
 | Result | FluentContentDialogResult | None | Read-only; the user's choice in the current display. |
 | IsOpen | bool | — | Read-only; whether it is currently showing (determined internally by whether the scrim host exists). |
 

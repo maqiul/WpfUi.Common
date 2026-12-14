@@ -138,6 +138,8 @@ Fluent step bar: numbered round markers plus connector lines, each step with a t
 | ShowDescriptions | bool | true | Whether to draw description lines; when false nothing is drawn even if `Descriptions` has content, and the default horizontal height shrinks by 16. |
 | Count | int | — (read-only) | Step count, computed as `max(1, Steps.Count)`, for external "next step" bounds checks. Marked `[Browsable(false)]`. |
 
+The blueprint keeps its step list in `FluentStepCollection` (a `StringCollection` subclass with an `internal` constructor that takes the owner's repaint callback and calls it from `Add` / `AddRange` / index assignment); this library uses `ObservableCollection<string>` instead: `CollectionChanged` covers the same "edit it and it repaints" contract, XAML can append entries one at a time, and a host can replace the whole collection instance.
+
 Public constants: `MarkerSize` = 28 (marker diameter), `MarkerFontSize` = 11 (base font size for the check glyph, actually used at 0.75×), `PreferredWidth` = 520, `PreferredHeight` = 92.
 
 `FluentStepStatus` enum (defined in `WpfUi.Common.Controls`):
@@ -667,7 +669,7 @@ Fluent loading overlay: covers the host window entirely; at its center sit a 48-
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| LoadingText | string | "Loading..." | Prompt text centered below the progress ring (`BodyLargeFontSize`). |
+| LoadingText | string | `UiText.Get("Loading")`: literal Chinese `"加载中..."`, `"Loading..."` otherwise | Prompt text centered below the progress ring (`BodyLargeFontSize`). The default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md). The static `Show(owner, text)` still turns null into an empty string and does not go through the table. |
 | IsShowing | bool | — (read-only) | Whether it is currently mounted on a host window, i.e. whether the internal mounter is alive. Marked `[Browsable(false)]`. |
 
 Public constant `RingSize` = 48; the `FluentProgressRing` in the template uses it as its `Width` / `Height`.

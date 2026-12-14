@@ -42,7 +42,7 @@
             <ui:FluentCard Padding="16" Margin="0,0,0,14">
                 <StackPanel>
                     <ui:FluentLabel Text="关于" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
-                    <ui:FluentLabel Text="WpfUi.Common 1.0.4 · .NET Framework 4.6 · WPF Fluent Design 控件库"
+                    <ui:FluentLabel Text="WpfUi.Common 1.0.5 · .NET Framework 4.6 · WPF Fluent Design 控件库"
                                     UseSecondaryColor="False" TextWrapping="Wrap" Margin="0,10,0,4" />
                     <ui:FluentLabel Text="本演示按控件种类分页，由库自身控件渲染（主题 / DPI 自适应）。"
                                     UseSecondaryColor="False" TextWrapping="Wrap" />
@@ -90,6 +90,45 @@
                     <ui:FluentLabel Text="实时切换 WindowBackdrop、CornerPreference 与 ExtendsContentIntoTitleBar。"
                                     UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,0,0,10" />
                     <ui:FluentButton Content="打开 Chrome 演示窗口" HorizontalAlignment="Left" Click="OnOpenChrome" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 七、界面文案取词：切线程 UI 文化后，取词表下一次调用就换另一套词。
+                 依赖属性默认值（日历的确认/取消）在类型初始化时定词、库模板文案在模板首次加载时定词，
+                 运行期换文化不会自己刷新，所以演示里显式改写属性；页签兜底名每次 AddTab 现取，立刻见效。 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="界面文案取词（UiText）" FontSize="14" FontWeight="Bold" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="库内界面文案按 Thread.CurrentThread.CurrentUICulture 取词：语系 zh 给简体中文，其余一律英文。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    <ui:FluentLabel Text="点「切到 en-US / zh-CN」只改文化，已经定词的默认值不动；要运行期换语言，就按「应用取词到控件」这样由宿主改写属性，或重建控件。"
+                                    UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <WrapPanel Margin="0,0,0,10">
+                        <ui:FluentButton Content="切到 zh-CN" Margin="0,0,8,6" Click="OnCultureChinese" />
+                        <ui:FluentButton Content="切到 en-US" Appearance="Info" Margin="0,0,8,6" Click="OnCultureEnglish" />
+                        <ui:FluentButton Content="应用取词到控件" Appearance="Primary" Margin="0,0,8,6" Click="OnApplyUiText" />
+                        <ui:FluentButton Content="新增一个页签" Margin="0,0,8,6" Click="OnAddCultureTab" />
+                    </WrapPanel>
+                    <ui:FluentLabel x:Name="CultureEchoLabel" Text="当前 UI 文化：加载中…" TextWrapping="Wrap" Margin="0,0,0,10" />
+                    <WrapPanel Margin="0,0,0,12">
+                        <ui:FluentToggleSwitch x:Name="CultureToggle" Content="开机启动" Margin="0,0,18,0" />
+                        <ui:FluentSearchBar x:Name="CultureSearch" Width="200" Margin="0,0,18,0" />
+                        <ui:FluentCalendarDatePicker x:Name="CultureDatePicker" Width="180" />
+                    </WrapPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <!-- 确认/取消一行在模板里跟表盘同列，ShowClock 必须开着才拿得到 -->
+                        <ui:FluentCalendarWithClock x:Name="CultureCalendar" Grid.Column="0" ShowClock="True" VerticalAlignment="Top" />
+                        <ui:FluentTabView x:Name="CultureTabView" Grid.Column="2" Height="170" VerticalAlignment="Top">
+                            <ui:FluentTabViewItem Title="写死标题的页签">
+                                <ui:FluentLabel Text="标题由 XAML 给定，与取词无关。" UseSecondaryColor="True" Margin="12" />
+                            </ui:FluentTabViewItem>
+                        </ui:FluentTabView>
+                    </Grid>
                 </StackPanel>
             </ui:FluentCard>
         </StackPanel>

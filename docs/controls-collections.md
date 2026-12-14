@@ -620,8 +620,8 @@ grid.SelectedNodeChanged += OnProcessSelected;
 | SourceItems | IList | `null`（getter 回落为内置空列表） | 源列条目（蓝本的 `Items`）；DP 标记 `BindsTwoWayByDefault`。赋 `IsReadOnly` 或定长集合时内部复制成可搬移的 `List<object>`，赋 null 回到内置列表。 |
 | Items | IList | 转发 `SourceItems` | 蓝本 `Items` 的同名别名：读写都直接转给 `SourceItems`（蓝本的 `Items` 就是待选项那一侧，已选侧仍叫原生名 `TargetItems`）。普通 CLR 属性、`[Browsable(false)]` 且对设计器隐藏，因此不参与数据绑定与 XAML 隐式集合，那两种场合请用 `SourceItems`。 |
 | TargetItems | IList | `null`（同上） | 目标列条目；行为与 `SourceItems` 相同。 |
-| SourceTitle | string | `"Available"` | 源列标题，绘制时自动追加 `" (数量)"`；为空串时整串为空（不显示计数）。 |
-| TargetTitle | string | `"Selected"` | 目标列标题，同样带计数后缀。 |
+| SourceTitle | string | `UiText.Get("Available")`：中文 `"可选项"`、其余 `"Available"` | 源列标题，绘制时自动追加 `" (数量)"`；为空串时整串为空（不显示计数）。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」。 |
+| TargetTitle | string | `UiText.Get("Selected")`：中文 `"已选项"`、其余 `"Selected"` | 目标列标题，同样带计数后缀。默认值同样按宿主 UI 文化取词。 |
 | CanMultipleSelect | bool | `true` | 两侧列表是否允许 Ctrl 多选；`true` 映射为 `SelectionMode.Extended`，`false` 为 `Single`。关闭后批量移动仍可用。 |
 | ShowAllButtons | bool | `true` | 是否显示两枚“全部移动”按钮；`false` 时对应按钮 `Visibility` 收起为 `Collapsed`。 |
 | SelectedSourceItems | IList | 只读快照 | 源列当前选中项，按列表顺序；无选择时为空集合。 |

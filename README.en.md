@@ -271,6 +271,28 @@ assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced c
 
 ## Version notes
 
+### 1.0.5
+
+- `FluentMaskedTextBox` now understands the blueprint's mask grammar: `#` is an optional digit position,
+  `{n}` repeats the previous atom, `|` escapes the rest, and the `<` / `>` case switches convert literal
+  segments too. New switches `SkipLiterals` / `InsertKeyMode` (the new `MaskInsertKeyMode` enum) /
+  `ResetOnPrompt` / `ResetOnSpace` / `AllowPromptAsInput` / `RejectInputOnFirstFailure` / `CutCopyMaskFormat` /
+  `ValidatingType` / `Culture`, plus the `MaskChanged` / `TypeValidationCompleted` events.
+- Three masking defaults changed on purpose: `BeepOnError` went from true to false, the new
+  `RejectInputOnFirstFailure` defaults to true, and `InsertKeyMode` defaults to Insert, so typing into a full
+  mask shifts characters to the right instead of rejecting them.
+- `FluentRichTextBox` gained `DetectUrls` and `LinkClicked`: a url becomes a real `Hyperlink`
+  (underline + accent colour + hand cursor) while the plain-text contract of `Text` stays byte for byte identical.
+- The word table grew from 12 keys to 26: message box buttons, the content dialog close button, the loading text,
+  both transfer titles, the toggle On / Off text and the search and date placeholders all resolve through the
+  host UI culture — **which supersedes the 1.0.4 note that message box captions deliberately stay out of the
+  table**. The `FluentMessageBox.ButtonContent` delegate still receives the English literals regardless of culture.
+- The four WinForms-only blueprint types (`FluentColorTable` / `FluentToolStripRenderer` / `FluentStepCollection` /
+  `FluentControlBase` with `FluentVisualState`) are documented where they belong, with the reason they were not
+  ported and the WPF construct that carries the same responsibility.
+- The smoke suite gained 6 checks, 164 in total, passing on every one of the seven target frameworks; the English
+  manual mirror still validates as structurally 1:1.
+
 ### 1.0.4
 
 - Library interface text is no longer hardcoded Chinese: the new `WpfUi.Common.Markup.UiText` table and the

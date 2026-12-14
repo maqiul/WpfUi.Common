@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using WpfUi.Common.Markup;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -174,14 +175,17 @@ namespace WpfUi.Common.Controls
             ApplicationThemeManager.EnsureInstalled(this);
         }
 
-        /// <summary>勾选时轨道右侧显示的文字，对应 WinformUi 的 OnContent。</summary>
+        /// <summary>
+        /// 勾选时轨道右侧显示的文字，对应 WinformUi 的 OnContent。
+        /// 默认随宿主 UI 文化取词：中文 <c>开</c>、其余 <c>On</c>（蓝本固定写 <c>On</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [DefaultValue("On")]
+        [Description("勾选时显示的文字，默认随宿主 UI 文化取词（中文「开」/其余「On」）。")]
         public static readonly DependencyProperty OnContentProperty = DependencyProperty.Register(
             "OnContent",
             typeof(string),
             typeof(FluentToggleSwitch),
-            new PropertyMetadata("On"));
+            new PropertyMetadata(UiText.Get("On")));
 
         public string OnContent
         {
@@ -189,14 +193,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(OnContentProperty, value); }
         }
 
-        /// <summary>未勾选时轨道右侧显示的文字，对应 WinformUi 的 OffContent。</summary>
+        /// <summary>
+        /// 未勾选时轨道右侧显示的文字，对应 WinformUi 的 OffContent。
+        /// 默认随宿主 UI 文化取词：中文 <c>关</c>、其余 <c>Off</c>（蓝本固定写 <c>Off</c>），取词时机见 <see cref="UiText"/>。
+        /// </summary>
         [Category("Fluent UI")]
-        [DefaultValue("Off")]
+        [Description("未勾选时显示的文字，默认随宿主 UI 文化取词（中文「关」/其余「Off」）。")]
         public static readonly DependencyProperty OffContentProperty = DependencyProperty.Register(
             "OffContent",
             typeof(string),
             typeof(FluentToggleSwitch),
-            new PropertyMetadata("Off"));
+            new PropertyMetadata(UiText.Get("Off")));
 
         public string OffContent
         {

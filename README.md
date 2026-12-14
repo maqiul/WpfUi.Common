@@ -267,6 +267,23 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 
 ## 版本说明
 
+### 1.0.5
+
+- `FluentMaskedTextBox` 补齐蓝本的掩码语法：`#` 是可空数字位、`{n}` 重复上一个原子、`|` 转义其余字符、
+  `<` / `>` 的大小写切换连字面量一起转；新增开关 `SkipLiterals` / `InsertKeyMode`（新枚举 `MaskInsertKeyMode`）/
+  `ResetOnPrompt` / `ResetOnSpace` / `AllowPromptAsInput` / `RejectInputOnFirstFailure` / `CutCopyMaskFormat` /
+  `ValidatingType` / `Culture`，事件 `MaskChanged` / `TypeValidationCompleted`。
+- 掩码有三处默认值有意变了：`BeepOnError` 由 true 改 false、新增的 `RejectInputOnFirstFailure` 默认 true、
+  `InsertKeyMode` 默认 Insert（打满后再插入是右移而不是拒收）。
+- `FluentRichTextBox` 新增 `DetectUrls` 与 `LinkClicked`：网址识别成真正的 `Hyperlink`
+  （下划线 + 强调色 + 手型光标），`Text` 的纯文本口径一字不动。
+- 取词表由 12 键扩到 26 键：消息框按钮、内容对话框关闭键、加载提示、穿梭框两侧标题、开关开 / 关、
+  搜索框与日期选取占位都随宿主 UI 文化定词——**1.0.4 那条「消息框按钮标题有意不进表」自此作废**。
+  `FluentMessageBox.ButtonContent` 委托收到的仍一律是英文原词，不受文化影响。
+- 蓝本四个 WinForms 专属类型（`FluentColorTable` / `FluentToolStripRenderer` / `FluentStepCollection` /
+  `FluentControlBase` 与 `FluentVisualState`）的不移植理由与 WPF 等价写法写进手册对应章节。
+- 冒烟自检新增 6 项共 164 项，七个目标框架逐个运行全绿；中英手册结构 1:1 校验通过。
+
 ### 1.0.4
 
 - 库内界面文案不再写死中文：新增 `WpfUi.Common.Markup.UiText` 取词表与 `{ui:UiText 键名}` 标记扩展，

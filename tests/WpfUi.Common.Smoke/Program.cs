@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
@@ -529,12 +529,13 @@ namespace WpfUi.Common.Smoke
                 Border track = (Border)toggle.Template.FindName("Track", toggle);
                 AreEqual(FluentToggleSwitch.TrackWidth, track.Width);
                 AreEqual(FluentToggleSwitch.TrackHeight, track.Height);
-                AreEqual("Off", (string)((TextBlock)toggle.Template.FindName("OffText", toggle)).Text);
+                AreEqual(UiText.Get("Off"), (string)((TextBlock)toggle.Template.FindName("OffText", toggle)).Text, "未勾选显默认关词");
                 True(((TextBlock)toggle.Template.FindName("OnText", toggle)).Visibility == Visibility.Collapsed, "off text visible");
                 AreEqual(ApplicationThemeManager.Palette.ControlAltFillSecondary, ColorOf(track.Background), "未勾选时轨道用次级替代填充");
 
                 toggle.IsChecked = true;
                 True(((TextBlock)toggle.Template.FindName("OnText", toggle)).Visibility == Visibility.Visible, "on text visible");
+                AreEqual(UiText.Get("On"), (string)((TextBlock)toggle.Template.FindName("OnText", toggle)).Text, "勾选后显默认开词");
                 AreEqual(ApplicationThemeManager.Palette.AccentFillDefault, ColorOf(track.Background));
                 Ellipse knob = (Ellipse)toggle.Template.FindName("Knob", toggle);
                 AreEqual(ApplicationThemeManager.Palette.TextOnAccentPrimary, ColorOf(knob.Fill), "勾选后旋钮换成反白文字色");
@@ -1052,13 +1053,130 @@ namespace WpfUi.Common.Smoke
                 };
                 box.Text = "a1";
                 AreEqual(0, rejected);
+
+                // 蓝本同款：RejectInputOnFirstFailure 默认 true，撞到非法字符整串不再往下走
+                AreEqual("__/____", box.Text);
+
+                box.RejectInputOnFirstFailure = false;
+                box.Text = "a1";
                 AreEqual("1_/____", box.Text);
+                box.RejectInputOnFirstFailure = true;
 
                 box.TextMaskFormat = MaskFormat.ExcludePromptAndLiterals;
                 AreEqual("1", box.MaskedText);
 
                 box.Clear();
                 AreEqual("00/0000".Length, box.Text.Length);
+            });
+
+            Check("掩码文本框：{n} 重复、| 转义、大小写开关与插入 / 改写落点", delegate
+            {
+                FluentMaskedTextBox rep = Host(new FluentMaskedTextBox { Mask = "0{4}", BeepOnError = false });
+                AreEqual("____", rep.Text, "0{4} 展开成四个必填数字位");
+                rep.Text = "1234";
+                AreEqual("1234", rep.Text, "重复位逐个填");
+                True(rep.MaskFull, "四位填满");
+
+                FluentMaskedTextBox esc = Host(new FluentMaskedTextBox { Mask = "|0C#", BeepOnError = false });
+                AreEqual("0__", esc.Text, "|0 是字面量 0，后面 C 与 # 两位");
+                esc.Text = "a-";
+                AreEqual("0a-", esc.Text, "# 位收下负号");
+
+                FluentMaskedTextBox up = Host(new FluentMaskedTextBox { Mask = ">L/x", BeepOnError = false });
+                AreEqual("_/X", up.Text, "大写开关连字面量字母一起转");
+                up.Text = "a";
+                AreEqual("A/X", up.Text, "输入的 a 被大写开关转成 A");
+
+                FluentMaskedTextBox ins = Host(new FluentMaskedTextBox { Mask = "000", BeepOnError = false });
+                ins.Text = "123";
+                ins.CaretIndex = 0;
+                ins.InsertKeyMode = MaskInsertKeyMode.Insert;
+                RaiseTextInput(ins, "9");
+                AreEqual("912", ins.Text, "插入模式把后面的内容后移，末位被挤掉");
+
+                ins.Text = "123";
+                ins.CaretIndex = 0;
+                ins.InsertKeyMode = MaskInsertKeyMode.Overwrite;
+                RaiseTextInput(ins, "9");
+                AreEqual("923", ins.Text, "改写模式只换当前位");
+
+                // SkipLiterals=false：字面量位得照着敲，敲错即拒绝
+                FluentMaskedTextBox lit = Host(new FluentMaskedTextBox { Mask = "A-0", BeepOnError = false });
+                AreEqual("_-_", lit.Text, "默认自动跳过字面量");
+                lit.SkipLiterals = false;
+                lit.CaretIndex = 0;
+                RaiseTextInput(lit, "z");
+                RaiseTextInput(lit, "-");
+                RaiseTextInput(lit, "5");
+                AreEqual("z-5", lit.Text, "关掉跳字面量后按顺序把字面量敲出来");
+                lit.CaretIndex = 0;
+                int litReject = -1;
+                lit.MaskInputRejected += delegate(object sender, MaskInputRejectedEventArgs e) { litReject = e.Position; };
+                RaiseTextInput(lit, "9");
+                AreEqual(1, litReject, "字面量位敲错停在原位");
+                AreEqual("z-5", lit.Text, "敲错不改动内容");
+            });
+
+            Check("掩码文本框：提示字符开关、类型校验与 MaskChanged", delegate
+            {
+                FluentMaskedTextBox pr = Host(new FluentMaskedTextBox { Mask = "00", BeepOnError = false });
+                pr.Text = "12";
+                pr.CaretIndex = 0;
+                RaiseTextInput(pr, "_");
+                AreEqual("_2", pr.Text, "ResetOnPrompt 默认开：敲提示字符清空原位");
+
+                pr.AllowPromptAsInput = false;
+                int prReject = -1;
+                pr.MaskInputRejected += delegate(object sender, MaskInputRejectedEventArgs e) { prReject = e.Position; };
+                pr.CaretIndex = 0;
+                RaiseTextInput(pr, "_");
+                AreEqual(0, prReject, "AllowPromptAsInput=false 时提示字符按非法拒绝");
+                AreEqual("_2", pr.Text, "被拒绝不动内容");
+
+                FluentMaskedTextBox sp = Host(new FluentMaskedTextBox { Mask = "00", BeepOnError = false });
+                sp.Text = "12";
+                sp.CaretIndex = 0;
+                RaiseTextInput(sp, " ");
+                AreEqual("12", sp.Text, "ResetOnSpace 默认关：空格被拒绝");
+                sp.ResetOnSpace = true;
+                sp.CaretIndex = 0;
+                RaiseTextInput(sp, " ");
+                AreEqual("_2", sp.Text, "ResetOnSpace 打开后空格等于清空");
+
+                FluentMaskedTextBox vt = Host(new FluentMaskedTextBox { Mask = "0000", BeepOnError = false });
+                int validations = 0;
+                bool lastValid = true;
+                object lastValue = null;
+                vt.TypeValidationCompleted += delegate(object sender, TypeValidationEventArgs e)
+                {
+                    validations++;
+                    lastValid = e.IsValid;
+                    lastValue = e.TypedObject;
+                };
+                vt.ValidatingType = typeof(int);
+                vt.Text = "12";
+                True(validations > 0 && !lastValid, "没填齐判不过");
+                vt.Text = "1234";
+                True(lastValid && lastValue is int && (int)lastValue == 1234, "填齐后按 ValidatingType 转成 int");
+
+                FluentMaskedTextBox dt = Host(new FluentMaskedTextBox
+                {
+                    Mask = "00/00/0000",
+                    BeepOnError = false,
+                    ValidatingType = typeof(DateTime),
+                    Culture = System.Globalization.CultureInfo.InvariantCulture
+                });
+                object dateValue = null;
+                dt.TypeValidationCompleted += delegate(object sender, TypeValidationEventArgs e) { dateValue = e.TypedObject; };
+                dt.Text = "12312024";
+                AreEqual("12/31/2024", dt.MaskedText, "默认口径保留分隔符，正好能按区域解析");
+                True(dateValue is DateTime && ((DateTime)dateValue).Year == 2024 && ((DateTime)dateValue).Month == 12, "按 Culture 把掩码值转成 DateTime");
+
+                int changed = 0;
+                FluentMaskedTextBox mc = Host(new FluentMaskedTextBox { BeepOnError = false });
+                mc.MaskChanged += delegate { changed++; };
+                mc.Mask = "00";
+                AreEqual(1, changed, "改掩码派发一次 MaskChanged");
             });
 
             Check("富文本框：纯文本与 RTF 往返、禁选开关", delegate
@@ -1085,6 +1203,84 @@ namespace WpfUi.Common.Smoke
                 AreEqual(true, box.IsTextSelectionEnabled);
                 box.IsTextSelectionEnabled = false;
                 True(!box.IsTextSelectionEnabled, "开关可关");
+            });
+
+            Check("富文本框：DetectUrls 识别链接与文本口径不变", delegate
+            {
+                FluentRichTextBox box = Host(new FluentRichTextBox());
+                box.Text = "官网 https://wpfui.dev/docs，旧的 www.example.com 与 mailto:hi@wpfui.dev 都能点";
+                AreEqual(0, RichLinks(box).Count, "开关关着时不识别");
+
+                box.DetectUrls = true;
+                List<Hyperlink> links = RichLinks(box);
+                AreEqual(3, links.Count, "开关一开就把整篇补识别");
+                AreEqual("https://wpfui.dev/docs", RichLinkText(links[0]), "中文逗号算链接边界，不吞后半个句子");
+                AreEqual("www.example.com", RichLinkText(links[1]), "链接文本保持原样");
+                AreEqual("http://www.example.com/", links[1].NavigateUri.AbsoluteUri, "www. 开头补上协议头（Uri 自带尾斜杠）");
+                AreEqual("mailto:hi@wpfui.dev", RichLinkText(links[2]), "mailto: 也识别");
+                AreEqual("官网 https://wpfui.dev/docs，旧的 www.example.com 与 mailto:hi@wpfui.dev 都能点", box.Text, "只改文档结构，纯文本一字不动");
+                True(links[0].TextDecorations.Count > 0, "链接带下划线");
+                AreEqual(Cursors.Hand, links[0].Cursor, "链接元素带手型光标");
+
+                box.CaretPosition = box.Document.ContentEnd;
+                int atEnd = box.SelectionStart;
+                box.SelectedText = " 收尾";
+                AreEqual(3, RichLinks(box).Count, "追加文本后不重复生成链接");
+                AreEqual(0, box.SelectionLength, "写入后选区收成零宽");
+                AreEqual(atEnd + 3, box.SelectionStart, "重排时光标跟着文本走");
+                True(box.Text.EndsWith("收尾", StringComparison.Ordinal), "追加的内容留在原位");
+            });
+
+            Check("富文本框：逐段续写的链接收敛、句末标点与宿主自带链接", delegate
+            {
+                FluentRichTextBox typed = Host(new FluentRichTextBox { DetectUrls = true });
+                typed.AppendText("看 https://a.b");
+                typed.AppendText("c 完");
+                List<Hyperlink> links = RichLinks(typed);
+                AreEqual(1, links.Count, "边输边识别也只留一条链接");
+                AreEqual("https://a.bc", RichLinkText(links[0]), "续写的字符并进同一条链接");
+                AreEqual("看 https://a.bc 完", typed.Text, "续写后的文本口径不变");
+
+                FluentRichTextBox edge = Host(new FluentRichTextBox { DetectUrls = true });
+                edge.Text = "文件名 abcwww.demo.cn 不算链接，句末 https://end. 的句号要摘掉";
+                List<Hyperlink> edges = RichLinks(edge);
+                AreEqual(1, edges.Count, "紧挨字母的 www. 不误判");
+                AreEqual("https://end", RichLinkText(edges[0]), "句末句号留在链接外");
+                True(edge.Text.EndsWith("的句号要摘掉", StringComparison.Ordinal), "摘掉的标点没被吃掉");
+
+                FluentRichTextBox mine = Host(new FluentRichTextBox { DetectUrls = true });
+                Paragraph paragraph = new Paragraph();
+                Hyperlink custom = new Hyperlink(new Run("自定义"));
+                custom.NavigateUri = new Uri("https://custom.dev");
+                paragraph.Inlines.Add(custom);
+                paragraph.Inlines.Add(new Run(" 之后 https://auto.dev"));
+                mine.Document.Blocks.Clear();
+                mine.Document.Blocks.Add(paragraph);
+                List<Hyperlink> both = RichLinks(mine);
+                AreEqual(2, both.Count, "两条链接都在");
+                True(ReferenceEquals(custom, both[0]) && custom.Tag == null, "宿主自己写的链接原样保留、不贴标记");
+                AreEqual("https://auto.dev", RichLinkText(both[1]), "它后面的正文照常识别");
+            });
+
+            Check("富文本框：SelectedText 写后选区收成零宽、SelectionStart 夹住残留长度", delegate
+            {
+                FluentRichTextBox box = Host(new FluentRichTextBox());
+                box.Text = "abcdef";
+                box.Select(2, 2);
+                AreEqual("cd", box.SelectedText, "按偏移取选区");
+
+                box.SelectedText = "XY";
+                AreEqual("abXYef", box.Text, "替换选区内容");
+                AreEqual(0, box.SelectionLength, "写入后选区收成零宽（WPF 原生会把新内容留着选中，蓝本不会）");
+                AreEqual(4, box.SelectionStart, "光标停在写入内容之后");
+
+                box.SelectionLength = 9;
+                AreEqual(2, box.SelectionLength, "长度超出文末时夹到文末");
+                AreEqual("ef", box.SelectedText, "夹完仍从光标处取");
+
+                box.SelectionStart = 1;
+                AreEqual(1, box.SelectionStart, "残留长度不再把整条赋值顶掉");
+                AreEqual("bX", box.SelectedText, "夹到剩余长度后照常选中");
             });
 
             Check("自动建议框：过滤、键盘高亮与回填", delegate
@@ -1619,40 +1815,62 @@ namespace WpfUi.Common.Smoke
 
             Check("消息框：按钮组合给出默认键并回写结果", delegate
             {
-                var dialog = new FluentMessageBoxWindow { Text = "只有正文" };
-                ShowOffscreen(dialog);
-                System.Collections.Generic.List<FluentButton> single = NamedButtons(dialog, "PART_Buttons");
-                AreEqual(1, single.Count, "默认只有一个确定键");
-                AreEqual("OK", single[0].Content, "内置标签与 WinformUi 一致");
-                True(single[0].IsDefault, "确定键吃回车");
-                AreEqual(FluentMessageBox.ButtonWidth, single[0].Width, "按钮宽 110");
-
-                dialog.Buttons = FluentMessageBoxButtons.AbortRetryIgnore;
-                dialog.UpdateLayout();
-                var texts = new System.Collections.Generic.List<string>();
-                foreach (FluentButton button in NamedButtons(dialog, "PART_Buttons"))
+                System.Globalization.CultureInfo original = System.Threading.Thread.CurrentThread.CurrentUICulture;
+                try
                 {
-                    texts.Add((string)button.Content);
+                    // 按钮在每次建键时取词（不是依赖属性默认值那种类型初始化定词），运行期换文化后重建即换词
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("zh-CN");
+                    var dialog = new FluentMessageBoxWindow { Text = "只有正文" };
+                    ShowOffscreen(dialog);
+                    System.Collections.Generic.List<FluentButton> single = NamedButtons(dialog, "PART_Buttons");
+                    AreEqual(1, single.Count, "默认只有一个确定键");
+                    AreEqual("确定", single[0].Content, "中文宿主下给中文词");
+                    True(single[0].IsDefault, "确定键吃回车");
+                    AreEqual(FluentMessageBox.ButtonWidth, single[0].Width, "按钮宽 110");
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
+                    dialog.Buttons = FluentMessageBoxButtons.AbortRetryIgnore;
+                    dialog.UpdateLayout();
+                    var texts = new System.Collections.Generic.List<string>();
+                    foreach (FluentButton button in NamedButtons(dialog, "PART_Buttons"))
+                    {
+                        texts.Add((string)button.Content);
+                    }
+
+                    AreEqual("Abort|Retry|Ignore", string.Join("|", texts), "英文宿主下按组合顺序给蓝本同字标签");
+                    True(NamedButtons(dialog, "PART_Buttons")[1].IsDefault, "重试是主键");
+
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("zh-CN");
+                    dialog.Buttons = FluentMessageBoxButtons.YesNoCancel;
+                    dialog.UpdateLayout();
+                    texts.Clear();
+                    foreach (FluentButton button in NamedButtons(dialog, "PART_Buttons"))
+                    {
+                        texts.Add((string)button.Content);
+                    }
+
+                    AreEqual("是|否|取消", string.Join("|", texts), "换回中文文化重建即换词");
+
+                    dialog.ButtonContent = delegate(string text, FluentMessageBoxResult result)
+                    {
+                        return result == FluentMessageBoxResult.OK ? "确定" : text;
+                    };
+                    dialog.Buttons = FluentMessageBoxButtons.OKCancel;
+                    dialog.UpdateLayout();
+                    System.Collections.Generic.List<FluentButton> localized = NamedButtons(dialog, "PART_Buttons");
+                    AreEqual("确定", localized[0].Content, "提供方改写主键文案");
+                    AreEqual("Cancel", localized[1].Content, "提供方拿到的始终是英文原词，未改写就保留英文标签");
+                    True(localized[1].IsCancel, "取消键吃 Esc");
+
+                    localized[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    PumpDispatcher(80);
+                    AreEqual(FluentMessageBoxResult.OK, dialog.Result, "点击即落结果");
+                    AreEqual(false, dialog.IsVisible, "点完自动关窗");
                 }
-
-                AreEqual("Abort|Retry|Ignore", string.Join("|", texts), "按组合顺序建键");
-                True(NamedButtons(dialog, "PART_Buttons")[1].IsDefault, "重试是主键");
-
-                dialog.ButtonContent = delegate(string text, FluentMessageBoxResult result)
+                finally
                 {
-                    return result == FluentMessageBoxResult.OK ? "确定" : text;
-                };
-                dialog.Buttons = FluentMessageBoxButtons.OKCancel;
-                dialog.UpdateLayout();
-                System.Collections.Generic.List<FluentButton> localized = NamedButtons(dialog, "PART_Buttons");
-                AreEqual("确定", localized[0].Content, "提供方改写主键文案");
-                AreEqual("Cancel", localized[1].Content, "未改写的保留默认标签");
-                True(localized[1].IsCancel, "取消键吃 Esc");
-
-                localized[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-                PumpDispatcher(80);
-                AreEqual(FluentMessageBoxResult.OK, dialog.Result, "点击即落结果");
-                AreEqual(false, dialog.IsVisible, "点完自动关窗");
+                    System.Threading.Thread.CurrentThread.CurrentUICulture = original;
+                }
             });
 
             Check("消息框：图标决定字形与取色，空标题收起头部", delegate
@@ -2532,7 +2750,7 @@ namespace WpfUi.Common.Smoke
                 };
                 search.SearchCleared += delegate { cleared++; };
 
-                AreEqual("Search", search.PlaceholderText, "默认占位文字");
+                AreEqual(UiText.Get("Search"), search.PlaceholderText, "默认占位文字随宿主 UI 文化取词");
                 True(search.Icon is SymbolIcon, "默认前导图标是符号图标");
                 AreEqual(FluentSearchMode.EnterKey, search.SearchMode);
                 AreEqual(300, search.SuggestDelay, "默认建议停顿 300ms");
@@ -3842,7 +4060,7 @@ namespace WpfUi.Common.Smoke
                 transfer.SourceItems = new List<string>(new string[] { "甲", "乙", "丙", "丁" });
                 transfer.TargetItems = new List<string>();
                 AreEqual(true, transfer.CanMultipleSelect, "默许多选");
-                AreEqual("Available", transfer.SourceTitle, "源侧标题取蓝本默认");
+                AreEqual(UiText.Get("Available"), transfer.SourceTitle, "源侧标题按宿主 UI 文化取词（蓝本原词 Available）");
                 FluentListBox sourceList = (FluentListBox)PrivateField(transfer, "_sourceList");
                 sourceList.SelectedItems.Add("甲");
                 sourceList.SelectedItems.Add("丙");
@@ -4770,6 +4988,8 @@ namespace WpfUi.Common.Smoke
                     AreEqual("确定", UiText.Confirm, "中文确认词");
                     AreEqual("取消", UiText.Cancel, "中文取消词");
                     AreEqual("页签 3", UiText.TabFallback(3), "中文兜底页签名");
+                    AreEqual("确定|是|否|重试|中止|忽略", UiText.Get("OK") + "|" + UiText.Get("Yes") + "|" + UiText.Get("No") + "|" + UiText.Get("Retry") + "|" + UiText.Get("Abort") + "|" + UiText.Get("Ignore"), "中文按钮词");
+                    AreEqual("关闭|加载中...|搜索|可选项|已选项|开|关|选择日期", UiText.Get("Close") + "|" + UiText.Get("Loading") + "|" + UiText.Get("Search") + "|" + UiText.Get("Available") + "|" + UiText.Get("Selected") + "|" + UiText.Get("On") + "|" + UiText.Get("Off") + "|" + UiText.Get("PickDate"), "中文标题与占位词");
 
                     System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
                     True(!UiText.PreferChinese, "en-US 走英文取词");
@@ -4778,6 +4998,8 @@ namespace WpfUi.Common.Smoke
                     AreEqual("Tab 3", UiText.TabFallback(3), "英文兜底页签名");
                     AreEqual("Next page", UiText.Get("NextPage"), "只给模板用的键也走同一张表");
                     AreEqual("Next page", UiText.Get("nextpage"), "键名大小写不敏感");
+                    AreEqual("OK|Yes|No|Retry|Abort|Ignore", UiText.Get("OK") + "|" + UiText.Get("Yes") + "|" + UiText.Get("No") + "|" + UiText.Get("Retry") + "|" + UiText.Get("Abort") + "|" + UiText.Get("Ignore"), "英文按钮词与蓝本同字面");
+                    AreEqual("Close|Loading...|Search|Available|Selected|On|Off|Pick a date", UiText.Get("Close") + "|" + UiText.Get("Loading") + "|" + UiText.Get("Search") + "|" + UiText.Get("Available") + "|" + UiText.Get("Selected") + "|" + UiText.Get("On") + "|" + UiText.Get("Off") + "|" + UiText.Get("PickDate"), "英文标题与占位词与蓝本同字面");
                     AreEqual("NotInTable", UiText.Get("NotInTable"), "表外键原样返回，不在模板实例化途中抛");
                     AreEqual(string.Empty, UiText.Get(null), "null 键给空串");
 
@@ -4798,7 +5020,7 @@ namespace WpfUi.Common.Smoke
                         slot++;
                     }
 
-                    True(slot >= 12, "表里 12 个键全覆盖");
+                    True(slot >= 26, "表里 26 个键全覆盖");
                 }
                 finally
                 {
@@ -4853,6 +5075,24 @@ namespace WpfUi.Common.Smoke
                 }
             });
 
+            Check("界面文案：对话框与选择控件的默认文字也走取词表", delegate
+            {
+                // 这八处原本是写死的英文原词，现在按宿主 UI 文化取词；
+                // 默认值同样在类型初始化时定，基准取进程启动时的文化
+                System.Threading.Thread.CurrentThread.CurrentUICulture = InitialUiCulture;
+                AreEqual(UiText.Get("Close"), new FluentContentDialog().CloseButtonText, "内容对话框关闭键默认取词");
+                AreEqual(UiText.Get("Loading"), new FluentLoadingScreen().LoadingText, "加载遮罩提示默认取词");
+                AreEqual(UiText.Get("Search"), new FluentSearchBar().PlaceholderText, "搜索框占位默认取词");
+                AreEqual(UiText.Get("PickDate"), new FluentCalendarDatePicker().PlaceholderText, "日期选取器占位默认取词");
+
+                var transfer = new FluentTransfer();
+                AreEqual(UiText.Get("Available"), transfer.SourceTitle, "穿梭框源侧标题默认取词");
+                AreEqual(UiText.Get("Selected"), transfer.TargetTitle, "穿梭框目标侧标题默认取词");
+
+                var toggle = new FluentToggleSwitch();
+                AreEqual(UiText.Get("On"), toggle.OnContent, "开关勾选文字默认取词");
+                AreEqual(UiText.Get("Off"), toggle.OffContent, "开关未勾选文字默认取词");
+            });
 
 
             Console.WriteLine();
@@ -5768,9 +6008,23 @@ namespace WpfUi.Common.Smoke
             return args.Handled;
         }
 
-        /// <summary>向控件直接抛一次滚轮事件（正值向上）。</summary>
-        private static void RaiseWheel(UIElement target, int delta)
+        /// <summary>
+        /// 模拟一次输入法上屏（TextInput 事件），用来驱动依赖光标位置的逐位输入逻辑。
+        /// 走的是键盘的文本输入通道，和 RaiseKey 投递的按键事件不是一回事。
+        /// </summary>
+        private static void RaiseTextInput(UIElement target, string text)
         {
+            var composition = new TextComposition(InputManager.Current, (IInputElement)target, text);
+            var args = new TextCompositionEventArgs(Keyboard.PrimaryDevice, composition)
+            {
+                RoutedEvent = UIElement.PreviewTextInputEvent,
+                Source = target
+            };
+            target.RaiseEvent(args);
+        }
+
+        /// <summary>向控件直接抛一次滚轮事件（正值向上）。</summary>
+        private static void RaiseWheel(UIElement target, int delta)        {
             var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta)
             {
                 RoutedEvent = UIElement.MouseWheelEvent,
@@ -6072,6 +6326,40 @@ namespace WpfUi.Common.Smoke
         private static bool NearColor(Color a, Color b)
         {
             return Math.Abs(a.R - b.R) <= 10 && Math.Abs(a.G - b.G) <= 10 && Math.Abs(a.B - b.B) <= 10;
+        }
+
+        /// <summary>按文档顺序摊平富文本框里的全部链接（含宿主自己写的）。</summary>
+        private static List<Hyperlink> RichLinks(FluentRichTextBox box)
+        {
+            var hits = new List<Hyperlink>();
+            CollectRichLinks(box.Document, hits);
+            return hits;
+        }
+
+        private static void CollectRichLinks(DependencyObject root, List<Hyperlink> hits)
+        {
+            foreach (object raw in LogicalTreeHelper.GetChildren(root))
+            {
+                // 逻辑子节点里混得进 Run 的纯文本字符串，只能先当 object 再筛
+                DependencyObject child = raw as DependencyObject;
+                if (child == null)
+                {
+                    continue;
+                }
+
+                Hyperlink link = child as Hyperlink;
+                if (link != null)
+                {
+                    hits.Add(link);
+                }
+
+                CollectRichLinks(child, hits);
+            }
+        }
+
+        private static string RichLinkText(Hyperlink link)
+        {
+            return new TextRange(link.ContentStart, link.ContentEnd).Text;
         }
 
         private static void Check(string name, Action body)

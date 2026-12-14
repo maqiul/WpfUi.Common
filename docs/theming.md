@@ -421,6 +421,22 @@ XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-co
 | `ShowAlphabetically` | 按名称平铺 | Show alphabetically | `FluentPropertyGrid` 工具栏 `PART_AlphabeticalButton` |
 | `ReloadValues` | 重新读取值 | Reload values | `FluentPropertyGrid` 工具栏 `PART_ReloadButton` |
 | `NewTab` | 新建页签 | New tab | `FluentTabView` 的 `PART_AddButton` |
+| `OK` | 确定 | OK | `FluentMessageBox` 的 OK 键标签（与 `Confirm` 同词，键名按蓝本原词） |
+| `Yes` | 是 | Yes | `FluentMessageBox` 的 Yes 键标签 |
+| `No` | 否 | No | `FluentMessageBox` 的 No 键标签 |
+| `Retry` | 重试 | Retry | `FluentMessageBox` 的 Retry 键标签 |
+| `Abort` | 中止 | Abort | `FluentMessageBox` 的 Abort 键标签 |
+| `Ignore` | 忽略 | Ignore | `FluentMessageBox` 的 Ignore 键标签 |
+| `Close` | 关闭 | Close | `FluentContentDialog.CloseButtonText` 的默认值 |
+| `Loading` | 加载中... | Loading... | `FluentLoadingScreen.LoadingText` 的默认值 |
+| `Search` | 搜索 | Search | `FluentSearchBar.PlaceholderText` 的默认值 |
+| `Available` | 可选项 | Available | `FluentTransfer.SourceTitle` 的默认值 |
+| `Selected` | 已选项 | Selected | `FluentTransfer.TargetTitle` 的默认值 |
+| `On` | 开 | On | `FluentToggleSwitch.OnContent` 的默认值 |
+| `Off` | 关 | Off | `FluentToggleSwitch.OffContent` 的默认值 |
+| `PickDate` | 选择日期 | Pick a date | `FluentCalendarDatePicker.PlaceholderText` 的默认值 |
+
+后十四个键的键名就是蓝本的英文原词（大小写不敏感），`UiText.Get("Yes")` 之类的调用也能直接复用同一份措辞。
 
 ### 取词时机
 
@@ -438,8 +454,11 @@ XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-co
 System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
 ```
 
-措辞不合口味就直接改属性（`ConfirmText`、`ToolTip`），或按 `FluentMessageBox.ButtonContent` 自己改写文案。
-`FluentMessageBox` 的按钮标题（`OK` / `Cancel` / `Yes` / `No` / `Retry` / `Abort` / `Ignore`）与蓝本同字面，**不进这张表**；
+措辞不合口味就直接改属性（`ConfirmText`、`ToolTip`、`CloseButtonText`），或按 `FluentMessageBox.ButtonContent` 自己改写文案。
+`FluentMessageBox` 的按钮标题（`OK` / `Cancel` / `Yes` / `No` / `Retry` / `Abort` / `Ignore`）也进了这张表，键名即蓝本原词：
+不给 `ButtonContent` 时按宿主文化给词（中文下是「确定 / 取消 / 是 / 否 / 重试 / 中止 / 忽略」），
+而委托参数**永远是英文原词**，不受文化影响，宿主按英文标签改写即可跨语言稳定工作。
+消息框的按钮在每次重建时取词（改 `Buttons` 或重新弹一次即换词），不受「类型初始化定词」那条限制。
 蓝本 `FluentCalendarWithClock` 的确认/取消按钮也是 `OK` / `Cancel`，英文宿主下本库与之同词。
 
 ## 度量与排印
@@ -649,6 +668,20 @@ public class MyGauge : Control
     }
 }
 ```
+
+### 蓝本的 FluentControlBase 与 FluentVisualState
+
+蓝本的 `FluentControlBase`（继承 `Control` 的自绘基类）与 `FluentVisualState` 枚举（`Normal` / `Hover` / `Pressed` / `Disabled`）本库没有同名类，属**刻意不移植**：WinForms 的 `Control` 是一块画布，主题、状态、DPI、双缓冲全得自己维护；WPF 的 `Control` 只是模板的宿主，照搬只会得到一层转发代码。
+
+| 蓝本职责 | 蓝本做法 | 本库对应 |
+| --- | --- | --- |
+| 主题跟随 | 构造期建 `ThemeSubscription`，回调里 `Invalidate()` | `ApplicationThemeManager.EnsureInstalled(this)` 加样式里的 `DynamicResource` 令牌；只有 `OnRender` 自绘才需要自己订阅 `ThemeChanged`（见上文示例） |
+| 状态跟踪 | `OnMouseEnter` / `Leave` / `Down` / `Up` 维护 `IsHovered` / `IsPressed`，再汇总成 `VisualState` 枚举供绘制分支取色 | 模板触发器直接读 `IsMouseOver` / `IsPressed` / `IsEnabled`；自绘控件也在 `OnRender` 里读同样三个属性，不必先归一成一个枚举 |
+| DPI 缩放 | `Scale(int)` / `ScaleF(float)` 把 96 DPI 设计值乘上控件的运行时 DPI | WPF 全程使用设备无关单位，布局与绘制自动随 DPI 缩放，无需手工换算 |
+| 背景与闪烁 | `SetStyle(UserPaint \| OptimizedDoubleBuffer \| ResizeRedraw \| SupportsTransparentBackColor, true)`，`OnPaintBackground` 转调 `ControlHelper.PaintFullBackground` | 由可视化树与合成器承担：透明与圆角交给 `Border` 和模板，双缓冲不必声明 |
+| 默认字体 | 构造里 `Font = FluentTypography.Body` | 隐式样式的 `FontFamily = UiTextFontFamily` / `FontSize = BodyFontSize` |
+
+库内自绘控件（`FluentStepBar`、`FluentArc`、`FluentChatBubble` 等）因此直接继承 `Control` 并在 `OnRender` 里取调色板，公共部分抽成 `FluentPainting` / `FluentTypography` 这类静态辅助而非基类。
 
 ### 浮层表面的硬性约束
 

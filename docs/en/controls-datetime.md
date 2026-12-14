@@ -101,7 +101,7 @@ Date picker (matching the blueprint `FluentCalendarDatePicker`): a custom-drawn 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | SelectedDate | DateTime? | null | The selected date; `PlaceholderText` is shown when null. Assignment in code also raises `DateSelected`. Identifier `SelectedDateProperty`. |
-| PlaceholderText | string | `"Pick a date"` | Placeholder shown while nothing is selected, drawn with `TextPlaceholderBrush`. Identifier `PlaceholderTextProperty`. |
+| PlaceholderText | string | `UiText.Get("PickDate")`: literal Chinese `"选择日期"`, `"Pick a date"` otherwise | Placeholder shown while nothing is selected, drawn with `TextPlaceholderBrush`. Identifier `PlaceholderTextProperty`. The default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md). |
 | DateFormat | string | `"d"` | Display format for the selected date (.NET custom/standard format string), rendered with the current culture; falls back to `"d"` when null. Identifier `DateFormatProperty`. |
 | IsDropDownOpen | bool | false | Read-only, inherited from `FluentPickerBase`; whether the popup is open. |
 
@@ -253,6 +253,8 @@ Combined date and time picker (matching the blueprint `FluentCalendarWithClock`)
 | ShowClock | bool | true | Whether the right column (dial + hour/minute fields) is shown; turning it off leaves only the month calendar and the column gap also collapses to 0. |
 | ShowConfirmButtons | bool | true | Whether the confirm / cancel button row is shown. |
 | SelectTimeOnConfirm | bool | true | Whether the dial hands point at the selected time. true → the inner `FluentClock.UseSystemTime = false`; false → the dial falls back to the system clock, display only, with no write-back to `SelectedDateTime`. |
+| ConfirmText | string | `UiText.Confirm`: literal Chinese `"确定"`, `"OK"` otherwise | Confirm button text, written into the template part `PART_Confirm`. The default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md). |
+| CancelText | string | `UiText.Cancel`: literal Chinese `"取消"`, `"Cancel"` otherwise | Cancel button text, written into the template part `PART_Cancel`. Same culture-resolved default. |
 | ActiveField | int | 0 | The currently highlighted field: 0 none, 1 hour, 2 minute (the blueprint's `_activeField`). Clicking a field, clicking an arrow or using the mouse wheel all set it, and style triggers draw the accent-colored border from it. |
 | VisibleMonth | DateTime | `DateTime.Today` (the constructor writes the first day of the current month) | Read-only dependency property (`VisibleMonthPropertyKey`), the month currently displayed; hidden from the property grid. |
 | HourText | string | `"00"` | Read-only, the zero-padded two-digit display text of the hour field (invariant culture). |

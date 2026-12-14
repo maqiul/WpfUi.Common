@@ -154,7 +154,7 @@
                             <ui:FluentLabel Text="开关" Margin="0,0,0,8" />
                             <ui:FluentToggleSwitch Margin="0,0,0,4" />
                             <ui:FluentToggleSwitch Margin="0,0,0,4" IsChecked="True" />
-                            <ui:FluentToggleSwitch Margin="0,0,0,4" OnContent="开" OffContent="关" IsChecked="True" />
+                            <ui:FluentToggleSwitch Margin="0,0,0,4" OnContent="已启用" OffContent="已停用" IsChecked="True" />
                             <ui:FluentToggleSwitch Content="带说明" IsChecked="True" OnContent="" OffContent="" />
                             <ui:FluentToggleSwitch Margin="0,4,0,0" IsEnabled="False" />
                         </StackPanel>
@@ -212,6 +212,12 @@
                                                     Mask="(000) 000-0000"
                                                     BeepOnError="False"
                                                     TextMaskFormat="ExcludePromptAndLiterals" />
+                            <ui:FluentMaskedTextBox x:Name="DateBox"
+                                                    Width="130"
+                                                    Margin="0,0,12,0"
+                                                    Icon="Calendar24"
+                                                    Mask="0{2}/0{2}/0{4}"
+                                                    BeepOnError="False" />
                             <ui:FluentAutoSuggestBox x:Name="FruitBox"
                                                      Width="200"
                                                      Margin="0,0,12,0"
@@ -227,11 +233,14 @@
                             <ui:FluentRichTextBox x:Name="NoteBox"
                                                   Width="280"
                                                   Height="80"
+                                                  DetectUrls="True"
                                                   PlaceholderText="支持加粗、列表的富文本区域" />
                         </WrapPanel>
                         <ui:FluentLabel x:Name="MaskHint" Text="掩码取值：（还没填写）" Margin="0,8,0,0" />
+                        <ui:FluentLabel x:Name="MaskValidateHint" Text="日期框用 0{2}/0{2}/0{4} 掩码，填齐后按 ValidatingType 校验成 DateTime" Margin="0,2,0,0" />
                         <ui:FluentLabel x:Name="SuggestHint" Text="还没选中候选项" Margin="0,2,0,0" />
                         <ui:FluentLabel x:Name="SearchHint" Text="搜索框走建议模式：停手 300 毫秒后自动发一次" Margin="0,2,0,0" />
+                        <ui:FluentLabel x:Name="RichLinkHint" Text="富文本框开了 DetectUrls：网址会自动变成链接，点一下试试" Margin="0,2,0,0" />
                     </StackPanel>
                 </ui:FluentCard>
 
@@ -1011,7 +1020,7 @@
                             <ui:FluentShield Margin="0,0,8,8"
                                              Appearance="Primary"
                                              Subject="version"
-                                             Status="1.0.4" />
+                                             Status="1.0.5" />
                             <ui:FluentShield Margin="0,0,8,8"
                                              Appearance="Dark"
                                              Icon="AppsList24"

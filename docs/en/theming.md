@@ -401,6 +401,9 @@ The library ships no satellite assemblies and exposes no switch to force a langu
 | `PreferChinese` | `bool` | Whether the Chinese column is in effect. Looks only at whether `TwoLetterISOLanguageName` is `zh`, so `zh-CN` / `zh-TW` / `zh-Hans` all land on Simplified Chinese. |
 | `Get(string key)` | `string` | Reads one entry. Key lookup ignores case; a key absent from the table is returned verbatim (better to show a misspelled key in the UI than to throw while a template loads); null yields an empty string. |
 | `Format(string key, params object[] args)` | `string` | Reads an entry containing `{0}` and formats it with `CurrentUICulture`. |
+| `Confirm` | `string` | literal Chinese `确定` / `OK`, equivalent to `Get("Confirm")`. |
+| `Cancel` | `string` | literal Chinese `取消` / `Cancel`. |
+| `TabFallback(int index)` | `string` | literal Chinese `页签 3` / `Tab 3`. |
 | `Keys` | `IEnumerable&lt;string&gt;` | Every key in the table. |
 
 ### Keys and where they are used
@@ -409,6 +412,35 @@ In XAML write `{ui:UiText key}`, where `ui` is the namespace `http://schemas.wpf
 
 | Key | Chinese | English | Used by |
 | --- | --- | --- | --- |
+| `Confirm` | 确定 | OK | The `FluentCalendarWithClock.ConfirmText` default, and the content of `PART_Confirm` in the template | <!--lang-->
+| `Cancel` | 取消 | Cancel | The `FluentCalendarWithClock.CancelText` default, and the content of `PART_Cancel` in the template | <!--lang-->
+| `TabFallback` | 页签 {0} | Tab {0} | The tab title `FluentTabView.AddTab` falls back to when no title is given | <!--lang-->
+| `GoToSlide` | 跳到这一页 | Go to this page | The `ToolTip` of a `FluentCarousel` indicator dot | <!--lang-->
+| `PreviousPage` | 上一页 | Previous page | The `ToolTip` of the `FluentCarousel` left arrow `PART_PreviousButton` | <!--lang-->
+| `NextPage` | 下一页 | Next page | The `ToolTip` of the `FluentCarousel` right arrow `PART_NextButton` | <!--lang-->
+| `Back` | 返回上一页 | Back | The `PART_BackButton` of `FluentNavigationView` | <!--lang-->
+| `TogglePane` | 展开或收起导航栏 | Show or hide the navigation pane | The `PART_PaneToggle` of `FluentNavigationView` | <!--lang-->
+| `GroupByCategory` | 按分类分组 | Group by category | The `PART_CategorizedButton` in the `FluentPropertyGrid` toolbar | <!--lang-->
+| `ShowAlphabetically` | 按名称平铺 | Show alphabetically | The `PART_AlphabeticalButton` in the `FluentPropertyGrid` toolbar | <!--lang-->
+| `ReloadValues` | 重新读取值 | Reload values | The `PART_ReloadButton` in the `FluentPropertyGrid` toolbar | <!--lang-->
+| `NewTab` | 新建页签 | New tab | The `PART_AddButton` of `FluentTabView` | <!--lang-->
+| `OK` | 确定 | OK | The OK button label of `FluentMessageBox` (same wording as `Confirm`; the key is the blueprint literal) | <!--lang-->
+| `Yes` | 是 | Yes | The Yes button label of `FluentMessageBox` | <!--lang-->
+| `No` | 否 | No | The No button label of `FluentMessageBox` | <!--lang-->
+| `Retry` | 重试 | Retry | The Retry button label of `FluentMessageBox` | <!--lang-->
+| `Abort` | 中止 | Abort | The Abort button label of `FluentMessageBox` | <!--lang-->
+| `Ignore` | 忽略 | Ignore | The Ignore button label of `FluentMessageBox` | <!--lang-->
+| `Close` | 关闭 | Close | The `FluentContentDialog.CloseButtonText` default | <!--lang-->
+| `Loading` | 加载中... | Loading... | The `FluentLoadingScreen.LoadingText` default | <!--lang-->
+| `Search` | 搜索 | Search | The `FluentSearchBar.PlaceholderText` default | <!--lang-->
+| `Available` | 可选项 | Available | The `FluentTransfer.SourceTitle` default | <!--lang-->
+| `Selected` | 已选项 | Selected | The `FluentTransfer.TargetTitle` default | <!--lang-->
+| `On` | 开 | On | The `FluentToggleSwitch.OnContent` default | <!--lang-->
+| `Off` | 关 | Off | The `FluentToggleSwitch.OffContent` default | <!--lang-->
+| `PickDate` | 选择日期 | Pick a date | The `FluentCalendarDatePicker.PlaceholderText` default | <!--lang-->
+
+The last fourteen keys are named after the blueprint's own English caption (case-insensitive), so a call such as
+`UiText.Get("Yes")` reuses exactly the same wording as the control does.
 
 ### When the language is resolved
 
@@ -426,9 +458,12 @@ So the host must set the culture **before creating any control**; the usual plac
 System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
 ```
 
-To use different wording, set the property (`ConfirmText`, `ToolTip`) or rewrite captions through
+To use different wording, set the property (`ConfirmText`, `ToolTip`, `CloseButtonText`) or rewrite captions through
 `FluentMessageBox.ButtonContent`. The `FluentMessageBox` captions (`OK` / `Cancel` / `Yes` / `No` / `Retry` /
-`Abort` / `Ignore`) keep the blueprint's literal wording and are **not** part of this table; the blueprint's own
+`Abort` / `Ignore`) are in the table too, keyed by the blueprint literal: with no `ButtonContent` the buttons follow
+**always the English literal**, so a host that rewrites by English label keeps working in every language.
+A message box resolves its captions each time it rebuilds the buttons (changing `Buttons` or showing it again picks up
+the new culture), so it is not bound by the type-initialization rule above. The blueprint's own
 `FluentCalendarWithClock` buttons read `OK` / `Cancel`, which is what this library shows under an English culture.
 
 ## Metrics and typography
@@ -644,6 +679,20 @@ public class MyGauge : Control
     }
 }
 ```
+
+### The blueprint's FluentControlBase and FluentVisualState
+
+The blueprint's `FluentControlBase` (an owner-drawn base class over `Control`) and the `FluentVisualState` enum (`Normal` / `Hover` / `Pressed` / `Disabled`) have no class of the same name here, which is **deliberate**: a WinForms `Control` is a canvas where theming, state, DPI and double buffering all have to be maintained by hand, while a WPF `Control` is only a template host, so copying that base class would leave a layer of forwarding code.
+
+| Blueprint responsibility | How the blueprint does it | Equivalent here |
+| --- | --- | --- |
+| Following the theme | Builds a `ThemeSubscription` in the constructor and calls `Invalidate()` from the callback | `ApplicationThemeManager.EnsureInstalled(this)` plus the `DynamicResource` tokens in the styles; only `OnRender`-drawn controls subscribe to `ThemeChanged` themselves (see the sample above) |
+| Tracking state | `OnMouseEnter` / `Leave` / `Down` / `Up` maintain `IsHovered` / `IsPressed`, then fold them into a `VisualState` enum that the paint code branches on | Template triggers read `IsMouseOver` / `IsPressed` / `IsEnabled` directly; owner-drawn controls read the same three properties in `OnRender` instead of normalizing them into an enum first |
+| DPI scaling | `Scale(int)` / `ScaleF(float)` multiply the 96 DPI design values by the control's runtime DPI | WPF works in device-independent units throughout, so layout and drawing scale on their own and no manual conversion is needed |
+| Background and flicker | `SetStyle(UserPaint \| OptimizedDoubleBuffer \| ResizeRedraw \| SupportsTransparentBackColor, true)`, with `OnPaintBackground` delegating to `ControlHelper.PaintFullBackground` | Handled by the visual tree and the compositor: transparency and corner radius go to `Border` and the template, and double buffering needs no declaration |
+| Default font | `Font = FluentTypography.Body` in the constructor | `FontFamily = UiTextFontFamily` / `FontSize = BodyFontSize` in the implicit style |
+
+The owner-drawn controls in this library (`FluentStepBar`, `FluentArc`, `FluentChatBubble` and so on) therefore derive straight from `Control` and read the palette in `OnRender`, with the shared parts exposed as static helpers such as `FluentPainting` / `FluentTypography` rather than a base class.
 
 ### Hard constraints for overlay surfaces
 

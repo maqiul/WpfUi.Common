@@ -74,7 +74,7 @@ Fluent 消息框:静态类,弹出一个无边框、圆角、随主题换肤的**
 | Buttons | FluentMessageBoxButtons | OK(依赖属性元数据) | 按钮组合,变化即重建底部按钮。 |
 | Severity | FluentMessageBoxIcon | None(依赖属性元数据) | 级别图标;`Window.Icon` 已被占用,故沿用信息条的命名。 |
 | Result | FluentMessageBoxResult | None | 只读,用户点击的结果。 |
-| ButtonContent | `FluentMessageBoxWindow.ButtonContentProvider` 委托 | null | 按钮文字提供方,签名 `string ButtonContentProvider(string defaultText, FluentMessageBoxResult result)`;置空用内置英文标签(与蓝本一致)。 |
+| ButtonContent | `FluentMessageBoxWindow.ButtonContentProvider` 委托 | null | 按钮文字提供方,签名 `string ButtonContentProvider(string defaultText, FluentMessageBoxResult result)`;置空则按宿主 UI 文化取词（中文下是「确定 / 取消 / 是 / 否 / 重试 / 中止 / 忽略」）。传给委托的 `defaultText` **永远是英文原词**，不受文化影响。 |
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ FluentMessageBoxResult custom = dialog.ShowDialog(this);
 ### 备注
 
 - `Show` 是阻塞的模态调用,返回值即用户点击的按钮;内部窗口在返回前已关闭。
-- 按钮文字默认为英文 OK/Cancel/Yes/No/Retry/Abort/Ignore,需要本地化走 `FluentMessageBoxWindow.ButtonContent` 或改用 `FluentContentDialog`。
+- 按钮文字默认按宿主 UI 文化取词（蓝本原词 OK/Cancel/Yes/No/Retry/Abort/Ignore 即 `UiText` 的键名，见 [主题系统](theming.md)）；按钮在每次重建时取词，运行期换文化后改 `Buttons` 或重新弹一次就换词。要完全接管措辞走 `FluentMessageBoxWindow.ButtonContent`，委托参数始终是英文原词。
 - 模态关闭时按 `FluentMessageBoxResult` 回写 `Window.DialogResult`(OK/Yes/Retry/Ignore 为 true,Cancel/No/Abort 为 false,None 为 null),仅以 `ShowDialog` 弹出时回写,避免 WPF 在非模态下赋值抛异常。
 
 ## FluentContentDialog
@@ -132,7 +132,7 @@ Fluent 内容对话框:`ContentControl`,在宿主窗口客户区上压一层半�
 | Content | object | null | 继承自 `ContentControl` 的内容位,置于标题下方;样式里内容区 `MinHeight = 60`。 |
 | PrimaryButtonText | string | `""`(依赖属性元数据) | 主按钮(强调色)文字;为空该按钮整块折叠。 |
 | SecondaryButtonText | string | `""`(依赖属性元数据) | 次按钮文字;为空折叠。 |
-| CloseButtonText | string | `"Close"`(依赖属性元数据) | 关闭按钮文字;置空字符串可隐藏。 |
+| CloseButtonText | string | `UiText.Get("Close")`：中文 `"关闭"`、其余 `"Close"`(依赖属性元数据) | 关闭按钮文字;置空字符串可隐藏。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」。 |
 | Result | FluentContentDialogResult | None | 只读,本次显示的用户选择。 |
 | IsOpen | bool | — | 只读,是否正在显示(内部以遮罩宿主是否存在判定)。 |
 
