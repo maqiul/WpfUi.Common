@@ -1,0 +1,153 @@
+name: CI
+
+# 交付门禁：中英手册结构 1:1 + 双向语言行 + 七个目标框架逐个构建与冒烟（零警告）+ 打包。
+# 注意这里刻意不构建总解决方案 WpfUi.Common.slnx：里面的 samples/WpfUi.Common.Demo46 用
+# PackageReference 引「已发布的」WpfUi.Common，版本号刚升而包还没上线的那段时间必然 NU1102，
+# 那是发包流程的中间态，不是代码问题。Demo46 的线上还原验证在包发布后单独做。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  docs:
+    name: 手册门禁
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 中英手册结构 1:1 校验
+        shell: bash
+        run: python _test/verify-en-docs.py
+
+      - name: 双向语言行校验
+        shell: bash
+        run: python _test/lang-nav.py --check
+
+  smoke:
+    name: 冒烟 ${{ matrix.tfm }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tfm: net46
+            sdk: 11.0.x
+          - tfm: net472
+            sdk: 11.0.x
+          - tfm: net6.0-windows
+            sdk: 6.0.x
+          - tfm: net8.0-windows
+            sdk: 8.0.x
+          - tfm: net9.0-windows
+            sdk: 9.0.x
+          - tfm: net10.0-windows
+            sdk: 10.0.x
+          - tfm: net11.0-windows
+            sdk: 11.0.x
+    env:
+      TFM: ${{ matrix.tfm }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Build.props', '**/*.csproj') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ matrix.sdk }}
+          include-prerelease: true
+
+      - name: 构建库与冒烟工程（零警告）
+        shell: bash
+        run: dotnet build tests/WpfUi.Common.Smoke -c Release -f "$TFM" -warnaserror
+
+      - name: 跑冒烟自检
+        shell: bash
+        run: |
+          set -o pipefail
+          if dotnet run --no-build -c Release -f "$TFM" --project tests/WpfUi.Common.Smoke 2>&1 | tee "smoke-$TFM.log"; then
+            echo "| \`$TFM\` | 通过 | $(tail -n 1 "smoke-$TFM.log") |" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "| \`$TFM\` | **失败** | 见 smoke-$TFM.log |" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: 汇总冒烟结果
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## 冒烟 $TFM"
+            echo
+            echo '```'
+            tail -n 30 "smoke-$TFM.log" 2>/dev/null || echo "（无日志）"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传冒烟日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.tfm }}
+          path: smoke-${{ matrix.tfm }}.log
+          if-no-files-found: ignore
+
+  samples:
+    name: 示例构建与打包
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('Directory.Build.props', '**/*.csproj') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          include-prerelease: true
+
+      - name: 构建控件总览与示例（零警告）
+        shell: bash
+        run: |
+          dotnet build samples/WpfUi.Common.Gallery -c Release -warnaserror
+          dotnet build samples/WpfUi.Common.Demo -c Release -warnaserror
+
+      - name: 打包
+        shell: bash
+        run: dotnet pack src/WpfUi.Common -c Release -warnaserror
+
+      - name: 核对包体
+        shell: bash
+        run: python tools/check-package.py
+
+      - name: 上传包
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpfui-common-nupkg
+          path: src/WpfUi.Common/bin/Release/*.nupkg
+          if-no-files-found: error

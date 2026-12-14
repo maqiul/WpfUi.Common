@@ -12,8 +12,11 @@
 .vscode/
 
 # 第三方参考包与本地验证脚手架（不随仓库分发）
+# _test 用 /* 而非 / 忽略，好把 CI 要用的两个手册门禁脚本单独放行回仓库
 .ref/
-_test/
+_test/*
+!_test/verify-en-docs.py
+!_test/lang-nav.py
 _test*.log
 
 # 打包输出与测试残留

@@ -2,6 +2,8 @@
 
 > Language: English | [简体中文](README.md) <!--lang-->
 
+[![CI](https://github.com/maqiul/WpfUi.Common/actions/workflows/ci.yml/badge.svg)](https://github.com/maqiul/WpfUi.Common/actions/workflows/ci.yml)
+
 A control library that brings the full Fluent Design (Windows 11 / WinUI 3 style) to WPF.
 Pure C# + XAML, no third-party UI framework dependency, icon fonts embedded, ready to use out of the box.
 
@@ -268,6 +270,25 @@ artifacts.
 
 Multi-target builds need the matching .NET SDK versions (`net46` / `net472` need the .NET Framework reference
 assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced conditionally in the project).
+
+## Quality gates
+
+`.github/workflows/ci.yml` runs three groups on every push and pull request:
+
+- **Manual gate** (`ubuntu-latest`): `python _test/verify-en-docs.py` checks that `docs/en` mirrors the Chinese
+  manuals structurally 1:1 (heading counts, table rows, code fences, plus a scan for leftover Chinese in English
+  prose), and `python _test/lang-nav.py --check` verifies the cross-language navigation line in every page.
+- **Smoke** (`windows-latest`, seven target frameworks in parallel): after a `-warnaserror` build, each TFM runs
+  `tests/WpfUi.Common.Smoke`; a non-zero exit code fails the job and the log is kept as an artifact.
+- **Samples and packaging**: Gallery and Demo build warning-free, then `dotnet pack` output is verified by
+  `python tools/check-package.py` — seven `lib/` folders each carrying the dll and its XML documentation, 12 Chinese
+  plus 13 English manual files, and the version matching the leading `releaseNotes` entry (the 1.0.0 package shipped
+  without the English mirror, so that check became a gate).
+
+CI deliberately does not build the umbrella solution `WpfUi.Common.slnx`: `samples/WpfUi.Common.Demo46` references
+the **published** package, so between a version bump and the push to nuget.org it can only fail with `NU1102`, which
+is a transient state of the release flow rather than a code problem. Restoring Demo46 from the public feed is
+verified separately after a release goes live.
 
 ## Version notes
 

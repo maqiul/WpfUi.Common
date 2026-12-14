@@ -2,6 +2,8 @@
 
 > Language: [English](README.en.md) | 简体中文 <!--lang-->
 
+[![CI](https://github.com/maqiul/WpfUi.Common/actions/workflows/ci.yml/badge.svg)](https://github.com/maqiul/WpfUi.Common/actions/workflows/ci.yml)
+
 把 Fluent Design（Windows 11 / WinUI 3 风格）完整带进 WPF 的控件库。
 纯 C# + XAML 实现，不依赖第三方 UI 框架，图标字体内嵌，开箱即用。
 
@@ -264,6 +266,23 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
 
 多目标构建需要对应版本的 .NET SDK（`net46` / `net472` 需要 .NET Framework 参考程序集，
 `Microsoft.NETFramework.ReferenceAssemblies` 已在工程里按条件引用）。
+
+## 质量门禁
+
+`.github/workflows/ci.yml` 在每次 push / PR 上跑三组：
+
+- **手册门禁**（`ubuntu-latest`）：`python _test/verify-en-docs.py` 校验 `docs/en` 与中文版结构 1:1
+  （标题数、表格行数、代码围栏数，并扫英文正文残留中文），`python _test/lang-nav.py --check` 校验
+  每篇的双向语言行就位。
+- **冒烟**（`windows-latest` × 七个目标框架并行）：`-warnaserror` 构建后逐 TFM 跑
+  `tests/WpfUi.Common.Smoke`，退出码非 0 即失败，日志作为构件留存。
+- **示例与打包**：Gallery 与 Demo 零警告构建，`dotnet pack` 后由 `python tools/check-package.py`
+  核对包体——七个 `lib/` 目录各含 dll 与 XML 文档、中英手册 12 + 13 篇齐、版本号与
+  `releaseNotes` 开头一致（1.0.0 那次包内漏了英文镜像，这条从此固化成门禁）。
+
+CI 不构建总解决方案 `WpfUi.Common.slnx`：`samples/WpfUi.Common.Demo46` 引的是**已发布**的包，
+版本号刚升而包还没推上 nuget.org 的那段时间必然 `NU1102`，那是发包中间态而非代码问题；
+Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
