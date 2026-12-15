@@ -9,6 +9,11 @@ import re
 import sys
 import zipfile
 
+# Windows 控制台默认代码页装不下中文，门禁脚本的输出必须自己定成 UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.environ.get("WPFUI_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIB_DIR = os.path.join(ROOT, "src", "WpfUi.Common", "bin", "Release")
 TFMS = ["net46", "net472", "net6.0-windows7.0", "net8.0-windows7.0",

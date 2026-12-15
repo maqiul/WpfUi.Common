@@ -6,6 +6,10 @@
 import io
 import os
 import sys
+# Windows 控制台默认代码页装不下中文，门禁脚本的输出必须自己定成 UTF-8
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = os.environ.get("WPFUI_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ZH = os.path.join(ROOT, "docs")
