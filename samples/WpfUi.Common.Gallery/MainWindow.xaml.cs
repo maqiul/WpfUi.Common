@@ -84,8 +84,8 @@ namespace WpfUi.Common.Gallery
 
             PackageList.ItemsSource = new[]
             {
-                new { Name = "WpfUi.Common", Version = "1.0.8" },
-                new { Name = "WpfUi.Common.IconFont", Version = "1.0.8" },
+                new { Name = "WpfUi.Common", Version = "1.0.9" },
+                new { Name = "WpfUi.Common.IconFont", Version = "1.0.9" },
                 new { Name = "WpfUi.Common.Themes", Version = "0.9.2" },
                 new { Name = "WpfUi.Common.Tools", Version = "0.3.1" },
                 new { Name = "WpfUi.Common.Tests", Version = "0.1.5" }
@@ -1287,9 +1287,9 @@ namespace WpfUi.Common.Gallery
         {
             return new List<DemoPackage>
             {
-                new DemoPackage { Name = "WpfUi.Common", Version = "1.0.8", Kind = "控件库", Size = "412 KB" },
-                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.0.8", Kind = "图标字体", Size = "188 KB" },
-                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.0.8", Kind = "主题令牌", Size = "24 KB" },
+                new DemoPackage { Name = "WpfUi.Common", Version = "1.0.9", Kind = "控件库", Size = "412 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.0.9", Kind = "图标字体", Size = "188 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.0.9", Kind = "主题令牌", Size = "24 KB" },
                 new DemoPackage { Name = "WpfUi.Common.Tools", Version = "0.3.1", Kind = "设计器支持", Size = "96 KB" },
                 new DemoPackage { Name = "WpfUi.Common.Smoke", Version = "0.1.5", Kind = "冒烟测试", Size = "61 KB" }
             };
