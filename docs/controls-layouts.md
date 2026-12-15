@@ -107,6 +107,7 @@ Fluent 卡片:一层圆角表面加 1px 描边,承载任意单元素内容;对�
 ### 备注
 
 - 色条在模板里是一条宽 4 DIP、圆角 2、上下留 5 的竖条,先铺主题强调色底、再叠一层 AccentColor 换算的画刷,因此非 Transparent 时覆盖强调色。
+- 这条 `Color` → `Brush` 的换算由公开的 `ColorToBrushConverter`(`WpfUi.Common.Converters`)承担:非 `Color` 给 `UnsetValue`、`A == 0` 给 `Brushes.Transparent`(即「未设色」,交给样式触发器回落),其余给冻结后的 `SolidColorBrush`;`ConvertBack` 反向取 `SolidColorBrush.Color`。静态共用实例可直接引用:`{x:Static ui:ColorToBrushConverter.Instance}`(`WpfUi.Common.Converters` 已映射进库的 `ui:` 命名空间),省掉在资源里逐处声明。
 
 ## FluentExpander
 

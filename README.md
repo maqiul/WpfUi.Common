@@ -286,6 +286,14 @@ Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
+### 1.0.9
+
+- 纯文档版本，行为零改动。手册是打进 nupkg 的，所以这轮补的条目必须走一次发版才能到消费者手上。
+- 补上四个「类型存在、手册从没提过」的公开类型：`ColorToBrushConverter`（换算口径 + `{x:Static ui:ColorToBrushConverter.Instance}` 直接复用）、
+  `UiTextExtension`（`{ui:UiText 键名}` 背后的类型与 `Key` 内容属性）、`FluentTimeBarEdge`（蓝本同名的 public 枚举，但控件没有给它任何对外入口）、
+  `FluentShieldSegmentCornerRadiusConverter`（分段圆角的模板支撑件，已标 `[Browsable(false)]` + `[EditorBrowsable(Never)]`，业务代码别直接用）。
+- 公开类型覆盖面重新扫过：**259 个全部在手册里有名**，中英镜像结构 1:1 校验（行/标题/围栏/表格行）与 26 文件语言行门禁全绿。
+
 ### 1.0.8
 
 - `FluentPagination` 的焦点框收口：分页条没有自己的样式，`FocusVisualStyle` 一直是未设置状态，

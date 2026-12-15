@@ -405,7 +405,7 @@ python tools/gen_palette.py --source <FluentPalette.cs 路径> --out <输出目�
 
 ### 表内键与用途
 
-XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-common/2026/xaml`（类型在 `WpfUi.Common.Markup`）。
+XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-common/2026/xaml`（类型在 `WpfUi.Common.Markup`）。这条语法背后的类型是 `UiTextExtension`（`MarkupExtension` 派生，`[ContentProperty("Key")]` + `[ConstructorArgument("key")]`，`ProvideValue` 直接转调 `UiText.Get`），所以 C# 侧写 `new UiTextExtension("NewTab")` 与 XAML 里写 `{ui:UiText NewTab}` 等价；取词发生在解析时，改文化不会重跑已解析的元素。
 
 | 键 | 中文 | English | 用在哪 |
 | --- | --- | --- | --- |

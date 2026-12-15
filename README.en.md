@@ -292,6 +292,19 @@ verified separately after a release goes live.
 
 ## Version notes
 
+### 1.0.9
+
+- A documentation-only release, no behavior change. The manual ships inside the nupkg, so these entries had to go
+  out as a version bump rather than a repository edit.
+- Four public types that existed but were never named in the manual are now covered: `ColorToBrushConverter` (its
+  exact conversion contract plus the `{x:Static ui:ColorToBrushConverter.Instance}` reuse shortcut),
+  `UiTextExtension` (the type behind the `{ui:UiText key}` syntax and its `Key` content property),
+  `FluentTimeBarEdge` (a public enum kept for blueprint parity that has no public entry point), and
+  `FluentShieldSegmentCornerRadiusConverter` (segmented-corner template plumbing, already marked
+  `[Browsable(false)]` plus `[EditorBrowsable(Never)]`, so application code should not call it).
+- Public-type coverage rescanned: **all 259 are now named in the manual**, with the English mirror's structural
+  1:1 checks (line, heading, fence and table-row counts) and the 26-file language-line gate green.
+
 ### 1.0.8
 
 - The focus frame on `FluentPagination` is now closed off at the source. The pager has no style of its own, so

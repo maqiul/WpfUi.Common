@@ -107,6 +107,7 @@ A card with a left color bar, used to mark status inside a list; it derives from
 ### Notes
 
 - In the template the bar is a vertical strip 4 DIP wide, corner radius 2, with 5 DIP left above and below. The theme accent color is painted first and a brush derived from AccentColor is layered over it, so a non-Transparent AccentColor overrides the accent.
+- That `Color` → `Brush` conversion is done by the public `ColorToBrushConverter` (`WpfUi.Common.Converters`): a non-`Color` value yields `UnsetValue`, `A == 0` yields `Brushes.Transparent` (meaning "no color set", so style triggers take over), anything else yields a frozen `SolidColorBrush`, and `ConvertBack` reads `SolidColorBrush.Color` in reverse. Reuse the shared static instance through `{x:Static ui:ColorToBrushConverter.Instance}` (`WpfUi.Common.Converters` is mapped into the library's `ui:` namespace) instead of declaring it in resources again.
 
 ## FluentExpander
 

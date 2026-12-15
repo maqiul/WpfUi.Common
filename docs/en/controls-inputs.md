@@ -594,7 +594,7 @@ A horizontal time ruler (custom-drawn `Control`) with a draggable, resizable sel
 | ReadOnly | bool | false | Read-only: the selection may only be changed by code, mouse and keyboard are disabled |
 | SelectionRange | double | — (computed property) | Length of the selection (SelectionEnd - SelectionStart) |
 
-Constants: `TrackHeight = 6`, `HandleSize = 16`, `PreferredWidth = 420`, `PreferredHeight = 56`. Methods: `ShiftSelection(delta)` moves the whole span (length unchanged), `Select(start, end)` sets the selection in one call. Keyboard: an arrow key steps `Step` (Shift multiplies it by 4), Home/End jump to the endpoints, Tab switches the active edge (Start/End).
+Constants: `TrackHeight = 6`, `HandleSize = 16`, `PreferredWidth = 420`, `PreferredHeight = 56`. Methods: `ShiftSelection(delta)` moves the whole span (length unchanged), `Select(start, end)` sets the selection in one call. Keyboard: an arrow key steps `Step` (Shift multiplies it by 4), Home/End jump to the endpoints, Tab switches the active edge. The active edge is stored as a `FluentTimeBarEdge` (`Start` / `End`); the enum name and members match the blueprint's public enum of the same name, but it remains internal state and no public property or method takes or returns it.
 
 ### Events
 

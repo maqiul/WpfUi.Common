@@ -485,6 +485,7 @@ shield.Click += OnShieldClick;
 
 - `ButtonBase.Content` 在本控件模板里不渲染,结论文字一律写 `Status`。
 - 悬停 / 按下用一条盖住整枚胶囊的半透明遮罩,深浅主题都可见。
+- `FluentShieldSegmentCornerRadiusConverter` 把 `CornerRadius` 拆成分段圆角(参数 `Left` 只圆左两角、`Right` 只圆右两角、缺省四角全圆),公开只因为 XAML 模板要实例化它;类型上已标 `[Browsable(false)]` + `[EditorBrowsable(Never)]`,属框架内部支撑件,不要在业务代码里直接使用。
 
 ## FluentGotoTop
 

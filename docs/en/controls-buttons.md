@@ -485,6 +485,7 @@ shield.Click += OnShieldClick;
 
 - `ButtonBase.Content` is not rendered by this control's template; always write the verdict text in `Status`.
 - Hover / press use a translucent overlay covering the whole pill, visible in both light and dark themes.
+- `FluentShieldSegmentCornerRadiusConverter` turns `CornerRadius` into segmented radii (parameter `Left` rounds only the two left corners, `Right` only the two right ones, and with no parameter all four are rounded). It is public only because the XAML template instantiates it; the type carries `[Browsable(false)]` plus `[EditorBrowsable(Never)]`, so treat it as framework-internal plumbing rather than something to call from application code.
 
 ## FluentGotoTop
 

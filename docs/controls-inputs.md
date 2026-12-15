@@ -593,7 +593,7 @@ Fluent 滑块:4 DIP 轨道 + 20 DIP 复合手柄(实心外圈套强调色内点,
 | ReadOnly | bool | false | 只读:选区只能由代码修改,鼠标与键盘失效 |
 | SelectionRange | double | —(计算属性) | 选区跨度(SelectionEnd - SelectionStart) |
 
-常量:`TrackHeight = 6`、`HandleSize = 16`、`PreferredWidth = 420`、`PreferredHeight = 56`。方法:`ShiftSelection(delta)` 整段平移(长度不变)、`Select(start, end)` 一次设好选区。键盘:方向键一步 `Step`(Shift 加速 4 倍),Home/End 到端点,Tab 切换活动边(Start/End)。
+常量:`TrackHeight = 6`、`HandleSize = 16`、`PreferredWidth = 420`、`PreferredHeight = 56`。方法:`ShiftSelection(delta)` 整段平移(长度不变)、`Select(start, end)` 一次设好选区。键盘:方向键一步 `Step`(Shift 加速 4 倍),Home/End 到端点,Tab 切换活动边。活动边记在 `FluentTimeBarEdge`(`Start` / `End`)里,枚举名与成员对齐蓝本同名的 public 枚举,但它只是控件内部状态,没有任何公开属性或方法拿它当参数或返回值。
 
 ### 事件
 

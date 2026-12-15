@@ -408,7 +408,7 @@ The library ships no satellite assemblies and exposes no switch to force a langu
 
 ### Keys and where they are used
 
-In XAML write `{ui:UiText key}`, where `ui` is the namespace `http://schemas.wpfui-common/2026/xaml` (the type lives in `WpfUi.Common.Markup`).
+In XAML write `{ui:UiText key}`, where `ui` is the namespace `http://schemas.wpfui-common/2026/xaml` (the type lives in `WpfUi.Common.Markup`). The type behind that syntax is `UiTextExtension` (derived from `MarkupExtension`, with `[ContentProperty("Key")]` and `[ConstructorArgument("key")]`; `ProvideValue` simply calls `UiText.Get`), so `new UiTextExtension("NewTab")` in C# and `{ui:UiText NewTab}` in XAML are equivalent. Lookup happens while parsing, and changing the culture does not re-run elements that were already parsed.
 
 | Key | Chinese | English | Used by |
 | --- | --- | --- | --- |
