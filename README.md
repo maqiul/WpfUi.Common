@@ -286,6 +286,18 @@ Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
+### 1.0.8
+
+- `FluentPagination` 的焦点框收口：分页条没有自己的样式，`FocusVisualStyle` 一直是未设置状态，
+  宿主样式或主题字典照样能把框架默认的虚线框套到整条分页栏外面，鼠标点一下页码就留下一圈。
+  现在构造期写死一个本地 `null`——本地值优先级高于样式触发器，这条路彻底封死。
+- 自绘焦点环的行为不变，仍只在键盘聚焦时出现（对齐蓝本的 `Focused && ShowFocusCues`）：鼠标点选页码
+  之后什么都不留，Tab 进来才有一圈；Left/Right/Home/End 与鼠标翻页语义原样。
+- 应用侧此前为绕开这个现象加的 `Focusable="False"` / `IsTabStop="False"` / `FocusVisualStyle="{x:Null}"`
+  可以整组删掉，键盘方向键翻页随之恢复。
+- 冒烟自检新增 1 项共 170 项——用一条带 `FocusVisualStyle` setter 的对抗样式证明本地值压得住、聚焦后
+  adorner 为 0、只有真按键之后按钮上方才多出环的落墨；七个目标框架逐个运行全绿，中英手册结构 1:1 校验通过。
+
 ### 1.0.7
 
 - 修掉一个真渲染缺陷：`TextSelector` 与 `DisplayMemberPath` 同时设置时行里一片空白。WPF 一设 `DisplayMemberPath`，

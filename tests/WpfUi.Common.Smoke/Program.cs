@@ -2436,6 +2436,46 @@ namespace WpfUi.Common.Smoke
                 AreEqual(1, strip.PageIndex, "清空数据回到首页");
             });
 
+            Check("分页条：焦点框只剩自绘一圈，框架虚线框塞不进来", delegate
+            {
+                var strip = new FluentPagination
+                {
+                    Width = 460,
+                    Height = 38,
+                    DataCount = 120,
+                    PageSize = 10,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                HostShown(strip);
+
+                // 宿主样式即使硬塞 FocusVisualStyle，也压不过构造期写下的本地 null
+                var hostile = new Style(typeof(FluentPagination));
+                hostile.Setters.Add(new Setter(Control.FocusVisualStyleProperty, new Style(typeof(Control))));
+                strip.Style = hostile;
+                AreEqual(null, strip.GetValue(Control.FocusVisualStyleProperty), "样式的 FocusVisualStyle 被本地值压住");
+
+                Keyboard.Focus(strip);
+                True(strip.IsKeyboardFocused, "分页条可被键盘聚焦");
+                AdornerLayer adornerLayer = AdornerLayer.GetAdornerLayer(strip);
+                Adorner[] adorners = adornerLayer == null ? null : adornerLayer.GetAdorners(strip);
+                AreEqual(adorners == null ? 0 : adorners.Length, 0, "聚焦后没有框架焦点 adorner");
+
+                int stride;
+                strip.UpdateLayout();
+                byte[] focused = RenderPixels(strip, out stride);
+                Color ring = ApplicationThemeManager.Palette.FocusStrokeOuter;
+                AreEqual(0, RingInk(focused, stride, ring, 150, 455), "只给焦点不给按键时不落环（鼠标点选走的就是这条）");
+
+                RaiseKey(strip, Key.Right);
+                AreEqual(2, strip.PageIndex, "方向键翻到第 2 页");
+                True(strip.IsKeyboardFocused, "按键后仍持有键盘焦点");
+                strip.UpdateLayout();
+                byte[] keyed = RenderPixels(strip, out stride);
+                int band = DiffInk(focused, keyed, stride, 120, 455, 0, 5);
+                True(band > 20, "键盘操作后按钮上方多出 " + band + " 点环的落墨");
+            });
+
             Check("代码块：按语言分段着色，Text 与剪贴板都走 Code", delegate
             {
                 bool dark = ApplicationThemeManager.EffectiveTheme == ApplicationTheme.Dark;
@@ -5973,6 +6013,45 @@ namespace WpfUi.Common.Smoke
             }
 
             return ink;
+        }
+
+        /// <summary>数按钮上方三条扫描线里与焦点外框同色的落墨：那一行只有自绘环会占，框架虚线框不在此处。</summary>
+        private static int RingInk(byte[] pixels, int stride, Color ring, int x0, int x1)
+        {
+            int ink = 0;
+            for (int y = 1; y <= 3; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    int index = y * stride + x * 4;
+                    if (pixels[index + 3] == 255 && pixels[index] == ring.B && pixels[index + 1] == ring.G && pixels[index + 2] == ring.R)
+                    {
+                        ink++;
+                    }
+                }
+            }
+
+            return ink;
+        }
+
+        /// <summary>数同一块区域里两次渲染发生变化的像素，用来确认"多画了一圈"而不是比对具体颜色。</summary>
+        private static int DiffInk(byte[] before, byte[] after, int stride, int x0, int x1, int y0, int y1)
+        {
+            int changed = 0;
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    int index = y * stride + x * 4;
+                    if (before[index] != after[index] || before[index + 1] != after[index + 1]
+                        || before[index + 2] != after[index + 2] || before[index + 3] != after[index + 3])
+                    {
+                        changed++;
+                    }
+                }
+            }
+
+            return changed;
         }
 
         /// <summary>在代码块的首个段落里找文本完全一致的 Run。</summary>

@@ -774,6 +774,7 @@ private void OnPagerPageIndexChanged(object sender, FluentPaginationEventArgs e)
 - 按钮组整体右对齐；摘要画在按钮组左侧剩余空间里（与第一颗按钮留 12 DIP），放不下时直接裁切而非省略号，因此默认参数下建议宽度不小于 560，否则「1-10 / 437」会被截断。
 - 首页时上一页箭头、末页时下一页箭头自动置灰且不响应点击；当前页按钮为强调色实心块 + `SemiBold` 文本。
 - 键盘：获得焦点后 Left/Right 翻上/下一页，Home/End 跳首/末页；只有用键盘移动焦点后（`OnKeyDown` 置位）才绘制外围焦点环。鼠标点击要求在同一颗按钮上按下并抬起才生效。
+- 焦点框只有自绘这一圈：构造时把 `FocusVisualStyle` 写成本地 `null`，本地值优先级高于样式触发器，因此宿主样式或后续主题样式都塞不进框架默认的虚线 adorner——鼠标点选（内部会 `Focus()`）之后不会留下任何边框，Tab 进来才有一圈。
 
 ## FluentPropertyGrid
 

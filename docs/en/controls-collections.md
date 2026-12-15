@@ -774,6 +774,7 @@ private void OnPagerPageIndexChanged(object sender, FluentPaginationEventArgs e)
 - The button group as a whole is right-aligned; the summary is drawn in the leftover space to its left (leaving 12 DIP before the first button) and is simply clipped rather than abbreviated when it does not fit, so with the default parameters a width of at least 560 is recommended, otherwise "1-10 / 437" is cut off.
 - On the first page the previous arrow and on the last page the next arrow are grayed out and stop responding to clicks; the current page button is a solid accent block with `SemiBold` text.
 - Keyboard: once focused, Left/Right step a page back or forward and Home/End jump to the first/last page; the outer focus ring is drawn only after focus was moved with the keyboard (set in `OnKeyDown`). A mouse click takes effect only when the press and the release happen on the same button.
+- That self-drawn ring is the only focus frame: the constructor pins `FocusVisualStyle` to a local `null`, and a local value outranks style setters, so neither a host style nor a later theme dictionary can slip the framework's dotted adorner in. A mouse click (which calls `Focus()` internally) therefore leaves no frame behind; only Tab-in draws one.
 
 ## FluentPropertyGrid
 

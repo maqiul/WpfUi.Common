@@ -292,6 +292,21 @@ verified separately after a release goes live.
 
 ## Version notes
 
+### 1.0.8
+
+- The focus frame on `FluentPagination` is now closed off at the source. The pager has no style of its own, so
+  `FocusVisualStyle` stayed unset and a host style or theme dictionary could still wrap the whole bar in the
+  framework's default dotted rectangle — one click on a page number left it behind. The constructor now pins a
+  local `null`, and a local value outranks style setters, so that path is sealed.
+- The self-drawn ring behaves exactly as before and still appears only for keyboard focus, matching the
+  blueprint's `Focused && ShowFocusCues`: a mouse click leaves nothing behind, while Tab-in draws one ring.
+  Left/Right/Home/End and mouse paging are unchanged.
+- Application-side workarounds added for this symptom — `Focusable="False"` / `IsTabStop="False"` /
+  `FocusVisualStyle="{x:Null}"` — can be removed as a group, which brings keyboard paging back.
+- Smoke gains 1 check, 170 in total: a hostile style carrying a `FocusVisualStyle` setter proves the local value
+  wins, no adorner is created on focus, and the ring only appears above the buttons after a real key press.
+  Green on each of the seven target frameworks, with the English manual mirror still 1:1.
+
 ### 1.0.7
 
 - Fixed a real rendering defect: with `TextSelector` and `DisplayMemberPath` both set, rows rendered empty.

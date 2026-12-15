@@ -60,6 +60,10 @@ namespace WpfUi.Common.Controls
         public FluentPagination()
         {
             ApplicationThemeManager.EnsureInstalled(this);
+
+            // 蓝本只在键盘聚焦时画一圈自绘焦点环，没有系统虚线框。这里钉一个本地 null：
+            // 本地值优先级高于样式触发器，宿主或后续主题样式都塞不进框架的虚线 adorner。
+            FocusVisualStyle = null;
             Cursor = Cursors.Arrow;
             IsEnabledChanged += delegate { InvalidateVisual(); };
             GotKeyboardFocus += delegate { InvalidateVisual(); };
