@@ -1,6 +1,8 @@
 name: CI
 
 # 交付门禁：中英手册结构 1:1 + 双向语言行 + 七个目标框架逐个构建与冒烟（零警告）+ 打包。
+# 打 v* 标签时额外跑 publish：用 Trusted Publishing（GitHub OIDC 换 1 小时短期 key）推主包与符号包，
+# 不依赖长期 API key——nuget.org 从 2026-08-17 起新 key 最长只给 30 天，长期凭据不可靠。
 # 注意这里刻意不构建总解决方案 WpfUi.Common.slnx：里面的 samples/WpfUi.Common.Demo46 用
 # PackageReference 引「已发布的」WpfUi.Common，版本号刚升而包还没上线的那段时间必然 NU1102，
 # 那是发包流程的中间态，不是代码问题。Demo46 的线上还原验证在包发布后单独做。
@@ -8,6 +10,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # 只有打 v* 标签才触发发布作业；main 推送依旧只跑门禁。
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -153,3 +157,50 @@ jobs:
           name: wpfui-common-nupkg
           path: src/WpfUi.Common/bin/Release/*.nupkg
           if-no-files-found: error
+
+  publish:
+    name: 发布 nuget.org（Trusted Publishing）
+    # 三个门禁作业全绿才推，且推的就是它们刚验过的那份产物。
+    needs: [docs, smoke, samples]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      # Trusted Publishing 靠这个拿到 GitHub 签发的 OIDC token，换成 1 小时短期 key，仓库里不存长期凭据。
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wpfui-common-nupkg
+          path: pkg
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          include-prerelease: true
+
+      - name: OIDC 换取短期 API key
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: maqiul
+
+      - name: 推送主包
+        shell: bash
+        run: |
+          set -o pipefail
+          nupkg=$(ls pkg/*.nupkg | grep -v '\.snupkg$' | head -n 1)
+          echo "pushing $nupkg"
+          dotnet nuget push "$nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json
+
+      # 主包推送不会自动带上同目录的符号包（1.1.0 实测），必须单独推一次。
+      - name: 推送符号包
+        shell: bash
+        run: |
+          set -o pipefail
+          snupkg=$(ls pkg/*.snupkg | head -n 1)
+          echo "pushing $snupkg"
+          dotnet nuget push "$snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json
+
