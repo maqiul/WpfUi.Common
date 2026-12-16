@@ -413,7 +413,9 @@ namespace WpfUi.Common.Controls
 
         private static object CoerceNonNegative(DependencyObject d, object baseValue)
         {
-            return Math.Max(0, (double)baseValue);
+            // Math.Max 对 NaN 原样返回、正无穷照收，两者都会带进布局与绘制
+            double value = (double)baseValue;
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0 ? 0d : value;
         }
 
         private static void OnTimeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

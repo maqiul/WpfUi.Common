@@ -143,7 +143,7 @@ namespace WpfUi.Common.Controls
             "MaxLength",
             typeof(int),
             typeof(FluentPasswordBox),
-            new PropertyMetadata(0, OnMaxLengthChanged));
+            new PropertyMetadata(0, OnMaxLengthChanged, CoerceMaxLength));
 
         public int MaxLength
         {
@@ -321,6 +321,13 @@ namespace WpfUi.Common.Controls
             }
 
             box.SyncFromOuter((string)e.NewValue);
+        }
+
+        /// <summary>原生密码框不接受负长度（会直接抛异常），按「不限制」的 0 处理。</summary>
+        private static object CoerceMaxLength(DependencyObject d, object baseValue)
+        {
+            int value = (int)baseValue;
+            return value < 0 ? 0 : value;
         }
 
         private static void OnMaxLengthChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

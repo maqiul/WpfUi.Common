@@ -292,6 +292,45 @@ verified separately after a release goes live.
 
 ## Version notes
 
+### 1.1.0
+
+- A hardening release aimed at three things: dirty values cannot get in, events do not leak, and self-drawn focus rings
+  repaint. Every public dependency property was fed NaN, negative numbers, positive infinity and the extremes of its own
+  type through a reflection harness, and five parallel read-through audits re-checked each finding against the source, so
+  only provable defects were fixed.
+- **The clamping itself was the crash**: the shared panel coercion callback returned the integer literal `0`, which boxes
+  an `Int32`, so the property system rejected it against a `double` property and threw `"0" is not a valid value of
+  property "RowSpacing"`. One negative spacing written in XAML therefore took the host down instead of being clamped. The
+  callback lives on the `FluentLayoutPanel` base class, so eight `double` properties across eight derived panels shared
+  the defect. Two further families surfaced in the same sweep: existing clamps written with `Math.Max` / `Math.Min`,
+  which let NaN and positive infinity through untouched, and properties that had no coercion at all.
+- New clamps and caps: `FluentLayoutPanel.Padding` (previously unguarded, its components were added straight into the
+  desired size) → `MaxPadding = 4096`; `FluentElementGroup` CellWidth / CellHeight / Gap (could measure NaN or infinity
+  and throw from `Arrange`) → `MaxCellSize = 4096`; `FluentWaterfallPanel.Columns = int.MaxValue`, which threw
+  `OutOfMemoryException` because one array is allocated per track → `MaxColumns = 1024`; `FluentTreeView.ItemHeight`
+  (previously unclamped) now clamps into [8, 1024] and falls back to 30 for non-finite values; the status bar, tag
+  container and tool bar gaps gained the `MaxGap = 4096` coercion `FluentButtonGroup` already carried, and
+  `FluentGridView.Spacing` gained `MaxSpacing = 4096`.
+- Library-wide, NaN and positive infinity no longer slip past `Math.Max` / `Math.Min` (new `FluentPainting.IsFinite` and
+  `FiniteAtLeast` helpers); `FluentRangeSlider` and `FluentTimeBar` route their own corrections through
+  `SetCurrentValue`, so clamping no longer detaches a host `Mode=TwoWay` binding, and both roll a NaN or infinite range
+  back to the value it had.
+- Interaction and leaks: the self-drawn rings of `FluentCoverView` and `FluentPickerBase` repaint on keyboard focus and
+  loss (Tab-in and Tab-out used to leave the pixels stale); `FluentCoverFlow` snaps its drag when the capture is taken
+  away by a window switch or a system dialog instead of stopping half a cell out with the drag flag stuck;
+  `FluentCarousel` only accepts buttons grown inside the indicator host, so a `Button` inside a slide is no longer
+  swallowed as a dot; `FluentPropertyGrid` hands a second click inside an already open editor back to that editor so it
+  can place a caret; `FluentPagination` clears its pressed state even when the mouse was never captured;
+  `FluentTitleBar` no longer stacks `Loaded` handlers on the caption host when the template is applied twice;
+  `FluentTreeGrid` unhooks removed columns and sweeps detached nodes on a `Reset` (which carries no `OldItems`), so a
+  discarded node cannot keep triggering whole-table rebuilds; the `FluentScrollBar` fade timer stops as soon as the
+  control leaves the tree; and `ApplicationThemeManager` and `SystemThemeWatcher` prune dead entries on every
+  registration instead of only ever growing.
+- Manual in sync: the dirty-value contract, the new public constants and the `FluentTreeView` `DisplayMemberPath` /
+  `ItemTemplate` mutual exclusion (clear the template first) are written into both languages line by line; the smoke
+  suite went from 170 to **185** checks (15 added, five of them dirty-value regressions), green on all seven target
+  frameworks from net46 up, with `-warnaserror` reporting zero warnings.
+
 ### 1.0.9
 
 - A documentation-only release, no behavior change. The manual ships inside the nupkg, so these entries had to go

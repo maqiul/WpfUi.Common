@@ -37,8 +37,18 @@ namespace WpfUi.Common.Theming
                 return;
             }
 
-            foreach (WatchedWindow entry in Watched)
+            // 静态表里存的是窗口条目：窗口没走 Closed 就被丢弃时，条目连同它强引用的
+            // HwndSource 会一直留在表上，故每次登记先清一遍已经失效的
+            for (int i = Watched.Count - 1; i >= 0; i--)
             {
+                WatchedWindow entry = Watched[i];
+                if (entry.Target == null)
+                {
+                    entry.Remove();
+                    Watched.RemoveAt(i);
+                    continue;
+                }
+
                 if (entry.Matches(window))
                 {
                     return;
@@ -97,6 +107,12 @@ namespace WpfUi.Common.Theming
                 _window = new WeakReference(window);
                 _source = source;
                 window.Closed += OnClosed;
+            }
+
+            /// <summary>窗口是否还在（被回收即 null，条目该清）。</summary>
+            public Window Target
+            {
+                get { return _window.Target as Window; }
             }
 
             public bool Matches(Window window)

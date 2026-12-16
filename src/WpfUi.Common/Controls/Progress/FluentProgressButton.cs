@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
 {
@@ -192,12 +193,20 @@ namespace WpfUi.Common.Controls
         private static void OnProgressValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var button = (FluentProgressButton)d;
-            double clamped = Math.Max(0, Math.Min(button.ProgressMaximum, (double)e.NewValue));
+            double next = (double)e.NewValue;
+            if (double.IsNaN(next) || double.IsInfinity(next))
+            {
+                // 非有限值会一路带进 Width 和动画，按手册口径退回原值
+                button.SetCurrentValue(ProgressValueProperty, (double)e.OldValue);
+                return;
+            }
+
+            double clamped = Math.Max(0, Math.Min(button.ProgressMaximum, next));
             if (!Equals(clamped, button.ProgressValue))
             {
                 // 不用 CoerceValueCallback：WPF 重新求值时读的是赋值原值，
                 // 抬高 ProgressMaximum 会把早就越界的旧值又拉回满格
-                button.ProgressValue = clamped;
+                button.SetCurrentValue(ProgressValueProperty, clamped);
                 return;
             }
 
@@ -211,25 +220,26 @@ namespace WpfUi.Common.Controls
 
         private static object CoerceProgressThickness(DependencyObject d, object baseValue)
         {
-            double value = (double)baseValue;
-            return value < 1 ? 1.0 : value;
+            // value < 1 放 NaN 过关，NaN 直接赋给 Border.Height 就是要抛的无效值
+            return FluentPainting.FiniteAtLeast((double)baseValue, 1);
         }
 
         private static void OnProgressMaximumChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var button = (FluentProgressButton)d;
-            if (button.ProgressMaximum <= 0)
+            double maximum = button.ProgressMaximum;
+            if (double.IsNaN(maximum) || double.IsInfinity(maximum) || maximum <= 0)
             {
                 // 总量非正会让占比失去意义，蓝本回落到 1（任何正值即满格），这里保持同值
-                button.ProgressMaximum = 1;
+                button.SetCurrentValue(ProgressMaximumProperty, 1.0);
                 return;
             }
 
-            double clamped = Math.Max(0, Math.Min(button.ProgressMaximum, button.ProgressValue));
+            double clamped = Math.Max(0, Math.Min(maximum, button.ProgressValue));
             if (!Equals(clamped, button.ProgressValue))
             {
                 // 回写夹取结果，回调里会顺带重画
-                button.ProgressValue = clamped;
+                button.SetCurrentValue(ProgressValueProperty, clamped);
                 return;
             }
 

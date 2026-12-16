@@ -183,9 +183,9 @@ Fluent 卡片:一层圆角表面加 1px 描边,承载任意单元素内容;对�
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| CellWidth | double | 0 | 单元格宽度(DIP);0 表示取最宽子项的自然宽度(不低于 MinimumCellSize = 24);赋值负值按 0。 |
-| CellHeight | double | 0 | 单元格高度(DIP);0 表示取最高子项的自然高度(同上);赋值负值按 0。 |
-| Gap | double | 6(DefaultGap) | 相邻单元格之间的水平/垂直间距;负值按 0。 |
+| CellWidth | double | 0 | 单元格宽度(DIP);0 表示取最宽子项的自然宽度(不低于 MinimumCellSize = 24);NaN 与负值按 0,正无穷与超大值夹到 MaxCellSize = 4096(强制回调)。 |
+| CellHeight | double | 0 | 单元格高度(DIP);0 表示取最高子项的自然高度(同上);钳制规则同 CellWidth。 |
+| Gap | double | 6(DefaultGap) | 相邻单元格之间的水平/垂直间距;NaN 与负值按 0,正无穷与超大值夹到 MaxCellSize = 4096(强制回调)。 |
 | MaxRows | int | 0 | 行数上限,0 表示不限;超出容量的子项折叠隐藏。 |
 | MaxColumns | int | 0 | 列数上限,0 表示按可用宽度自动决定;超出容量的子项折叠隐藏。 |
 | Direction | FluentElementGroupDirection | LeftToRight | 填充方向:LeftToRight 自左向右折行,TopToBottom 自上向下折列。 |
@@ -312,7 +312,7 @@ Fluent 状态栏:贴着窗口底边的横条,左侧放状态文字、弹簧占�
 | Items | ItemCollection | 空 | 条目集合(默认属性,继承自 ItemsControl);直接放字符串/普通对象时自动生成 FluentStatusStripItem 容器,文字取 ToString()。 |
 | ShowItemToolTips | bool | true | 是否显示条目悬停提示;关闭时经 ToolTipService.SetIsEnabled 对所有容器生效。 |
 | SizingGrip | bool | false | 右端是否显示缩放把手圆点(三个 2×2 圆点);为真时样式同时给出 SizeNESW 光标。 |
-| Gap | double | 8(DefaultGap) | 条目之间的水平间距(DIP),下发给 FluentStatusStripPanel;负值按 0。 |
+| Gap | double | 8(DefaultGap) | 条目之间的水平间距(DIP),下发给 FluentStatusStripPanel;NaN 与负值按 0,正无穷与超大值夹到 MaxGap = 4096(强制回调,FluentStatusStripPanel.Gap 同规则)。 |
 
 ### 事件
 
@@ -405,8 +405,8 @@ Fluent 分栏容器:两块面板中间夹一条可拖动的分隔条,内部按�
 | Orientation | Orientation | Vertical | 分栏方向:Vertical 分隔条竖直、左右分栏;Horizontal 上下分栏。 |
 | Pane1 | object | null | 左/上面板内容(模板里是 ContentPresenter);放多个元素请自行嵌面板。 |
 | Pane2 | object | null | 右/下面板内容。 |
-| SplitterWidth | double | 8(DefaultSplitterWidth) | 分隔条厚度(DIP);NaN 或小于 1 按 1(强制回调)。 |
-| Pane1MinSize | double | 25(DefaultMinSize) | 第一块面板最小尺寸,夹住拖动与比例换算;负值按 0。 |
+| SplitterWidth | double | 8(DefaultSplitterWidth) | 分隔条厚度(DIP);NaN、±无穷或小于 1 一律退回默认 8(强制回调)。 |
+| Pane1MinSize | double | 25(DefaultMinSize) | 第一块面板最小尺寸,夹住拖动与比例换算;负值、NaN 与无穷按 0。 |
 | Pane2MinSize | double | 25 | 第二块面板最小尺寸。 |
 | SplitterRatio | double | 0.5 | 分隔条位置比例(0 到 1,越界钳制);拖动会把它改写为实际位置,可绑定回读或预设。 |
 | SplitterDistance | double | 0 | 只读(Browsable(false)):第一块面板当前占用的像素距离(DIP),由比例与当前尺寸算出;调整一律走 SplitterRatio 或拖动。 |
@@ -468,7 +468,7 @@ Flexbox 面板:子项沿一条主轴流动、必要时折行,剩余空间按规�
 | Wrap | bool | false | 主轴用完时是否起第二行(蓝本同款默认单行)。 |
 | JustifyContent | FluentFlexJustify | Start | 主轴剩余空间分配:Start / Center / End / SpaceBetween / SpaceAround / SpaceEvenly。 |
 | AlignItems | FluentFlexAlign | Stretch | 交叉轴对齐:Start / Center / End / Stretch(Stretch 把整行厚度交给子项,由子项自身 Alignment 决定撑满与否)。 |
-| Spacing | double | 6(DefaultSpacing) | 子项之间及折行后行与行之间的空隙(DIP);NaN/负值按 0。 |
+| Spacing | double | 6(DefaultSpacing) | 子项之间及折行后行与行之间的空隙(DIP);NaN/负值/正无穷一律按 0(强制回调)。 |
 | Padding | Thickness | 0(继承 FluentLayoutPanel) | 内容区内缩。 |
 | CornerRadius | CornerRadius | 0,0,0,0(继承) | 圆角大于 0 时按圆角绘制背景并裁剪子项。 |
 
@@ -591,9 +591,9 @@ Flexbox 面板:子项沿一条主轴流动、必要时折行,剩余空间按规�
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Radius | double | 0 | 环径(DIP);0 表示按面板短边收一半再让出半个最大子项自动收环;无约束时退化成一个子项半径;负值按 0。 |
+| Radius | double | 0 | 环径(DIP);0 表示按面板短边收一半再让出半个最大子项自动收环;无约束时退化成一个子项半径;NaN/负值/正无穷一律按 0(强制回调)。 |
 | StartAngle | double | -90 | 第一个子项的角度(度,自右侧 3 点钟方向顺时针为正);默认 -90 即从正上方开始。 |
-| AngleStep | double | 0 | 相邻子项之间的角度(度);0 表示按子项数均分整圈(子项数为 1 时角度步长为 0);负值按 0。 |
+| AngleStep | double | 0 | 相邻子项之间的角度(度);0 表示按子项数均分整圈(子项数为 1 时角度步长为 0);NaN/负值/正无穷一律按 0(强制回调)。 |
 | ItemSize | Size | 0,0 | 强制赋予每个子项的尺寸;两个分量都大于 0 才生效,否则子项保持自身尺寸(含外边距);NaN/负分量钳 0。 |
 | Center | Point | 计算值 | 只读(Browsable(false)):环心坐标(内容区中心);布局未发生时退化为内容区原点。 |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | 继承自 FluentLayoutPanel / Panel,同基类语义。 |
@@ -626,7 +626,7 @@ Flexbox 面板:子项沿一条主轴流动、必要时折行,剩余空间按规�
 | Columns | int | 0 | 横向列数;0 表示按可用宽度能塞几个算几个(宽度无约束时按 √子项数取整);负值钳 0。 |
 | Rows | int | 0 | 纵向行数;0 表示按可用高度自动;只给 Rows 不给 Columns 时列数按 ceil(子项数 / Rows) 反推。 |
 | CellSize | Size | 0,0 | 单元尺寸;为空(长边未给)时取最大子项(下限 24);只给一条边时另一条按 FlatRatio(≈0.866 = √3/2)推算,比例不合即单纯拉伸格子。 |
-| Gap | double | 4(FluentLayoutPanel.DefaultCellGap) | 相邻单元之间保留的空隙(DIP);NaN/负值按 0。 |
+| Gap | double | 4(FluentLayoutPanel.DefaultCellGap) | 相邻单元之间保留的空隙(DIP);NaN/负值/正无穷一律按 0(强制回调)。 |
 | Orientation | FluentHoneycombOrientation | Horizontal | 错位方向:Horizontal 按列排布、平顶六边形、隔列下沉半格;Vertical 按行排布、尖顶六边形、隔行内缩半格。 |
 | ClipChildren | bool | false | 是否把每个子项裁成本格六边形(UIElement.Clip 几何裁剪,对应蓝本 Control.Region);关闭时子项保持方形。 |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | 继承自 FluentLayoutPanel / Panel。 |
@@ -658,8 +658,8 @@ Flexbox 面板:子项沿一条主轴流动、必要时折行,剩余空间按规�
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Columns | int | 2 | 并行铺排的轨道数(Vertical 为列、Horizontal 为行),至少 1(强制回调)。 |
-| Gap | double | 6(DefaultSpacing) | 相邻子项与相邻轨道之间的空隙(DIP);NaN/负值按 0。 |
+| Columns | int | 2 | 并行铺排的轨道数(Vertical 为列、Horizontal 为行);小于 1 钳到 1,超过 MaxColumns = 1024 钳到上限(强制回调,免得按轨道数分配的数组撑爆内存)。 |
+| Gap | double | 6(DefaultSpacing) | 相邻子项与相邻轨道之间的空隙(DIP);NaN/负值/正无穷一律按 0(强制回调)。 |
 | Orientation | FluentWaterfallOrientation | Vertical | 生长方向:Vertical 固定列数往下长,Horizontal 固定行数往右长。 |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | 继承自 FluentLayoutPanel / Panel。 |
 
@@ -697,7 +697,7 @@ Flexbox 面板:子项沿一条主轴流动、必要时折行,剩余空间按规�
 | --- | --- | --- | --- |
 | Rows | int | 0 | 行数;0 表示由 Columns 与子项数自动推导;负值钳 0。 |
 | Columns | int | 1 | 列数,至少 1(强制回调)。 |
-| Gap | double | 6(DefaultSpacing) | 格子之间的水平/垂直空隙(DIP);NaN/负值按 0。 |
+| Gap | double | 6(DefaultSpacing) | 格子之间的水平/垂直空隙(DIP);NaN/负值/正无穷一律按 0,有限大值原样保留(强制回调)。 |
 | HideOverflowCells | bool | true | 超出行×列的子项是否折叠;关闭则继续追加格子。折叠只动本面板折起来的项,不覆盖用户自设的 Collapsed。 |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | 继承自 FluentLayoutPanel / Panel。 |
 
@@ -732,8 +732,8 @@ Fluent 换行面板:从左到右排成一行、放不下折到下一行;对应�
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Orientation | Orientation | Horizontal | 排列方向:水平逐行折行,垂直逐列折列;语义与原生 WrapPanel.Orientation 一致(注意这是本面板自己的属性,与原生同名属性互不相干)。 |
-| ItemSpacing | double | 6(DefaultSpacing) | 同一行(垂直排列时同一列)内两邻项之间的空隙(DIP);NaN/负值按 0。 |
-| RowSpacing | double | 6 | 相邻两行(垂直排列时两列)之间的空隙;同上钳制。 |
+| ItemSpacing | double | 6(DefaultSpacing) | 同一行(垂直排列时同一列)内两邻项之间的空隙(DIP);NaN/负值/正无穷一律按 0(强制回调)。 |
+| RowSpacing | double | 6 | 相邻两行(垂直排列时两列)之间的空隙;钳制同 ItemSpacing。 |
 | UniformCells | bool | false | 是否把所有项折成同一尺寸再排布;关闭时每项按自己的尺寸占位,与原生一致。 |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | 继承自 FluentLayoutPanel / Panel。 |
 
@@ -761,12 +761,12 @@ Fluent 布局面板的公共基类(抽象,`ToolboxItem(false)`,不可实例化):
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Padding | Thickness | 0,0,0,0(注意:FluentElementGroup 覆写元数据默认值为 6) | 内容区内缩距离(DIP),语义等同 WinForms Control.Padding,AffectsMeasure。 |
+| Padding | Thickness | 0,0,0,0(注意:FluentElementGroup 覆写元数据默认值为 6) | 内容区内缩距离(DIP),语义等同 WinForms Control.Padding,AffectsMeasure;分量 NaN 与负值按 0,超上限夹到 MaxPadding = 4096(强制回调)。 |
 | CornerRadius | CornerRadius | 0,0,0,0 | 表面圆角;为 0 时背景交给 Panel.Background 直接铺满,大于 0 时按四角最小值(收敛到短边一半)画圆角背景并裁剪子项,AffectsRender。 |
 | Background | Brush | null(继承 Panel) | 面板底色。 |
 | Children | UIElementCollection | 空 | 子项集合(继承自 Panel)。 |
 
-常量:DefaultSpacing = 6(蓝本各面板默认项间距)、DefaultCellGap = 4(蜂窝面板默认单元间距)。
+常量:DefaultSpacing = 6(蓝本各面板默认项间距)、DefaultCellGap = 4(蜂窝面板默认单元间距)、MaxPadding = 4096(单侧内缩距离上限)。
 
 ### 与蓝本的统一取舍
 

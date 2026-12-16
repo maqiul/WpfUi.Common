@@ -296,7 +296,7 @@ Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | CornerRadius | CornerRadius | `4` | 外壳圆角。 |
-| ItemHeight | double | `30.0` | 单行节点高度；`TreeViewItem` 样式经 `AncestorType={x:Type TreeView}` 绑定读取。 |
+| ItemHeight | double | `30.0` | 单行节点高度；`TreeViewItem` 样式经 `AncestorType={x:Type TreeView}` 绑定读取。非有限值退回 `DefaultItemHeight` = 30，有限值夹进 [`MinimumItemHeight` = 8, `MaxItemHeight` = 1024]（强制回调）。 |
 | Items / ItemsSource | 继承 | — | 蓝本的 `RootNodes` 在这里就是往 `Items` / `ItemsSource` 放 `FluentTreeNode` 实例。 |
 | RootNodes | ItemCollection | 同 `Items`（只读，`[Browsable(false)]`） | 蓝本 `RootNodes` 的同名别名：返回的就是 `ItemsControl.Items` **本身**，同一实例而非快照，`Items.Add` 与 `RootNodes.Add` 完全等价，蓝本的 `treeView.RootNodes.Add(node)` 可原样搬过来。原生名 `Items` 仍是主用法，XAML 隐式集合也写 `Items`。 |
 | ItemTemplate | DataTemplate | 构造时预置内置层级模板 | 模板内容为「图标 + 文字」的水平 `StackPanel`，子层级绑定 `FluentTreeNode.Nodes`；用户在 XAML 或代码里另赋 `ItemTemplate` / `ItemTemplateSelector` 即覆盖。 |
@@ -373,6 +373,7 @@ private void OnNodeExpandedChanged(object sender, FluentTreeNodeEventArgs e)
 - 嵌套层级靠样式自引用生效：`FluentTreeViewItemStyle` 内部又设了一次 `ItemContainerStyle`，因此第二层以下同样是 Fluent 行。
 - 无子节点的分支由模板触发器把箭头收起（`HasItems` 为 False），点箭头只展开不选中，点其余区域选中行。
 - 绑定自有数据类时用 `HierarchicalDataTemplate`，并把 `ItemsSource` 指向子集合属性；此时 `NodeExpandedChanged` 的参数 `Node` 为 null。
+- 按字段取文本（`DisplayMemberPath`）要先把手上的模板置空：`tree.ItemTemplate = null; tree.DisplayMemberPath = "Name";`。构造时预置了匹配 `FluentTreeNode` 的层级模板，而原生 `ItemsControl` 认定 `DisplayMemberPath` 与 `ItemTemplate` / `ItemTemplateSelector` 互斥，直接设路径会抛异常（原生 `ListBox` 同款语义，不是本库的限制）。
 
 ## FluentDataGrid
 
@@ -442,8 +443,8 @@ Fluent 图块网格：派生 `ListBox` + `WrapPanel` 面板，圆角图块（默
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | CornerRadius | CornerRadius | `4`（`AddOwner`） | 外壳圆角。 |
-| TileSize | Size | `88,88` | 单个图块的目标尺寸；带 coercion，宽高小于 24 一律收敛到 24（蓝本同款下限）。 |
-| Spacing | double | `6.0` | 图块间距；负值收敛为 0。`WrapPanel` 没有间距概念，实际按半间距拆到容器四周。 |
+| TileSize | Size | `88,88` | 单个图块的目标尺寸；带 coercion，宽高小于 24、NaN 与无穷一律收敛到 24（蓝本同款下限）。 |
+| Spacing | double | `6.0` | 图块间距；负值、NaN 与无穷收敛为 0，上限 `MaxSpacing` = 4096（再大就会把半间距外边距加成无穷，`WrapPanel` 量出无穷宽直接抛异常）。`WrapPanel` 没有间距概念，实际按半间距拆到容器四周。 |
 | StretchTiles | bool | `true` | 是否把整行铺满；`false` 时保持 `TileSize` 宽度。列数与单元宽算法与蓝本 `ComputeGridMetrics` 一致（DIP 即逻辑像素，不乘 Scale）。 |
 | TextSelector | Func&lt;object, string&gt; | null | 图块标题取字委托；优先级高于 `DisplayMember`。 |
 | IconSelector | Func&lt;object, SymbolRegular&gt; | null | 图块图标委托；返回 `SymbolRegular.Empty` 时该行收起不画。 |
@@ -704,7 +705,7 @@ private void OnFontsTransferred(object sender, FluentTransferEventArgs e)
 | DataCount | int | `0` | 被分页的条目总数；coercion 钳为非负；变化会重新钳位 `PageIndex` 并重绘。 |
 | PageSize | int | `10` | 每页条目数；小于 1 钳为 1；变化同上。 |
 | PageIndex | int | `1` | 当前页码，从 1 起（`DefaultProperty`）。赋值超范围时先回写夹好的值、第二次回调才发事件，因此调用方只会看到合法页码。 |
-| MaxPageButtons | int | `5` | 折成省略号之前最多平铺多少个页码按钮；小于 1 钳为 1。 |
+| MaxPageButtons | int | `5` | 页码按钮数量上限：总页数 ≤ 本值 + 2 时全部平铺，超过才折成省略号；小于 1 钳为 1。 |
 | ShowSummary | bool | `true` | 是否在按钮左侧画「首项-末项 / 总数」；`DataCount` 为 0 时显示 `0-0 / 0`。 |
 | PageCount | int | 只读计算属性 | `Math.Max(1, (DataCount + PageSize - 1) / PageSize)`，`Browsable(false)`、不序列化。 |
 

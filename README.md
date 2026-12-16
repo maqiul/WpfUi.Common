@@ -286,6 +286,33 @@ Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
+### 1.1.0
+
+- 一轮加固版，目标是「脏值灌不进、事件不漏、焦点能重绘」：用反射把每个公开依赖属性逐个喂 NaN / 负值 / 正无穷 / 类型极值，
+  再配五路读码审计逐条核实，只修可证的缺陷。
+- **钳制自身才是崩溃源**：布局面板的强制回调写 `return 0;` 装箱成 `Int32`，属性系统按 `double` 复核后直接抛
+  「“0”不是属性“RowSpacing”的有效值」——XAML 里写一个负数不是被钳制而是炸宿主。该回调挂在 `FluentLayoutPanel` 基类上，
+  八个 double 属性、八个派生面板一起中招。同批扫出的另外两类问题:既有钳制里 `Math.Max` / `Math.Min` 对 NaN 与正无穷原样放行,
+  以及一批属性压根没有钳制。
+- 新增钳制与上限：`FluentLayoutPanel.Padding`（此前完全不钳，分量直接加进期望尺寸）→ `MaxPadding = 4096`；
+  `FluentElementGroup` 的 CellWidth / CellHeight / Gap（会量出 NaN / 无穷并在 Arrange 抛异常）→ `MaxCellSize = 4096`；
+  `FluentWaterfallPanel.Columns = int.MaxValue` 原本是 `OutOfMemoryException`（每轨道一个数组）→ `MaxColumns = 1024`；
+  `FluentTreeView.ItemHeight`（此前无钳制）夹进 [8, 1024]、非有限值退回 30；状态栏 / 标签容器 / 工具栏的 Gap 补齐
+  `MaxGap = 4096`（对齐 `FluentButtonGroup` 既有约定），`FluentGridView.Spacing` 补 `MaxSpacing = 4096`。
+- 全库把 `Math.Max` / `Math.Min` 挡不住的 NaN 与正无穷统一收口（新增 `FluentPainting.IsFinite` / `FiniteAtLeast`）；
+  `FluentRangeSlider` 与 `FluentTimeBar` 的自校正一律改走 `SetCurrentValue`，不再把宿主的 `Mode=TwoWay` 绑定顶掉，
+  量程被 NaN / 无穷占住时直接回滚原值。
+- 交互与泄漏：`FluentCoverView` / `FluentPickerBase` 的自绘焦点环补键盘聚焦重绘（Tab 进出此前不刷新）；
+  `FluentCoverFlow` 在捕获被切窗口或系统弹窗抢走时按松手吸附，不再停在半格；`FluentCarousel` 只认指示器宿主里
+  长出来的按钮，幻灯片内容里的 Button 不再被当成圆点吞掉；`FluentPropertyGrid` 把已开编辑器内的二次点击交还给
+  编辑器放光标；`FluentPagination` 在没有鼠标捕获时也能清掉按压态；`FluentTitleBar` 重复套模板不再往标题栏宿手上
+  叠 `Loaded`；`FluentTreeGrid` 对移除的列与 `Reset`（不带 OldItems）清扫钩子，被丢弃的节点不再反过来拖整表重建；
+  `FluentScrollBar` 的淡出计时表离树即停；`ApplicationThemeManager` 与 `SystemThemeWatcher` 的静态表每次登记先清
+  失效条目，不再只增不减。
+- 手册同步：脏值口径、新增公开常量与 `FluentTreeView` 的 `DisplayMemberPath` / `ItemTemplate` 互斥（需先置空模板）
+  逐条写进中英双份；冒烟自检 170 → **185 项**，新增 15 项（含 5 组脏值回归），net46 起七个目标框架全绿，
+  `-warnaserror` 零警告。
+
 ### 1.0.9
 
 - 纯文档版本，行为零改动。手册是打进 nupkg 的，所以这轮补的条目必须走一次发版才能到消费者手上。

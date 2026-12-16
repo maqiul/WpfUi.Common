@@ -167,6 +167,9 @@ namespace WpfUi.Common.Controls
             set { SetValue(CornerRadiusProperty, value); }
         }
 
+        /// <summary>缝隙上限（DIP）：只为挡住 <see cref="double.MaxValue"/> 这类一加就溢出的灌入值。</summary>
+        public const double MaxGap = 4096;
+
         /// <summary>相邻段之间的缝隙（DIP），默认 <see cref="SegmentGap"/>，负值按 0 处理。</summary>
         [Category("Fluent UI")]
         [DefaultValue(SegmentGap)]
@@ -175,13 +178,26 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentButtonGroup),
-            new FrameworkPropertyMetadata(SegmentGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(SegmentGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoerceGap));
 
         /// <summary>相邻段之间的间距。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
+        }
+
+        /// <summary>缝隙的强制回调：负值与 NaN 收 0，无穷与超界值压到 <see cref="MaxGap"/>。</summary>
+        internal static object CoerceGap(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            if (!(value > 0))
+            {
+                return 0.0;
+            }
+
+            // NaN 与任何比较都是 false，故用「不大于 0 就归零」一并挡掉；Math.Min 顺带把正无穷压到上限
+            return Math.Min(value, MaxGap);
         }
 
         /// <summary>选中段下标，-1 表示无选中；越界自动收敛（与蓝本的钳位规则一致）。可双向绑定。</summary>
@@ -918,7 +934,7 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentButtonGroupPanel),
-            new FrameworkPropertyMetadata(FluentButtonGroup.SegmentGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(FluentButtonGroup.SegmentGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, FluentButtonGroup.CoerceGap));
 
         /// <summary>相邻段之间的间距。</summary>
         public double Gap

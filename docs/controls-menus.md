@@ -173,14 +173,14 @@ Fluent 工具条：对应蓝本的 `FluentToolStrip`（继承原生 `ToolStrip` 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Orientation | Orientation | Horizontal（`FrameworkPropertyMetadataOptions.AffectsMeasure`，变化回调重算分隔线方向并复位缓存） | 条目排布方向，对应蓝本 `LayoutStyle` |
-| Gap | double | 4（常量 `DefaultGap`） | 条目间距（DIP）；setter 把负值按 0 处理，下发给 `FluentToolBarPanel` |
+| Gap | double | 4（常量 `DefaultGap`） | 条目间距（DIP）；强制回调把 NaN 与负值收成 0，正无穷与超大值夹到 `MaxGap` = 4096，下发给 `FluentToolBarPanel` |
 | IsOverflowEnabled | bool | true（AffectsMeasure） | 是否允许溢出，对应蓝本 `CanOverflow`；关掉后条目一律排在条上（可能被裁切） |
 | ShowItemToolTips | bool | true | 条目悬停提示总开关，对应蓝本 `ShowItemToolTips`；变化时对已生成容器重设 `ToolTipService.IsEnabled` |
 | IsOverflowOpen | bool | false | 溢出菜单是否展开；模板里「…」按钮与浮层双向绑定本属性 |
 | HasOverflowItems | bool | false（`RegisterReadOnly`，由排版计算写入） | 当前是否有条目被折进溢出菜单，模板据此决定「…」按钮显隐 |
 | HiddenItemCount | int | 0（`RegisterReadOnly`，由排版计算写入） | 当前被隐藏的条目数量 |
 
-公开常量：`PartItemsPanel = "PART_ItemsPanel"`、`PartOverflowButton = "PART_OverflowButton"`、`PartOverflowPopup = "PART_OverflowPopup"`、`PartOverflowHost = "PART_OverflowHost"`（模板部件名）、`DefaultGap = 4`（条目默认间距）、`OverflowButtonSize = 28`（溢出按钮沿主轴预留尺寸）。
+公开常量：`PartItemsPanel = "PART_ItemsPanel"`、`PartOverflowButton = "PART_OverflowButton"`、`PartOverflowPopup = "PART_OverflowPopup"`、`PartOverflowHost = "PART_OverflowHost"`（模板部件名）、`DefaultGap = 4`（条目默认间距）、`MaxGap = 4096`（间距钳制上限）、`OverflowButtonSize = 28`（溢出按钮沿主轴预留尺寸）。
 
 附加属性：
 
@@ -307,7 +307,7 @@ private void OnToolBarItemClick(object sender, System.Windows.RoutedEventArgs e)
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Orientation | Orientation | Horizontal（AffectsMeasure） | 排布方向，由 `FluentToolBar.Orientation` 下发 |
-| Gap | double | `FluentToolBar.DefaultGap`（4，AffectsMeasure） | 条目间距（DIP）；setter 把负值按 0 处理 |
+| Gap | double | `FluentToolBar.DefaultGap`（4，AffectsMeasure） | 条目间距（DIP）；由 `FluentToolBar.CoerceGap` 强制回调钳制（NaN 与负值→0，上限 `FluentToolBar.MaxGap` = 4096） |
 
 测量阶段每个孩子都以无限约束量自然尺寸，主轴累加（含间距）、交叉轴取最大；排列阶段沿主轴依次摆放，交叉轴给出整块区域，由条目自己的对齐属性决定居中还是拉伸。之所以不用现成的 `StackPanel`，是因为溢出搬移需要在测量阶段拿到每个孩子的自然尺寸，独立面板便于后续扩展。
 
@@ -333,7 +333,7 @@ Fluent 功能区：对应蓝本 `FluentRibbon`，一行标签头压在分组的�
 | Tabs | FluentRibbonTabCollection | 构造时创建的空集合 | 标签页集合（含隐藏页）。`[ContentProperty("Tabs")]`，XAML 直接写子元素即可 |
 | SelectedIndex | int | -1（`BindsTwoWayByDefault`） | 当前展示页在**可见标签**序列里的下标（隐藏页被跳过，不是 `Tabs` 的物理位置）；越界自动钳位（负值收到 -1，超大收到最后一页），可双向绑定 |
 | SelectedTab | FluentRibbonTab | 空功能区为 null | 当前展示的标签页，只读（`[Browsable(false)]`），对应蓝本 `SelectedTab` |
-| CommandHeight | double | `CommandHeightDefault` = 92，强制下限 40（AffectsMeasure） | 标签行下方命令面板的高度（DIP），与蓝本默认值与下限同规则；改值会触发一次重排 |
+| CommandHeight | double | `CommandHeightDefault` = 92，强制下限 40（AffectsMeasure） | 标签行下方命令面板的高度（DIP），与蓝本默认值与下限同规则；NaN 与无穷同样落到下限 40；改值会触发一次重排 |
 | ShowScrollButtons | bool | true | 内容放不下时是否在右缘显示左右滚动 Chevron，对应蓝本 `ShowScrollButtons`；同时是滚轮横滚的开关 |
 | StatusText | string | `string.Empty`（null 会被强制成空串） | 底部状态条文字；空串则整条状态条收起 |
 

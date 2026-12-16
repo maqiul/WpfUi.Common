@@ -730,7 +730,8 @@ namespace WpfUi.Common.Controls
         private static object CoerceDigitSize(DependencyObject d, object baseValue)
         {
             Size size = (Size)baseValue;
-            return new Size(Math.Max(MinimumDigitWidth, size.Width), Math.Max(MinimumDigitHeight, size.Height));
+            return new Size(FluentPainting.FiniteAtLeast(size.Width, MinimumDigitWidth),
+                FluentPainting.FiniteAtLeast(size.Height, MinimumDigitHeight));
         }
 
         private static void OnTimeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

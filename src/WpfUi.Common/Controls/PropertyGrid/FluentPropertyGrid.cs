@@ -511,6 +511,12 @@ namespace WpfUi.Common.Controls
             }
 
             int index = _rows.IndexOf(row);
+            if (ReferenceEquals(_editingRow, row) && IsInsideEditor(source, row))
+            {
+                // 这一行已经开着编辑器，且点的是编辑器自身：把点击交还给编辑器去放光标、选文字
+                return;
+            }
+
             SelectIndex(index);
 
             // 名 / 值列命中判定按蓝本对整行宽度算，因此取行容器的坐标而不是被命中的子元素
@@ -1326,6 +1332,29 @@ namespace WpfUi.Common.Controls
             _items.UpdateLayout();
             DependencyObject container = _items.ItemContainerGenerator.ContainerFromItem(row);
             return container == null ? null : FindDescendant<ContentControl>(container, PartEditorHost);
+        }
+
+        /// <summary>命中的可视元素是否落在给定行的编辑器之内（编辑器自身算在内）。</summary>
+        private bool IsInsideEditor(DependencyObject source, FluentPropertyGridRow row)
+        {
+            ContentControl host = FindEditorHost(row);
+            if (host == null || source == null)
+            {
+                return false;
+            }
+
+            DependencyObject node = source;
+            while (node != null)
+            {
+                if (ReferenceEquals(node, host))
+                {
+                    return true;
+                }
+
+                node = VisualTreeHelper.GetParent(node);
+            }
+
+            return false;
         }
 
         private static T FindDescendant<T>(DependencyObject root, string name) where T : FrameworkElement

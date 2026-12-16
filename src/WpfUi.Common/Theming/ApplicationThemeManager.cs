@@ -193,10 +193,16 @@ namespace WpfUi.Common.Theming
                 return;
             }
 
-            foreach (WeakReference<ResourceDictionary> existing in _sites)
+            // 没有 Application 时按元素登记，作用域被回收后留下的空壳必须顺手摘掉，
+            // 否则表只增不减，每次构造控件都要白扫一遍
+            for (int i = _sites.Count - 1; i >= 0; i--)
             {
                 ResourceDictionary site;
-                if (existing.TryGetTarget(out site) && ReferenceEquals(site, root))
+                if (!_sites[i].TryGetTarget(out site))
+                {
+                    _sites.RemoveAt(i);
+                }
+                else if (ReferenceEquals(site, root))
                 {
                     return;
                 }

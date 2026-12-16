@@ -173,14 +173,14 @@ A Fluent tool bar: corresponds to the blueprint's `FluentToolStrip` (the class d
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | Orientation | Orientation | Horizontal (`FrameworkPropertyMetadataOptions.AffectsMeasure`; the change callback recomputes the separator direction and resets the cache) | Item layout direction, matching the blueprint's `LayoutStyle` |
-| Gap | double | 4 (constant `DefaultGap`) | Item spacing (DIP); the setter treats negative values as 0, and it is handed down to `FluentToolBarPanel` |
+| Gap | double | 4 (constant `DefaultGap`) | Item spacing (DIP); a coercion callback turns NaN and negative values into 0 and clamps positive infinity and oversized values to `MaxGap` = 4096, and it is handed down to `FluentToolBarPanel` |
 | IsOverflowEnabled | bool | true (AffectsMeasure) | Whether overflow is allowed, matching the blueprint's `CanOverflow`; when off every item stays on the bar (possibly clipped) |
 | ShowItemToolTips | bool | true | Master switch for item tooltips, matching the blueprint's `ShowItemToolTips`; on change it resets `ToolTipService.IsEnabled` for already generated containers |
 | IsOverflowOpen | bool | false | Whether the overflow menu is expanded; the "…" button and the popup in the template bind two-way to this property |
 | HasOverflowItems | bool | false (`RegisterReadOnly`, written by the layout pass) | Whether items are currently folded into the overflow menu; the template uses it to show or hide the "…" button |
 | HiddenItemCount | int | 0 (`RegisterReadOnly`, written by the layout pass) | Number of currently hidden items |
 
-Public constants: `PartItemsPanel = "PART_ItemsPanel"`, `PartOverflowButton = "PART_OverflowButton"`, `PartOverflowPopup = "PART_OverflowPopup"`, `PartOverflowHost = "PART_OverflowHost"` (template part names), `DefaultGap = 4` (default item spacing), `OverflowButtonSize = 28` (size reserved along the main axis for the overflow button).
+Public constants: `PartItemsPanel = "PART_ItemsPanel"`, `PartOverflowButton = "PART_OverflowButton"`, `PartOverflowPopup = "PART_OverflowPopup"`, `PartOverflowHost = "PART_OverflowHost"` (template part names), `DefaultGap = 4` (default item spacing), `MaxGap = 4096` (the spacing clamp cap), `OverflowButtonSize = 28` (the size reserved along the main axis for the overflow button).
 
 Attached properties:
 
@@ -307,7 +307,7 @@ The tool bar's layout panel, derived from `Panel`: items are placed along a sing
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | Orientation | Orientation | Horizontal (AffectsMeasure) | Layout direction, handed down from `FluentToolBar.Orientation` |
-| Gap | double | `FluentToolBar.DefaultGap` (4, AffectsMeasure) | Item spacing (DIP); the setter treats negative values as 0 |
+| Gap | double | `FluentToolBar.DefaultGap` (4, AffectsMeasure) | Item spacing (DIP); clamped by the `FluentToolBar.CoerceGap` coercion callback (NaN and negative values to 0, capped at `FluentToolBar.MaxGap` = 4096) |
 
 During Measure every child is measured under infinite constraints to get its natural size: the main axis accumulates (gaps included) and the cross axis takes the maximum. Arrange places children one after another along the main axis and hands each the full cross-axis extent, letting the item's own alignment decide whether it centers or stretches. A ready-made `StackPanel` is not used because the overflow move needs each child's natural size during Measure, and a dedicated panel is easier to extend later.
 
@@ -333,7 +333,7 @@ A Fluent ribbon: corresponds to the blueprint `FluentRibbon`, a row of tab heade
 | Tabs | FluentRibbonTabCollection | empty collection created in the constructor | Collection of tab pages (hidden ones included). `[ContentProperty("Tabs")]`, so children are written directly in XAML |
 | SelectedIndex | int | -1 (`BindsTwoWayByDefault`) | Index of the displayed page within the **visible tab** sequence (hidden pages are skipped, so it is not the physical position in `Tabs`); out-of-range values are clamped automatically (negative converges to -1, too large to the last page); bindable two-way |
 | SelectedTab | FluentRibbonTab | null for an empty ribbon | The currently displayed tab page, read-only (`[Browsable(false)]`), matching the blueprint's `SelectedTab` |
-| CommandHeight | double | `CommandHeightDefault` = 92, coerced to a floor of 40 (AffectsMeasure) | Height of the command panel below the tab row (DIP), with the blueprint's default and floor; changing it triggers one re-layout |
+| CommandHeight | double | `CommandHeightDefault` = 92, coerced to a floor of 40 (AffectsMeasure) | Height of the command panel below the tab row (DIP), with the blueprint's default and floor; NaN and infinity land on the same floor; changing it triggers one re-layout |
 | ShowScrollButtons | bool | true | Whether left / right scroll chevrons appear at the right edge when content does not fit, matching the blueprint's `ShowScrollButtons`; also the switch for mouse-wheel horizontal scrolling |
 | StatusText | string | `string.Empty` (null is coerced to an empty string) | Text of the bottom status bar; an empty string collapses the whole bar |
 

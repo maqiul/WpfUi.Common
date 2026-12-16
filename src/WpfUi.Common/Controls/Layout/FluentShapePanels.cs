@@ -683,7 +683,10 @@ namespace WpfUi.Common.Controls
     [Description("Fluent 瀑布面板，短轨优先密铺不同高度的内容。")]
     public class FluentWaterfallPanel : FluentLayoutPanel
     {
-        /// <summary>并行铺排的轨道数，至少 1，默认 2（与蓝本一致）。</summary>
+        /// <summary>轨道数的上限：轨道数组按本值分配，宿主灌入 <see cref="int.MaxValue"/> 时会直接把内存吃穿。</summary>
+        public const int MaxColumns = 1024;
+
+        /// <summary>并行铺排的轨道数，至少 1、至多 <see cref="MaxColumns"/>，默认 2（与蓝本一致）。</summary>
         [Category("Fluent UI")]
         [DefaultValue(2)]
         [Description("并行铺排的轨道数。")]
@@ -691,7 +694,18 @@ namespace WpfUi.Common.Controls
             "Columns",
             typeof(int),
             typeof(FluentWaterfallPanel),
-            new FrameworkPropertyMetadata(2, FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoerceAtLeastOne));
+            new FrameworkPropertyMetadata(2, FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoerceColumns));
+
+        private static object CoerceColumns(DependencyObject d, object baseValue)
+        {
+            int value = (int)baseValue;
+            if (value < 1)
+            {
+                return 1;
+            }
+
+            return value > MaxColumns ? MaxColumns : value;
+        }
 
         /// <summary>轨道数，至少 1。</summary>
         public int Columns

@@ -210,7 +210,7 @@ python tools/gen_palette.py --source <FluentPalette.cs 路径> --out <输出目�
 | `TextFillDisabled` | `#5C000000` | `#5DFFFFFF` | 禁用文本 |
 | `TextPlaceholder` | `#9E000000` | `#87FFFFFF` | 输入框占位符 |
 | `TextFillInverse` | `#FFFFFFFF` | `#E4000000` | 反色文本(深底浮层、徽标) |
-| `AccentTextFillDisabled` \* | `#5C000000` | `#5DFFFFFF` | 强调色链接/文本的禁用态 |
+| `AccentTextFillDisabled` | `#5C000000` | `#5DFFFFFF` | 强调色链接/文本的禁用态 |
 | `TextOnAccentSelectedText` | `#FFFFFFFF` | `#FFFFFFFF` | 选区文本颜色 |
 | `TextOnAccentPrimary` \* | `#FFFFFFFF` | `#FF000000` | 强调色底上的主文字(按亮度自动黑/白) |
 | `TextOnAccentSecondary` \* | `#B3FFFFFF` | `#80000000` | 强调色底上的次级文字 |
@@ -522,7 +522,7 @@ System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalizatio
 
 ### 样式字典汇总
 
-`Themes/Controls.xaml` 把 30 本按分类拆分的样式字典合并成一本,`ControlsDictionary` 与
+`Themes/Controls.xaml` 把 32 本按分类拆分的样式字典合并成一本,`ControlsDictionary` 与
 `Themes/Generic.xaml` 都指向它(逐个取自 `Themes/Controls.xaml` 的 `MergedDictionaries`):
 
 | 序号 | 字典(`Themes/Controls/`) | 序号 | 字典 |
@@ -542,6 +542,7 @@ System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalizatio
 | 13 | `FluentProgress.xaml` | 28 | `FluentColor.xaml` |
 | 14 | `FluentDialogs.xaml` | 29 | `FluentRibbon.xaml` |
 | 15 | `FluentNavigation.xaml` | 30 | `FluentProperty.xaml` |
+| 31 | `FluentData.xaml` | 32 | `FluentToolBar.xaml` |
 
 这些字典里的取色 **一律走动态资源**,例如 `<Setter Property="Background"
 Value="{DynamicResource CardBackgroundFillDefaultBrush}" />`,所以主题字典一换就跟着变。

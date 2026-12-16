@@ -671,7 +671,7 @@ PageHost.Show(new FluentLabel { Text = "第二页" });
 | --- | --- | --- | --- |
 | Items | FluentCoverItemCollection | 构造时创建的集合（只读依赖属性） | 按顺序排列的封面块。`ContentProperty`，可在 XAML 里直接写子元素。 |
 | SelectedIndex | int | -1 | 套强调色框的块下标；空集合或负值收敛为 -1，越界夹到最后一块。`DefaultProperty`。 |
-| ItemSize | Size | new Size(140, 116) | 单个块的尺寸（含标题行），两轴下限 `MinimumItemSize`。 |
+| ItemSize | Size | new Size(140, 116) | 单个块的尺寸（含标题行），两轴下限 `MinimumItemSize`，非有限分量一并落到下限。 |
 | Gap | int | 8 | 块间距（横纵同值），负值夹到 0。 |
 | Columns | int | 0 | 每行块数，0 表示按宽度尽量排满，负值夹到 0。 |
 | ShowDescription | bool | true | 是否在标题下方再画一行说明。 |
@@ -688,7 +688,7 @@ PageHost.Show(new FluentLabel { Text = "第二页" });
 
 | 常量 | 类型 | 值 | 说明 |
 | --- | --- | --- | --- |
-| CaptionHeight | double | 34 | 块底部标题区高度（DIP）。 |
+| CaptionHeight | double | 40 | 块底部标题区高度（DIP）；蓝本为 34，本库标题下多一行说明，34 会切掉下沿，故取 40。 |
 | ScrollBarWidth | double | 6 | 自绘滚动条宽（DIP）。 |
 | ScrollBarMinimumThumb | double | 28 | 滚动条滑块最短长度（DIP）。 |
 | MinimumItemSize | double | 24 | 块尺寸下限（DIP）。 |
@@ -827,7 +827,7 @@ Gallery.SelectNext();
 | SizeMode | Stretch | Stretch.Uniform | 铺排方式（对应蓝本的 `SizeMode`）：`Uniform` 等比居中、`Fill` 铺满拉伸、`None` 原尺寸按 Padding 摆放，另支持 `UniformToFill`。 |
 | CornerRadius | int | 4 | 圆角半径（DIP），负值夹到 0，0 保持直角。 |
 | ShowBorder | bool | true | 是否绘制 Fluent 立体描边。 |
-| Padding | Thickness | new Thickness(0) | 内边距（DIP），参与铺排计算（WPF 的 `Control` 没有 `Padding`，这里同名补一个依赖属性）。 |
+| Padding | Thickness | new Thickness(0) | 内边距（DIP），参与铺排计算；沿用 WPF `Control` 自带的同名依赖属性，本控件不另行注册。 |
 | AutoPlay | bool | true | 赋图即播；置 false 立即停表，置 true 立即开播。 |
 
 ### 只读属性
@@ -845,7 +845,7 @@ Gallery.SelectNext();
 | --- | --- |
 | PreferredWidth / PreferredHeight | `public const double` = 160 / 160（无约束时的自然尺寸）。 |
 | DefaultFrameDelayMs | `public const int` = 100（帧延迟元数据缺失或非法时的兜底时长，毫秒）。 |
-| ImageProperty / SizeModeProperty / CornerRadiusProperty / ShowBorderProperty / PaddingProperty / AutoPlayProperty | 六项依赖属性标识。 |
+| ImageProperty / SizeModeProperty / CornerRadiusProperty / ShowBorderProperty / AutoPlayProperty | 五项依赖属性标识（`Padding` 沿用 `Control` 自带项，不在此列）。 |
 | FrameChanged（EventHandler） | 每帧推进后触发（蓝本无独立事件，帧通知内藏在重绘里）。 |
 | `void Play()` | 开始逐帧推进；会把 `AutoPlay` 一并置回 true，仅多帧图有效。 |
 | `void Pause()` | 冻结在当前帧；再次 `Play()` 从当前帧继续，不回头。 |

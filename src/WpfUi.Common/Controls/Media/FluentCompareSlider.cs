@@ -404,8 +404,9 @@ namespace WpfUi.Common.Controls
 
         private static object CoerceNonNegative(DependencyObject d, object baseValue)
         {
+            // Math.Max 对 NaN 原样返回、正无穷照收，两者都会带进布局与绘制
             double value = (double)baseValue;
-            return value < 0 ? 0d : value;
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0 ? 0d : value;
         }
 
         private void OnThemeChanged(object sender, EventArgs e)

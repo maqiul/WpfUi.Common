@@ -391,6 +391,7 @@ namespace WpfUi.Common.Controls
         private readonly ObservableCollection<FluentTreeGridColumn> _columns = new ObservableCollection<FluentTreeGridColumn>();
         private readonly ObservableCollection<FluentTreeGridNode> _rootNodes = new ObservableCollection<FluentTreeGridNode>();
         private readonly HashSet<FluentTreeGridNode> _hookedNodes = new HashSet<FluentTreeGridNode>();
+        private readonly HashSet<FluentTreeGridColumn> _hookedColumns = new HashSet<FluentTreeGridColumn>();
         private readonly HashSet<FluentTreeGridNode> _liveNodes = new HashSet<FluentTreeGridNode>();
         private readonly CellTextConverter _cellConverter = new CellTextConverter();
         private bool _suppressSelectionEvent;
@@ -738,9 +739,21 @@ namespace WpfUi.Common.Controls
             }
         }
 
-        /// <summary>列集合变化：新增列挂属性钩子（改动自动重排），然后整表重建。</summary>
+        /// <summary>列集合变化：新增列挂属性钩子（改动自动重排），移除列摘钩，然后整表重建。</summary>
         private void OnColumnsChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                UnhookDetachedColumns();
+            }
+            else if (e.OldItems != null)
+            {
+                for (int i = 0; i < e.OldItems.Count; i++)
+                {
+                    UnhookColumn(e.OldItems[i] as FluentTreeGridColumn);
+                }
+            }
+
             if (e.NewItems != null)
             {
                 for (int i = 0; i < e.NewItems.Count; i++)
@@ -755,7 +768,12 @@ namespace WpfUi.Common.Controls
         /// <summary>根集合变化：新节点递归挂钩，移除节点递归摘钩，然后重建。</summary>
         private void OnRootNodesChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.OldItems != null)
+            // Clear 只发 Reset，此时 OldItems 是 null，不单独兜一遍就把整棵树的钩子全漏下
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                UnhookDetachedNodes();
+            }
+            else if (e.OldItems != null)
             {
                 for (int i = 0; i < e.OldItems.Count; i++)
                 {
@@ -772,12 +790,37 @@ namespace WpfUi.Common.Controls
 
         private void HookColumn(FluentTreeGridColumn column)
         {
-            if (column == null)
+            if (column == null || !_hookedColumns.Add(column))
             {
                 return;
             }
 
             column.PropertyChanged += OnColumnPropertyChanged;
+        }
+
+        /// <summary>摘掉列钩子：不摘的话移除的列会一直把本控件钉在它的事件表上。</summary>
+        private void UnhookColumn(FluentTreeGridColumn column)
+        {
+            if (column == null || !_hookedColumns.Remove(column))
+            {
+                return;
+            }
+
+            column.PropertyChanged -= OnColumnPropertyChanged;
+        }
+
+        /// <summary>摘掉全部已挂钩子但已不在列集合里的列。</summary>
+        private void UnhookDetachedColumns()
+        {
+            var snapshot = new FluentTreeGridColumn[_hookedColumns.Count];
+            _hookedColumns.CopyTo(snapshot);
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                if (!_columns.Contains(snapshot[i]))
+                {
+                    UnhookColumn(snapshot[i]);
+                }
+            }
         }
 
         private void OnColumnPropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -823,6 +866,43 @@ namespace WpfUi.Common.Controls
             }
         }
 
+        /// <summary>
+        /// 集合 Clear 只发 Reset、拿不到被移除的项，只能按当前存活集合清扫一次：
+        /// 摘不到的钩子会让被丢弃的节点一直把本控件钉在它的事件表上。
+        /// </summary>
+        private void UnhookDetachedNodes()
+        {
+            var alive = new HashSet<FluentTreeGridNode>();
+            for (int i = 0; i < _rootNodes.Count; i++)
+            {
+                MarkAlive(_rootNodes[i], alive);
+            }
+
+            var snapshot = new FluentTreeGridNode[_hookedNodes.Count];
+            _hookedNodes.CopyTo(snapshot);
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                if (!alive.Contains(snapshot[i]))
+                {
+                    UnhookNode(snapshot[i]);
+                }
+            }
+        }
+
+        /// <summary>沿 Nodes 递归标记仍挂在树上的节点，防环靠 <see cref="HashSet{T}.Add"/>。</summary>
+        private static void MarkAlive(FluentTreeGridNode node, HashSet<FluentTreeGridNode> alive)
+        {
+            if (node == null || !alive.Add(node))
+            {
+                return;
+            }
+
+            for (int i = 0; i < node.Nodes.Count; i++)
+            {
+                MarkAlive(node.Nodes[i], alive);
+            }
+        }
+
         /// <summary>节点属性变化：展开态走整表重建，文字/图标只刷新行内绑定。</summary>
         private void OnNodePropertyChanged(object sender, PropertyChangedEventArgs e)
         {
@@ -848,6 +928,19 @@ namespace WpfUi.Common.Controls
 
         private void OnNodeChildrenChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
+            // 摘钩要和挂钩对称：子节点被移走后若仍带着钩子，它一次属性改动就能把整表重建拖起来
+            if (e.Action == NotifyCollectionChangedAction.Reset)
+            {
+                UnhookDetachedNodes();
+            }
+            else if (e.OldItems != null)
+            {
+                for (int i = 0; i < e.OldItems.Count; i++)
+                {
+                    UnhookNode(e.OldItems[i] as FluentTreeGridNode);
+                }
+            }
+
             if (e.NewItems != null)
             {
                 for (int i = 0; i < e.NewItems.Count; i++)

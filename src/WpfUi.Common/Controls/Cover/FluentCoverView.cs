@@ -94,6 +94,9 @@ namespace WpfUi.Common.Controls
             SetValue(ItemsPropertyKey, _items);
 
             IsEnabledChanged += delegate { InvalidateVisual(); };
+            // 焦点环看的是 IsKeyboardFocused，Tab 进来和走开都不会触发布局，必须自己重绘
+            GotKeyboardFocus += delegate { InvalidateVisual(); };
+            LostKeyboardFocus += delegate { InvalidateVisual(); };
             Loaded += delegate { ApplicationThemeManager.ThemeChanged += OnThemeChanged; };
             Unloaded += delegate { ApplicationThemeManager.ThemeChanged -= OnThemeChanged; };
         }
@@ -701,7 +704,8 @@ namespace WpfUi.Common.Controls
         private static object CoerceItemSize(DependencyObject d, object baseValue)
         {
             Size size = (Size)baseValue;
-            return new Size(Math.Max(MinimumItemSize, size.Width), Math.Max(MinimumItemSize, size.Height));
+            return new Size(FluentPainting.FiniteAtLeast(size.Width, MinimumItemSize),
+                FluentPainting.FiniteAtLeast(size.Height, MinimumItemSize));
         }
 
         private static object CoerceNonNegative(DependencyObject d, object baseValue)

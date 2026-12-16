@@ -152,7 +152,7 @@ public partial class MainWindow : FluentWindow
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | Title | string | `string.Empty` | 标题文字。留空则取宿主窗口的 `Window.Title`(`OnTitleChanged` 在显式清空时回落,`OnApplyTemplate`/`UpdateTitleFromWindow` 用 `SetCurrentValue` 填入)。样式里 `Title` 为空串时标题 `TextBlock` 折叠。 |
-| Icon | 依赖属性类型 `object`,CLR 包装为 `IconElement` | null | 标题栏图标;注册时带校验回调 `IconElement.CoerceIcon`,因此可直接赋 `Symbol` 枚举或字符串。为 `null` 时样式将 `IconPresenter` 折叠(注释中"取所属窗口的 `Window.Icon`"是意图说明,代码里未做该回落,请直接显式赋值)。 |
+| Icon | 依赖属性类型 `object`,CLR 包装为 `IconElement` | null | 标题栏图标;注册时带强制（coerce）回调 `IconElement.CoerceIcon`,因此可直接赋 `Symbol` 枚举或字符串。为 `null` 时样式将 `IconPresenter` 折叠(注释中"取所属窗口的 `Window.Icon`"是意图说明,代码里未做该回落,请直接显式赋值)。 |
 | ShowHelpButton | bool | false | 是否在最左侧显示帮助键(`CaptionAction.Help`)。变更回调 `OnShowHelpButtonChanged` → `SyncCaptionButtons()`。 |
 | LeadingContent | UIElement | —(注册时未给 `PropertyMetadata`,即 `null`) | 标题左侧自定义内容,返回按钮、面包屑等。模板宿主 `PART_LeadingContent`。 |
 | TrailingContent | UIElement | —(同上) | 系统按钮左侧自定义内容,搜索、设置等。模板宿主 `PART_TrailingContent`。 |

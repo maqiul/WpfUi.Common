@@ -582,25 +582,18 @@ namespace WpfUi.Common.Controls
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
+
+            // 先落标志再放捕获：ReleaseMouseCapture 会同步回调 OnLostMouseCapture，不能让它误当成外部抢走收尾
+            bool wasDragging = _dragging;
+            _dragging = false;
             if (IsMouseCaptured)
             {
                 ReleaseMouseCapture();
             }
 
-            if (_dragging)
+            if (wasDragging)
             {
-                _dragging = false;
-                int snapped = (int)Math.Round((double)GetValue(OffsetProperty));
-                snapped = Math.Max(0, Math.Min(_items.Count - 1, snapped));
-                if (snapped == SelectedIndex)
-                {
-                    AnimateTo(snapped);
-                }
-                else
-                {
-                    SelectedIndex = snapped;
-                }
-
+                SnapDrag();
                 return;
             }
 
@@ -613,6 +606,34 @@ namespace WpfUi.Common.Controls
                 }
 
                 OnItemClicked(EventArgs.Empty);
+            }
+        }
+
+        /// <summary>捕获被外部抢走（切窗口、系统弹窗）时按松手收尾，免得条带停在半格、拖拽标志一直粘着。</summary>
+        protected override void OnLostMouseCapture(MouseEventArgs e)
+        {
+            base.OnLostMouseCapture(e);
+            if (!_dragging)
+            {
+                return;
+            }
+
+            _dragging = false;
+            SnapDrag();
+        }
+
+        /// <summary>把当前偏移吸附到整格；吸附结果与当前选中一致时补一段归位动画（同蓝本）。</summary>
+        private void SnapDrag()
+        {
+            int snapped = (int)Math.Round((double)GetValue(OffsetProperty));
+            snapped = Math.Max(0, Math.Min(_items.Count - 1, snapped));
+            if (snapped == SelectedIndex)
+            {
+                AnimateTo(snapped);
+            }
+            else
+            {
+                SelectedIndex = snapped;
             }
         }
 

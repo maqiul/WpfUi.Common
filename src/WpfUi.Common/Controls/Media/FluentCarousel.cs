@@ -1044,11 +1044,26 @@ namespace WpfUi.Common.Controls
             }
 
             int index = _items.IndexOf(item);
-            if (index >= 0)
+            if (index < 0)
             {
-                Select(index);
-                e.Handled = true;
+                return;
             }
+
+            // 事件挂在整个轮播上，幻灯片内容里的 Button 也拿得到条目作 DataContext，
+            // 只认指示器宿主里长出来的按钮，否则宿主自己的按钮会被顺手吞掉
+            DependencyObject node = dot;
+            while (node != null && !ReferenceEquals(node, _indicatorHost))
+            {
+                node = VisualTreeHelper.GetParent(node);
+            }
+
+            if (node == null)
+            {
+                return;
+            }
+
+            Select(index);
+            e.Handled = true;
         }
 
         private void RaiseSelected()

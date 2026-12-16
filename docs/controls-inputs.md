@@ -77,7 +77,7 @@ Fluent 密码框。WPF 的 `PasswordBox` 是密封类无法继承,因此采用�
 | --- | --- | --- | --- |
 | Password | string | "" | 明文密码;默认双向绑定,赋值同步刷新内部输入框 |
 | HasPassword | bool | false | 当前是否已输入内容(只读依赖属性,供模板/触发器用) |
-| MaxLength | int | 0 | 最大可输入字符数;0 表示不限制,转发给内部密码框 |
+| MaxLength | int | 0 | 最大可输入字符数;0 表示不限制,转发给内部密码框。负数与 `int.MinValue` 一律按 0 处理(原生密码框不接受负长度,会直接抛异常) |
 | ShowRevealButton | bool | true | 是否显示右侧眼睛按钮 |
 | IsPasswordRevealed | bool | false | 是否明文显示;只换显示方式,Password 不变;默认双向绑定 |
 | PlaceholderText | string | "" | 占位文字 |
@@ -270,7 +270,7 @@ Fluent 数字框:文本框加一组上下微调按钮,值始终夹在 `Minimum` 
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Value | double | 0.0 | 当前数值;自动钳位到 [Minimum, Maximum],NaN/无穷保持原值;双向绑定默认 |
+| Value | double | 0.0 | 当前数值;自动钳位到 [Minimum, Maximum],NaN/无穷保持原值;注册时未开 `BindsTwoWayByDefault`,回写要显式 `Mode=TwoWay` |
 | Minimum | double | double.MinValue | 允许的最小值 |
 | Maximum | double | double.MaxValue | 允许的最大值 |
 | SmallChange | double | 1.0 | 微调按钮、上下方向键、滚轮一格的步进量 |
@@ -289,7 +289,7 @@ Fluent 数字框:文本框加一组上下微调按钮,值始终夹在 `Minimum` 
 ### 示例
 
 ```xml
-<ui:FluentNumberBox Value="{Binding Quantity}" Minimum="0" Maximum="99"
+<ui:FluentNumberBox Value="{Binding Quantity, Mode=TwoWay}" Minimum="0" Maximum="99"
                     SmallChange="1" LargeChange="10" Width="140" />
 ```
 
@@ -550,11 +550,11 @@ Fluent 滑块:4 DIP 轨道 + 20 DIP 复合手柄(实心外圈套强调色内点,
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Minimum | double | 0.0 | 轨道左端对应的值;改小时会顶起 Maximum |
-| Maximum | double | 100.0 | 轨道右端对应的值,不得小于 Minimum |
-| LowerValue | double | 25.0 | 区间起点,夹在 Minimum 与 UpperValue 之间(DefaultProperty) |
-| UpperValue | double | 75.0 | 区间终点,夹在 LowerValue 与 Maximum 之间 |
-| TickFrequency | double | 0.0 | 刻度线间隔;0 不画刻度,负数自动钳到 0 |
+| Minimum | double | 0.0 | 轨道左端对应的值;改小时会顶起 Maximum(顶起走 `SetCurrentValue`,宿主的双向绑定不断)。NaN 与无穷退回上一值 |
+| Maximum | double | 100.0 | 轨道右端对应的值,不得小于 Minimum(低于起点时自动压回 Minimum)。NaN 与无穷退回上一值 |
+| LowerValue | double | 25.0 | 区间起点,夹在 Minimum 与 UpperValue 之间(DefaultProperty);夹取与脏值回退都用 `SetCurrentValue`,NaN / 无穷退回上一值 |
+| UpperValue | double | 75.0 | 区间终点,夹在 LowerValue 与 Maximum 之间;同 `LowerValue`,非有限值退回上一值 |
+| TickFrequency | double | 0.0 | 刻度线间隔;0 不画刻度,负数、NaN 与正无穷一律钳到 0 |
 | ActiveThumb | int | 1 | 方向键与滚轮当前挪动哪个手柄:1 前一个、2 后一个;按下手柄或点轨道自动落到最近的那个 |
 | Range | double | —(计算属性) | 区间宽度(UpperValue - LowerValue) |
 
@@ -583,13 +583,13 @@ Fluent 滑块:4 DIP 轨道 + 20 DIP 复合手柄(实心外圈套强调色内点,
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Minimum | double | 0.0 | 刻度尺左端对应的值 |
-| Maximum | double | 24.0 | 刻度尺右端对应的值,必须大于 Minimum(否则自动抬到 Minimum+1) |
-| SelectionStart | double | 6.0 | 选区起点,按 Step 对齐并夹在区间内(DefaultProperty) |
-| SelectionEnd | double | 12.0 | 选区终点,按 Step 对齐并夹在区间内 |
-| TickInterval | double | 3.0 | 相邻刻度线之间的跨度;0 隐藏刻度,负数自动钳到 0 |
+| Minimum | double | 0.0 | 刻度尺左端对应的值;NaN 与无穷退回上一值 |
+| Maximum | double | 24.0 | 刻度尺右端对应的值,必须大于 Minimum(否则自动抬到 Minimum+1);NaN 与无穷退回上一值 |
+| SelectionStart | double | 6.0 | 选区起点,先夹进区间再按 Step 对齐(取整可能越界,故夹取在两侧都做);回写走 `SetCurrentValue`,双向绑定不被顶掉。NaN 退回上一值(DefaultProperty) |
+| SelectionEnd | double | 12.0 | 选区终点,规则同 `SelectionStart`;如 `Maximum=23.75` + `Step=0.5` 平移到尽头时末点停在 23.75 而不是 24。NaN 退回上一值 |
+| TickInterval | double | 3.0 | 相邻刻度线之间的跨度;0 隐藏刻度,负数、NaN 与正无穷一律钳到 0 |
 | ShowLabels | bool | true | 是否在每条刻度下方标出数值 |
-| Step | double | 0.25 | 选区边能落到的最小粒度(下限 0.0001) |
+| Step | double | 0.25 | 选区边能落到的最小粒度;小于 0.0001、NaN 与无穷一律抬到 0.0001(`Math.Max` 对 NaN 原样放行,故判定写成 `!(Step >= 0.0001)`) |
 | ReadOnly | bool | false | 只读:选区只能由代码修改,鼠标与键盘失效 |
 | SelectionRange | double | —(计算属性) | 选区跨度(SelectionEnd - SelectionStart) |
 

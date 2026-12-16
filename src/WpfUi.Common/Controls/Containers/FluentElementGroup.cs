@@ -64,7 +64,10 @@ namespace WpfUi.Common.Controls
         {
         }
 
-        /// <summary>单元格宽度（DIP）；0 表示取最宽子项的自然宽度（不低于 <see cref="MinimumCellSize"/>）。</summary>
+        /// <summary>单元格边长与间距的上限（DIP）：单元格尺寸一旦大到让「边长 × 列数」溢出，Arrange 就会收到无穷矩形并直接抛异常。</summary>
+        public const double MaxCellSize = 4096;
+
+        /// <summary>单元格宽度（DIP）；0 表示取最宽子项的自然宽度（不低于 <see cref="MinimumCellSize"/>）。负值与 NaN 按 0（自动）处理，上限 <see cref="MaxCellSize"/>。</summary>
         [Category("Fluent UI")]
         [DefaultValue(0d)]
         [Description("单元格宽度，0 表示按最宽的子项自动取值。")]
@@ -72,16 +75,28 @@ namespace WpfUi.Common.Controls
             "CellWidth",
             typeof(double),
             typeof(FluentElementGroup),
-            new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutParameterChanged));
+            new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutParameterChanged, CoerceCellSize));
 
         /// <summary>单元格宽度，见 <see cref="CellWidthProperty"/>。</summary>
         public double CellWidth
         {
             get { return (double)GetValue(CellWidthProperty); }
-            set { SetValue(CellWidthProperty, value < 0 ? 0 : value); }
+            set { SetValue(CellWidthProperty, value); }
         }
 
-        /// <summary>单元格高度（DIP）；0 表示取最高子项的自然高度（不低于 <see cref="MinimumCellSize"/>）。</summary>
+        /// <summary>单元格边长的强制回调：NaN 与负数收 0（即自动取值），正无穷与超界值压到 <see cref="MaxCellSize"/>。</summary>
+        private static object CoerceCellSize(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            if (!(value > 0))
+            {
+                return 0d;
+            }
+
+            return Math.Min(value, MaxCellSize);
+        }
+
+        /// <summary>单元格高度（DIP）；0 表示取最高子项的自然高度（不低于 <see cref="MinimumCellSize"/>）。负值与 NaN 按 0（自动）处理，上限 <see cref="MaxCellSize"/>。</summary>
         [Category("Fluent UI")]
         [DefaultValue(0d)]
         [Description("单元格高度，0 表示按最高的子项自动取值。")]
@@ -89,16 +104,16 @@ namespace WpfUi.Common.Controls
             "CellHeight",
             typeof(double),
             typeof(FluentElementGroup),
-            new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutParameterChanged));
+            new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutParameterChanged, CoerceCellSize));
 
         /// <summary>单元格高度，见 <see cref="CellHeightProperty"/>。</summary>
         public double CellHeight
         {
             get { return (double)GetValue(CellHeightProperty); }
-            set { SetValue(CellHeightProperty, value < 0 ? 0 : value); }
+            set { SetValue(CellHeightProperty, value); }
         }
 
-        /// <summary>相邻单元格之间的水平 / 垂直间距（DIP），负值按 0 处理。</summary>
+        /// <summary>相邻单元格之间的水平 / 垂直间距（DIP），负值与非有限值按 0 处理，上限 <see cref="MaxCellSize"/>。</summary>
         [Category("Fluent UI")]
         [DefaultValue(DefaultGap)]
         [Description("单元格之间的间距。")]
@@ -106,13 +121,13 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentElementGroup),
-            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutParameterChanged));
+            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, OnLayoutParameterChanged, CoerceCellSize));
 
         /// <summary>单元格间距，见 <see cref="GapProperty"/>。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
         }
 
         /// <summary>行数上限，0 表示不限行数（折行不受约束）；超出容量的子项会被折叠。</summary>
@@ -434,12 +449,8 @@ namespace WpfUi.Common.Controls
         /// <summary>行列数判定：显式上限优先，其次由可用面积推算（与蓝本 <c>OnLayout</c> 同式）。</summary>
         private void ComputeGrid(int count, double areaWidth, double areaHeight, double cellWidth, double cellHeight, double gap, out int rows, out int columns)
         {
-            int autoColumns = cellWidth + gap <= 0
-                ? count
-                : Math.Max(1, (int)((areaWidth + gap) / (cellWidth + gap)));
-            int autoRows = cellHeight + gap <= 0
-                ? count
-                : Math.Max(1, (int)((areaHeight + gap) / (cellHeight + gap)));
+            int autoColumns = LinesOf(areaWidth, cellWidth, gap, count);
+            int autoRows = LinesOf(areaHeight, cellHeight, gap, count);
 
             if (Direction == FluentElementGroupDirection.LeftToRight)
             {
@@ -454,6 +465,26 @@ namespace WpfUi.Common.Controls
             rows = Math.Max(1, wantedRows);
             int neededColumns = Ceil(count, rows);
             columns = Math.Max(1, MaxColumns > 0 ? Math.Min(MaxColumns, neededColumns) : neededColumns);
+        }
+
+        /// <summary>
+        /// 一个方向上排得下几格：算不出的（单元格退化为 0 尺寸）按条目数铺开。
+        /// </summary>
+        private static int LinesOf(double area, double cell, double gap, int count)
+        {
+            if (cell + gap <= 0)
+            {
+                return count;
+            }
+
+            // 宿主不限尺寸时 area 是 double.MaxValue，商远超 int 范围，强转会溢出成负数再被夹成 1
+            double lines = (area + gap) / (cell + gap);
+            if (!(lines >= 1))
+            {
+                return 1;
+            }
+
+            return (int)Math.Min(count, Math.Floor(lines));
         }
 
         private static int Ceil(int value, int divisor)

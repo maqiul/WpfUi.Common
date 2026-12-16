@@ -125,10 +125,10 @@ namespace WpfUi.Common.Controls
             set { SetValue(PageIndexProperty, value); }
         }
 
-        /// <summary>折成省略号之前，最多平铺多少个页码按钮。</summary>
+        /// <summary>页码按钮数量上限：总页数不超过本值 + 2 时全部平铺，超过才折成省略号。</summary>
         [Category("Fluent UI")]
         [DefaultValue(5)]
-        [Description("页码按钮上限，超出则折叠为省略号。")]
+        [Description("页码按钮上限，总页数超过本值 + 2 则折叠为省略号。")]
         public static readonly DependencyProperty MaxPageButtonsProperty = DependencyProperty.Register(
             "MaxPageButtons",
             typeof(int),
@@ -168,13 +168,13 @@ namespace WpfUi.Common.Controls
         /// <summary>翻到上一页（已在首页则不动）。</summary>
         public void GoPrevious()
         {
-            PageIndex = PageIndex - 1;
+            SetCurrentValue(PageIndexProperty, PageIndex - 1);
         }
 
         /// <summary>翻到下一页（已在末页则不动）。</summary>
         public void GoNext()
         {
-            PageIndex = PageIndex + 1;
+            SetCurrentValue(PageIndexProperty, PageIndex + 1);
         }
 
         /// <summary>为辅助技术暴露本自绘控件的语义：数值型走值/区间模式，容器型只声明控件类型与类名。</summary>
@@ -262,9 +262,12 @@ namespace WpfUi.Common.Controls
         protected override void OnMouseLeave(MouseEventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hoveredButton >= 0)
+
+            // 没有捕获鼠标，按下后拖出控件就收不到 Up，按压态会一直粘着
+            if (_hoveredButton >= 0 || _pressedButton != -1)
             {
                 _hoveredButton = -1;
+                _pressedButton = -1;
                 InvalidateVisual();
             }
         }
@@ -284,11 +287,11 @@ namespace WpfUi.Common.Controls
                     e.Handled = true;
                     break;
                 case Key.Home:
-                    PageIndex = 1;
+                    SetCurrentValue(PageIndexProperty, 1);
                     e.Handled = true;
                     break;
                 case Key.End:
-                    PageIndex = PageCount;
+                    SetCurrentValue(PageIndexProperty, PageCount);
                     e.Handled = true;
                     break;
             }
@@ -311,7 +314,7 @@ namespace WpfUi.Common.Controls
             int page = _buttonPages[index];
             if (page > 0)
             {
-                PageIndex = page;
+                SetCurrentValue(PageIndexProperty, page);
             }
         }
 
@@ -528,7 +531,7 @@ namespace WpfUi.Common.Controls
             if (clamped != pagination.PageIndex)
             {
                 // 回写夹好的页码，第二次回调才发事件，调用方永远只看到合法值
-                pagination.PageIndex = clamped;
+                pagination.SetCurrentValue(PageIndexProperty, clamped);
                 return;
             }
 
@@ -541,7 +544,7 @@ namespace WpfUi.Common.Controls
             int clamped = Math.Max(1, Math.Min(PageCount, PageIndex));
             if (clamped != PageIndex)
             {
-                PageIndex = clamped;
+                SetCurrentValue(PageIndexProperty, clamped);
                 return;
             }
 

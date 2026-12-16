@@ -261,7 +261,7 @@ A segmented button group derived from `ItemsControl`: several mutually exclusive
 | SelectionMode | FluentButtonGroupSelectionMode | Single | Click semantics; existing selection is cleared on change |
 | Appearance | ControlAppearance | Primary | Color of the selected segment, pushed down to every segment |
 | CornerRadius | CornerRadius | new CornerRadius(4) | Shell corner radius; only the first and last segment keep their outer corners |
-| Gap | double | 1 (FluentButtonGroup.SegmentGap) | Spacing between adjacent segments (DIP); negative values are treated as 0 |
+| Gap | double | 1 (FluentButtonGroup.SegmentGap) | Spacing between adjacent segments (DIP); negative and non-finite values are treated as 0, capped at `MaxGap` = 4096 (coercion callback; `FluentButtonGroupPanel.Gap` follows the same rule) |
 | SelectedIndex | int | -1 | Index of the focused segment, -1 for none; out-of-range values are clamped, two-way binding by default |
 | SelectedItem | object | null | Data item of the selected segment, two-way binding by default |
 | SelectedValue | object | null | Value of the selected segment taken through `ValueMemberPath`, two-way binding by default |
@@ -277,7 +277,7 @@ A segmented button group derived from `ItemsControl`: several mutually exclusive
 | ActiveIndices | IEnumerable&lt;int&gt; | — | Read-only; indexes of the currently selected segments (in order) |
 | ActiveItems | IList | — | Read-only; data items of the selected segments |
 
-Public constants: `ShellPadding = 3`, `SegmentGap = 1`, `MinimumSegmentWidth = 56`, `SegmentHorizontalMargin = 14`. The style gives the shell `Padding = 3`, `MinHeight = 36`, `Gap = 1`.
+Public constants: `ShellPadding = 3`, `SegmentGap = 1`, `MinimumSegmentWidth = 56`, `SegmentHorizontalMargin = 14`, `MaxGap = 4096`. The style gives the shell `Padding = 3`, `MinHeight = 36`, `Gap = 1`.
 
 ### Events
 
@@ -339,8 +339,8 @@ Both a button and a progress bar, derived from `FluentButton`: in the progressin
 | --- | --- | --- | --- |
 | IsProgressing | bool | false | Whether the control is in the progressing state; when true, `Click` and `Command` do not run |
 | ProgressStyle | FluentProgressStyle | FluentProgressStyle.Continuous | Continuous fills proportionally, Cyclic slides across in a loop |
-| ProgressValue | double | 0.0 | Current progress value, automatically clamped to `0..ProgressMaximum` |
-| ProgressMaximum | double | 100.0 | Total progress; non-positive values are written back as 1 (matching the blueprint: the total bottoms out at 1, so any positive value fills the bar) |
+| ProgressValue | double | 0.0 | Current progress value, automatically clamped to `0..ProgressMaximum`; NaN and infinity revert to the previous value (rollback uses `SetCurrentValue`, so a two-way binding survives) |
+| ProgressMaximum | double | 100.0 | Total progress; non-positive and non-finite values are written back as 1 (matching the blueprint: the total bottoms out at 1, so any positive value fills the bar) |
 | ProgressThickness | double | 3 (FluentProgressButton.DefaultProgressThickness) | Progress band thickness, lower bound 1 |
 | Fraction | double | — | Read-only; current ratio 0~1, treated as 0 when the total is invalid |
 
@@ -643,7 +643,7 @@ A tag container derived from `Control`: hosts several `FluentTag` chips and wrap
 | Items | ObservableCollection&lt;FluentTag&gt; | empty collection | Read-only dependency property that is also the `ContentProperty`; write child elements directly in XAML |
 | Tags | ReadOnlyCollection&lt;FluentTag&gt; | — | Blueprint compatibility alias: a read-only view over `Items` (the blueprint exposes a `ReadOnlyCollection` too). A fresh wrapper is produced on each access and its contents always track `Items`; adding and removing still go through `AddTag` / `RemoveTag` / `ClearTags` or by editing `Items` directly, which is what lets the container re-wrap and raise `TagAdded` / `TagRemoved`. `Items` stays the primary usage |
 | ItemsSource | IEnumerable | null | Chips from a data source; assigning overwrites `Items` |
-| Gap | double | 6 (FluentTagContainer.DefaultGap) | Horizontal / vertical spacing between chips; negative values are treated as 0 |
+| Gap | double | 6 (FluentTagContainer.DefaultGap) | Horizontal / vertical spacing between chips; non-finite and negative values are treated as 0, capped at `MaxGap` = 4096 (coercion callback; `FluentTagPanel.Gap` follows the same rule) |
 | MaxRows | int | 0 | Row limit; 0 shows everything, negative values are treated as 0 |
 | CanRemoveTags | bool | true | Container-level removal policy, pushed only to chips that have not set `CanRemove` themselves |
 | IsOverflowExpanded | bool | false | Whether the overflow chip is expanded; when expanded all chips are visible and "+N" becomes "-N" |
@@ -651,7 +651,7 @@ A tag container derived from `Control`: hosts several `FluentTag` chips and wrap
 | OverflowTag | FluentTag | chip with content "+1" | Read-only, `[Browsable(false)]`; the overflow chip used internally by the container |
 | HiddenCount | int | 0 | Read-only, `[Browsable(false)]`; how many chips are currently collapsed |
 
-Public constants: `PartHost = "PART_Host"`, `DefaultGap = 6`.
+Public constants: `PartHost = "PART_Host"`, `DefaultGap = 6`, `MaxGap = 4096`.
 
 ### Events
 

@@ -210,7 +210,7 @@ overwritten by `FillAccent` during `Apply`; the static values are only a fallbac
 | `TextFillDisabled` | `#5C000000` | `#5DFFFFFF` | Disabled text |
 | `TextPlaceholder` | `#9E000000` | `#87FFFFFF` | Input placeholder text |
 | `TextFillInverse` | `#FFFFFFFF` | `#E4000000` | Inverted text (dark overlay surfaces, badges) |
-| `AccentTextFillDisabled` \* | `#5C000000` | `#5DFFFFFF` | Disabled state of accent-colored links/text |
+| `AccentTextFillDisabled` | `#5C000000` | `#5DFFFFFF` | Disabled state of accent-colored links/text |
 | `TextOnAccentSelectedText` | `#FFFFFFFF` | `#FFFFFFFF` | Selection text color |
 | `TextOnAccentPrimary` \* | `#FFFFFFFF` | `#FF000000` | Primary text on an accent background (black or white by lightness) |
 | `TextOnAccentSecondary` \* | `#B3FFFFFF` | `#80000000` | Secondary text on an accent background |
@@ -529,7 +529,7 @@ whole `pack://…ttf#familyName` string to the single-argument constructor does 
 
 ### Style dictionary summary
 
-`Themes/Controls.xaml` merges 30 category-split style dictionaries into one; both `ControlsDictionary` and
+`Themes/Controls.xaml` merges 32 category-split style dictionaries into one; both `ControlsDictionary` and
 `Themes/Generic.xaml` point at it (the list is taken directly from the `MergedDictionaries` of `Themes/Controls.xaml`):
 
 | # | Dictionary (`Themes/Controls/`) | # | Dictionary |
@@ -549,6 +549,7 @@ whole `pack://…ttf#familyName` string to the single-argument constructor does 
 | 13 | `FluentProgress.xaml` | 28 | `FluentColor.xaml` |
 | 14 | `FluentDialogs.xaml` | 29 | `FluentRibbon.xaml` |
 | 15 | `FluentNavigation.xaml` | 30 | `FluentProperty.xaml` |
+| 31 | `FluentData.xaml` | 32 | `FluentToolBar.xaml` |
 
 Color retrieval in these dictionaries **always goes through dynamic resources**, e.g. `<Setter Property="Background"
 Value="{DynamicResource CardBackgroundFillDefaultBrush}" />`, so replacing the theme dictionary changes them with it.

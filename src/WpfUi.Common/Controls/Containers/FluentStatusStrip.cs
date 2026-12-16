@@ -252,7 +252,7 @@ namespace WpfUi.Common.Controls
             set { SetValue(SizingGripProperty, value); }
         }
 
-        /// <summary>条目之间的水平间距（DIP），下发给 <see cref="FluentStatusStripPanel"/>，负值按 0 处理。</summary>
+        /// <summary>条目之间的水平间距（DIP），下发给 <see cref="FluentStatusStripPanel"/>；负值与非有限值按 0 处理，上限 <see cref="MaxGap"/>。</summary>
         [Category("Fluent UI")]
         [DefaultValue(DefaultGap)]
         [Description("条目之间的水平间距。")]
@@ -260,13 +260,28 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentStatusStrip),
-            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoerceGap));
+
+        /// <summary>缝隙上限（DIP）：只为挡住 <see cref="double.MaxValue"/> 这类一加就溢出的灌入值。</summary>
+        public const double MaxGap = 4096;
+
+        /// <summary>缝隙的强制回调：负值与 NaN 收 0，无穷与超界值压到 <see cref="MaxGap"/>。</summary>
+        internal static object CoerceGap(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            if (!(value > 0))
+            {
+                return 0.0;
+            }
+
+            return Math.Min(value, MaxGap);
+        }
 
         /// <summary>条目间距，见 <see cref="GapProperty"/>。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
         }
 
         /// <summary>向 <see cref="ItemsControl.Items"/> 直接放条目时原样使用，不再包一层。</summary>
@@ -339,13 +354,13 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentStatusStripPanel),
-            new FrameworkPropertyMetadata(FluentStatusStrip.DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(FluentStatusStrip.DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, FluentStatusStrip.CoerceGap));
 
         /// <summary>条目水平间距，见 <see cref="GapProperty"/>。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
         }
 
         /// <summary>先量非弹簧条目，再把剩余宽度平摊给弹簧条目；宿主未限宽时弹簧条目按自然尺寸参与。</summary>

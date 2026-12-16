@@ -38,6 +38,9 @@ namespace WpfUi.Common.Controls
             this.SetResourceReference(Control.FontFamilyProperty, "UiTextFontFamily");
             this.SetResourceReference(Control.FontSizeProperty, "BodyFontSize");
             IsEnabledChanged += delegate { InvalidateVisual(); };
+            // 焦点环看的是 IsKeyboardFocused，Tab 进来和走开都不会触发布局，必须自己重绘
+            GotKeyboardFocus += delegate { InvalidateVisual(); };
+            LostKeyboardFocus += delegate { InvalidateVisual(); };
             Loaded += delegate { ApplicationThemeManager.ThemeChanged += OnThemeChanged; };
             Unloaded += delegate { ApplicationThemeManager.ThemeChanged -= OnThemeChanged; };
         }

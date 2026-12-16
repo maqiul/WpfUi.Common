@@ -296,7 +296,7 @@ A Fluent tree view: derived from the native `TreeView`, with 30 DIP rows, 18 DIP
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | CornerRadius | CornerRadius | `4` | Shell corner radius. |
-| ItemHeight | double | `30.0` | Height of a single node row; the `TreeViewItem` style reads it through an `AncestorType={x:Type TreeView}` binding. |
+| ItemHeight | double | `30.0` | Height of a single node row; the `TreeViewItem` style reads it through an `AncestorType={x:Type TreeView}` binding. Non-finite values fall back to `DefaultItemHeight` = 30 and finite values clamp into [`MinimumItemHeight` = 8, `MaxItemHeight` = 1024] (coercion callback). |
 | Items / ItemsSource | inherited | — | The blueprint's `RootNodes` is simply putting `FluentTreeNode` instances into `Items` / `ItemsSource` here. |
 | RootNodes | ItemCollection | same object as `Items` (read-only, `[Browsable(false)]`) | The same-named alias for the blueprint's `RootNodes`: it returns `ItemsControl.Items` **itself**, the very same instance rather than a snapshot, so `Items.Add` and `RootNodes.Add` are exactly equivalent and blueprint code such as `treeView.RootNodes.Add(node)` ports over unchanged. The native `Items` remains the primary spelling, and XAML implicit collections still write `Items`. |
 | ItemTemplate | DataTemplate | built-in hierarchical template preset in the constructor | Template content is a horizontal `StackPanel` of "icon + text", with child levels bound to `FluentTreeNode.Nodes`; assigning another `ItemTemplate` / `ItemTemplateSelector` in XAML or code overrides it. |
@@ -373,6 +373,7 @@ There is a single parameterless constructor `FluentTreeNode()` (the blueprint's 
 - Nested levels work through style self-reference: `FluentTreeViewItemStyle` sets an `ItemContainerStyle` again inside itself, so the second level down is a Fluent row as well.
 - Branches without children have their arrow collapsed by a template trigger (`HasItems` false); clicking the arrow only expands without selecting, clicking anywhere else in the row selects it.
 - When binding your own data classes, use a `HierarchicalDataTemplate` and point its `ItemsSource` at the child collection property; in that case the `Node` argument of `NodeExpandedChanged` is null.
+- To caption rows by field (`DisplayMemberPath`), clear the template you are holding first: `tree.ItemTemplate = null; tree.DisplayMemberPath = "Name";`. The constructor pre-installs the hierarchical template matching `FluentTreeNode`, and the native `ItemsControl` treats `DisplayMemberPath` as mutually exclusive with `ItemTemplate` / `ItemTemplateSelector`, so setting the path directly throws (the same semantics as a native `ListBox`, not a restriction of this library).
 
 ## FluentDataGrid
 
@@ -442,8 +443,8 @@ A Fluent tile grid: derived from `ListBox` with a `WrapPanel` panel, rounded til
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | CornerRadius | CornerRadius | `4` (`AddOwner`) | Shell corner radius. |
-| TileSize | Size | `88,88` | Target size of a single tile; has a coercion, any width or height below 24 is clamped up to 24 (the same floor as the blueprint). |
-| Spacing | double | `6.0` | Tile spacing; negative values clamp to 0. `WrapPanel` has no notion of spacing, so the value is split in half and applied around each container. |
+| TileSize | Size | `88,88` | Target size of a single tile; has a coercion, any width or height below 24 plus NaN and infinity are clamped up to 24 (the same floor as the blueprint). |
+| Spacing | double | `6.0` | Tile spacing; negative values, NaN and infinity clamp to 0, capped at `MaxSpacing` = 4096 (beyond that the half-spacing margins add up to infinity and `WrapPanel` measures an infinite width, which throws). `WrapPanel` has no notion of spacing, so the value is split in half and applied around each container. |
 | StretchTiles | bool | `true` | Whether tiles fill the whole row; `false` keeps the `TileSize` width. The column count and cell width algorithm matches the blueprint's `ComputeGridMetrics` (DIP is the logical pixel, not multiplied by Scale). |
 | TextSelector | Func&lt;object, string&gt; | null | Delegate producing the tile caption; takes precedence over `DisplayMember`. |
 | IconSelector | Func&lt;object, SymbolRegular&gt; | null | Delegate producing the tile icon; when it returns `SymbolRegular.Empty` the row is collapsed and not drawn. |
@@ -704,7 +705,7 @@ A page navigation bar: a custom-drawn control derived from `Control`. The whole 
 | DataCount | int | `0` | Total number of paged items; coercion clamps to non-negative; a change reclamps `PageIndex` and repaints. |
 | PageSize | int | `10` | Items per page; values below 1 clamp to 1; a change behaves as above. |
 | PageIndex | int | `1` | Current page number, 1-based (`DefaultProperty`). An out-of-range assignment first writes the clamped value back and only raises the event in the second callback, so callers never observe an invalid page number. |
-| MaxPageButtons | int | `5` | Maximum number of page buttons laid out flat before collapsing into ellipses; values below 1 clamp to 1. |
+| MaxPageButtons | int | `5` | Page button cap: while the total page count is ≤ this value + 2 every page number stays flat, beyond that the list collapses into ellipses; values below 1 clamp to 1. |
 | ShowSummary | bool | `true` | Whether the "first item-last item / total" text is drawn to the left of the buttons; with `DataCount` 0 it reads `0-0 / 0`. |
 | PageCount | int | read-only computed property | `Math.Max(1, (DataCount + PageSize - 1) / PageSize)`, `Browsable(false)`, not serialized. |
 

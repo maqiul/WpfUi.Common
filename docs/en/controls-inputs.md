@@ -77,7 +77,7 @@ A Fluent password box. WPF's `PasswordBox` is sealed and cannot be derived from,
 | --- | --- | --- | --- |
 | Password | string | "" | The plain-text password; two-way binding by default, assignment refreshes the inner input box in sync |
 | HasPassword | bool | false | Whether anything has been typed (read-only dependency property, for templates/triggers) |
-| MaxLength | int | 0 | Maximum number of characters; 0 means unlimited, forwarded to the inner password box |
+| MaxLength | int | 0 | Maximum number of characters; 0 means unlimited, forwarded to the inner password box. Negative values and `int.MinValue` are treated as 0 (the native password box rejects negative lengths by throwing) |
 | ShowRevealButton | bool | true | Whether the eye button on the right is shown |
 | IsPasswordRevealed | bool | false | Whether the password is shown in plain text; only the display changes, `Password` does not; two-way binding by default |
 | PlaceholderText | string | "" | Placeholder text |
@@ -271,7 +271,7 @@ A Fluent number box: a text box with a pair of up/down spin buttons, the value a
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Value | double | 0.0 | Current numeric value; automatically clamped into [Minimum, Maximum], NaN/infinity keep the previous value; two-way binding by default |
+| Value | double | 0.0 | Current numeric value; automatically clamped into [Minimum, Maximum], NaN/infinity keep the previous value; the property is not registered with `BindsTwoWayByDefault`, so a write-back needs an explicit `Mode=TwoWay` |
 | Minimum | double | double.MinValue | Smallest allowed value |
 | Maximum | double | double.MaxValue | Largest allowed value |
 | SmallChange | double | 1.0 | Step for the spin buttons, the Up/Down arrows and one wheel notch |
@@ -290,7 +290,7 @@ Method: `CommitText()` — parses the current text with `NumberStyles.Number` in
 ### Examples
 
 ```xml
-<ui:FluentNumberBox Value="{Binding Quantity}" Minimum="0" Maximum="99"
+<ui:FluentNumberBox Value="{Binding Quantity, Mode=TwoWay}" Minimum="0" Maximum="99"
                     SmallChange="1" LargeChange="10" Width="140" />
 ```
 
@@ -551,11 +551,11 @@ A two-handle range selector (custom-drawn `Control`): the track between the hand
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Minimum | double | 0.0 | Value at the left end of the track; lowering it pushes Maximum up as well |
-| Maximum | double | 100.0 | Value at the right end of the track, may not be below Minimum |
-| LowerValue | double | 25.0 | Range start, clamped between Minimum and UpperValue (DefaultProperty) |
-| UpperValue | double | 75.0 | Range end, clamped between LowerValue and Maximum |
-| TickFrequency | double | 0.0 | Spacing between tick marks; 0 draws no ticks, negative values clamp to 0 |
+| Minimum | double | 0.0 | Value at the left end of the track; lowering it pushes Maximum up as well (done with `SetCurrentValue`, so a host two-way binding survives). NaN and infinity revert to the previous value |
+| Maximum | double | 100.0 | Value at the right end of the track, may not be below Minimum (pressed back down to Minimum automatically). NaN and infinity revert to the previous value |
+| LowerValue | double | 25.0 | Range start, clamped between Minimum and UpperValue (DefaultProperty); clamping and dirty-value rollback both use `SetCurrentValue`, so the host binding stays attached. NaN reverts to the previous value |
+| UpperValue | double | 75.0 | Range end, clamped between LowerValue and Maximum; same as `LowerValue`, non-finite values revert to the previous one |
+| TickFrequency | double | 0.0 | Spacing between tick marks; 0 draws no ticks, and negative values, NaN and positive infinity all clamp to 0 |
 | ActiveThumb | int | 1 | Which handle the arrow keys and wheel move: 1 the first one, 2 the second; pressing a handle or clicking the track selects the nearest one automatically |
 | Range | double | — (computed property) | Width of the range (UpperValue - LowerValue) |
 
@@ -584,13 +584,13 @@ A horizontal time ruler (custom-drawn `Control`) with a draggable, resizable sel
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Minimum | double | 0.0 | Value at the left end of the ruler |
-| Maximum | double | 24.0 | Value at the right end of the ruler, must be greater than Minimum (otherwise raised to Minimum+1 automatically) |
-| SelectionStart | double | 6.0 | Selection start, aligned to Step and clamped inside the range (DefaultProperty) |
-| SelectionEnd | double | 12.0 | Selection end, aligned to Step and clamped inside the range |
-| TickInterval | double | 3.0 | Span between adjacent tick marks; 0 hides ticks, negative values clamp to 0 |
+| Minimum | double | 0.0 | Value at the left end of the ruler; NaN and infinity revert to the previous value |
+| Maximum | double | 24.0 | Value at the right end of the ruler, must be greater than Minimum (otherwise raised to Minimum+1 automatically); NaN and infinity revert to the previous value |
+| SelectionStart | double | 6.0 | Selection start, clamped into the range first and then aligned to Step (rounding can overshoot, so it is clamped on both sides); write-back uses `SetCurrentValue` so a two-way binding is not detached. NaN reverts to the previous value (DefaultProperty) |
+| SelectionEnd | double | 12.0 | Selection end, same rules as `SelectionStart`; with `Maximum=23.75` and `Step=0.5`, shifting to the far end stops at 23.75 rather than 24. NaN reverts to the previous value |
+| TickInterval | double | 3.0 | Span between adjacent tick marks; 0 hides ticks, and negative values, NaN and positive infinity all clamp to 0 |
 | ShowLabels | bool | true | Whether each tick is labeled with its value underneath |
-| Step | double | 0.25 | Smallest granularity a selection edge can land on (floor 0.0001) |
+| Step | double | 0.25 | Smallest granularity a selection edge can land on; anything below 0.0001, plus NaN and infinity, is raised to 0.0001 (`Math.Max` passes NaN through, hence the `!(Step >= 0.0001)` test) |
 | ReadOnly | bool | false | Read-only: the selection may only be changed by code, mouse and keyboard are disabled |
 | SelectionRange | double | — (computed property) | Length of the selection (SelectionEnd - SelectionStart) |
 

@@ -571,7 +571,7 @@ namespace WpfUi.Common.Controls
             set { SetValue(ItemsSourceProperty, value); }
         }
 
-        /// <summary>芯片之间的水平 / 垂直间距（DIP），默认 <see cref="FluentTagContainer.DefaultGap"/>，负值按 0 处理。</summary>
+        /// <summary>芯片之间的水平 / 垂直间距（DIP），默认 <see cref="FluentTagContainer.DefaultGap"/>；负值与非有限值按 0 处理，上限 <see cref="MaxGap"/>。</summary>
         [Category("Layout")]
         [DefaultValue(DefaultGap)]
         [Description("芯片之间的间距。")]
@@ -579,13 +579,28 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentTagContainer),
-            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoerceGap));
+
+        /// <summary>缝隙上限（DIP）：只为挡住 <see cref="double.MaxValue"/> 这类一加就溢出的灌入值。</summary>
+        public const double MaxGap = 4096;
+
+        /// <summary>缝隙的强制回调：负值与 NaN 收 0，无穷与超界值压到 <see cref="MaxGap"/>。</summary>
+        internal static object CoerceGap(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            if (!(value > 0))
+            {
+                return 0.0;
+            }
+
+            return Math.Min(value, MaxGap);
+        }
 
         /// <summary>芯片之间的间距，负值按 0 处理。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
         }
 
         /// <summary>允许显示的行数上限，0 表示不限行数（全部显示）。</summary>
@@ -1100,7 +1115,7 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentTagPanel),
-            new FrameworkPropertyMetadata(FluentTagContainer.DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(FluentTagContainer.DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, FluentTagContainer.CoerceGap));
 
         /// <summary>芯片之间的间距。</summary>
         public double Gap

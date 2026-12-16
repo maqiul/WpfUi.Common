@@ -5312,6 +5312,452 @@ namespace WpfUi.Common.Smoke
             });
 
 
+            Check("脏值回归：时间轴吸附取整后再夹一次，末点不会被顶出量程", delegate
+            {
+                // Maximum/Step 落在 .5 上时 Math.Round 取偶会把端点推到量程外（23.75/0.5=47.5→24）
+                var bar = new FluentTimeBar { Minimum = 0, Maximum = 23.75, Step = 0.5 };
+                HostShown(bar);
+                bar.Select(0, 1);
+                bar.ShiftSelection(30);
+                AreEqual(23.75, bar.SelectionEnd, "平移到尽头时末点停在 23.75");
+                True(bar.SelectionStart < bar.SelectionEnd, "平移之后选区仍非空");
+
+                bar.Step = double.NaN;
+                True(Math.Abs(bar.Step - 0.0001) < 1e-9, "步长 NaN 抬到下限");
+                bar.Step = 0;
+                True(Math.Abs(bar.Step - 0.0001) < 1e-9, "步长 0 抬到下限");
+                bar.Step = -2;
+                True(Math.Abs(bar.Step - 0.0001) < 1e-9, "负步长抬到下限");
+                True(!double.IsNaN(bar.SelectionEnd), "脏步长不把选区染成 NaN");
+
+                bar.Maximum = double.NaN;
+                AreEqual(23.75, bar.Maximum, "量程末端的 NaN 退回上一值");
+                bar.Minimum = double.PositiveInfinity;
+                AreEqual(0.0, bar.Minimum, "量程起点的无穷退回上一值");
+            });
+
+            Check("脏值回归：区间滑块的量程与端点都不收非有限值", delegate
+            {
+                var slider = new FluentRangeSlider { Minimum = 0, Maximum = 100, LowerValue = 20, UpperValue = 70 };
+                HostShown(slider);
+                slider.LowerValue = double.NaN;
+                AreEqual(20.0, slider.LowerValue, "起点 NaN 退回上一值");
+                slider.UpperValue = double.PositiveInfinity;
+                AreEqual(70.0, slider.UpperValue, "终点无穷退回上一值");
+                slider.Minimum = double.NaN;
+                AreEqual(0.0, slider.Minimum, "量程起点同样守住");
+                slider.Maximum = double.NaN;
+                AreEqual(100.0, slider.Maximum, "量程终点同样守住");
+                slider.Minimum = 90;
+                AreEqual(90.0, slider.LowerValue, "起点抬高后原终点被夹进新量程");
+                AreEqual(90.0, slider.UpperValue, "终点不会落在起点之前");
+                slider.TickFrequency = double.NaN;
+                AreEqual(0.0, slider.TickFrequency, "刻度间隔 NaN 按不画刻度处理");
+            });
+
+            Check("脏值回归：内部夹取走 SetCurrentValue，宿主的 TwoWay 绑定不被替换掉", delegate
+            {
+                // 夹取回写若用 CLR 赋值，宿主的本地值槽会被顶掉，绑定当场断掉且不再回写
+                var anchor = new Grid { Width = 90 };
+                var bar = new FluentTimeBar { Minimum = 0, Maximum = 10, Step = 0.5 };
+                HostShown(bar);
+                bar.SetBinding(FluentTimeBar.SelectionEndProperty, new Binding("Width") { Source = anchor, Mode = BindingMode.TwoWay });
+                True(BindingOperations.GetBindingExpression(bar, FluentTimeBar.SelectionEndProperty) != null, "绑定挂上了");
+                AreEqual(10.0, bar.SelectionEnd, "初值越界就夹到量程终点");
+                AreEqual(10.0, anchor.Width, "夹取结果回写给绑定源");
+
+                bar.Select(0, 40);
+                AreEqual(10.0, bar.SelectionEnd, "再次越界仍夹在终点");
+                True(BindingOperations.GetBindingExpression(bar, FluentTimeBar.SelectionEndProperty) != null, "夹取之后绑定仍挂在原处");
+                AreEqual(10.0, anchor.Width, "回写通道没断");
+
+                bar.Select(double.NaN, double.NaN);
+                True(!double.IsNaN(bar.SelectionEnd), "NaN 选区被退回，不留在属性上");
+                True(BindingOperations.GetBindingExpression(bar, FluentTimeBar.SelectionEndProperty) != null, "脏值回退也不解绑");
+
+                var host = new FluentRangeSlider { Minimum = 0, Maximum = 100, LowerValue = 10, UpperValue = 90 };
+                var slider = new FluentRangeSlider();
+                HostShown(slider);
+                slider.SetBinding(FluentRangeSlider.MaximumProperty, new Binding("UpperValue") { Source = host, Mode = BindingMode.TwoWay });
+                slider.Minimum = 95;
+                AreEqual(95.0, slider.Maximum, "起点越过终点时终点被顶上去");
+                True(BindingOperations.GetBindingExpression(slider, FluentRangeSlider.MaximumProperty) != null, "量程交接没有把宿主的绑定顶掉");
+                AreEqual(95.0, host.UpperValue, "交接后的量程回写绑定源");
+            });
+
+            Check("脏值回归：容器与面板的非有限参数一律收敛", delegate
+            {
+                var split = new FluentSplitContainer();
+                HostShown(split);
+                split.Pane1MinSize = double.NaN;
+                AreEqual(0.0, split.Pane1MinSize, "分栏下限 NaN 收 0");
+                split.Pane2MinSize = double.PositiveInfinity;
+                AreEqual(0.0, split.Pane2MinSize, "分栏下限无穷收 0");
+                split.SplitterWidth = double.PositiveInfinity;
+                AreEqual(FluentSplitContainer.DefaultSplitterWidth, split.SplitterWidth, "分隔条宽度给无穷退回默认厚度");
+
+                var ribbon = new FluentRibbon();
+                HostShown(ribbon);
+                ribbon.CommandHeight = double.NaN;
+                AreEqual(40.0, ribbon.CommandHeight, "命令行高 NaN 落到下限 40");
+                ribbon.CommandHeight = double.PositiveInfinity;
+                AreEqual(40.0, ribbon.CommandHeight, "命令行高无穷落到下限 40");
+
+                var grid = new FluentGridView();
+                HostShown(grid);
+                grid.TileSize = new Size(double.NaN, double.PositiveInfinity);
+                AreEqual(new Size(24, 24), grid.TileSize, "图块尺寸两轴都落回下限");
+
+                var cover = new FluentCoverView();
+                cover.ItemSize = new Size(double.PositiveInfinity, 120);
+                AreEqual(new Size(FluentCoverView.MinimumItemSize, 120), cover.ItemSize, "块尺寸只夹非有限的那一轴");
+
+                var group = new FluentButtonGroup { Gap = double.NaN };
+                HostShown(group);
+                AreEqual(0.0, group.Gap, "按钮组间距 NaN 按 0 处理");
+                group.Gap = double.MaxValue;
+                AreEqual(FluentButtonGroup.MaxGap, group.Gap, "间距上限 4096");
+                var panel = new FluentButtonGroupPanel { Gap = double.PositiveInfinity };
+                HostShown(panel);
+                AreEqual(FluentButtonGroup.MaxGap, panel.Gap, "面板版同样夹上限");
+                group.UpdateLayout();
+                True(!double.IsNaN(group.DesiredSize.Width) && !double.IsInfinity(group.DesiredSize.Width), "测出来的期望尺寸有限");
+            });
+
+            Check("脏值回归：气泡正文宽度和图块间距都不会把布局量成 NaN 或无穷", delegate
+            {
+                var bubble = new FluentChatBubble { MaxContentWidth = double.NaN, Text = "一段中文正文" };
+                HostShown(bubble);
+                AreEqual(FluentChatBubble.MinimumMaxContentWidth, bubble.MaxContentWidth, "NaN 正文宽落到下限而不是留在属性上");
+                bubble.UpdateLayout();
+                True(!double.IsNaN(bubble.DesiredSize.Width) && !double.IsInfinity(bubble.DesiredSize.Width), "量出来的期望尺寸有限");
+
+                bubble.MaxContentWidth = double.PositiveInfinity;
+                AreEqual(FluentChatBubble.MinimumMaxContentWidth, bubble.MaxContentWidth, "无穷正文宽同样落到下限");
+
+                var grid = new FluentGridView { Spacing = double.MaxValue };
+                HostShown(grid);
+                AreEqual(FluentGridView.MaxSpacing, grid.Spacing, "间距被压到上限 4096");
+                grid.UpdateLayout();
+                True(!double.IsInfinity(grid.DesiredSize.Width), "图块面板不再量出无穷宽");
+                grid.Spacing = double.NaN;
+                AreEqual(0.0, grid.Spacing, "NaN 间距按 0 处理");
+            });
+
+            Check("脏值回归：星级评分与进度按钮的极端参数不会画不出来", delegate
+            {
+                var rating = new FluentRatingControl { Maximum = int.MaxValue, Width = 200, Height = 28 };
+                HostShown(rating);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                int stride;
+                RenderPixels(rating, out stride);
+                watch.Stop();
+                True(watch.ElapsedMilliseconds < 3000, "星数被灌爆时渲染及时收手（" + watch.ElapsedMilliseconds + "ms）");
+                rating.Maximum = 0;
+                AreEqual(1, rating.Maximum, "星数下限 1");
+                rating.Maximum = 5;
+                rating.Value = 99;
+                AreEqual(5, rating.Value, "分值夹到星数");
+
+                var button = new FluentProgressButton { ProgressMaximum = 100, ProgressValue = 30 };
+                HostShown(button);
+                button.ProgressValue = double.NaN;
+                AreEqual(30.0, button.ProgressValue, "进度值 NaN 退回上一值");
+                button.ProgressMaximum = double.NaN;
+                AreEqual(1.0, button.ProgressMaximum, "非有限的进度总量退回 1");
+                button.ProgressMaximum = 0;
+                AreEqual(1.0, button.ProgressMaximum, "总量 0 同样退回 1");
+                True(button.ProgressValue >= 0 && button.ProgressValue <= button.ProgressMaximum, "进度值始终留在可用区间内");
+
+                var password = new FluentPasswordBox();
+                HostShown(password);
+                password.UpdateLayout();
+                password.MaxLength = -1;
+                AreEqual(0, password.MaxLength, "负长度按「不限制」处理而不是抛给原生密码框");
+                password.MaxLength = int.MinValue;
+                AreEqual(0, password.MaxLength, "极小值同样按不限制处理");
+                password.Password = "secret";
+                AreEqual("secret", password.Password, "不限制时照常写入");
+            });
+
+            Check("标题栏：重复套用模板不再叠挂按钮宿主的 Loaded", delegate
+            {
+                var bar = new FluentTitleBar();
+                HostShown(bar);
+                bar.UpdateLayout();
+                var host = NamedElement(bar, "PART_CaptionButtons") as Panel;
+                True(host != null, "模板里能找到按钮宿主");
+                bar.ApplyTemplate();
+                int count = host.Children.Count;
+                True(count >= 3, "可缩放窗口给满三键（实际 " + count + "）");
+                bar.ApplyTemplate();
+                bar.ApplyTemplate();
+                AreEqual(count, host.Children.Count, "再套几次模板按钮数不变");
+            });
+
+            Check("选择器壳：键盘聚焦与失焦都会立刻重绘焦点环", delegate
+            {
+                var picker = new FluentDatePicker { Width = 240, Height = 32 };
+                var grabber = new FluentTextBox { Width = 120, Height = 32 };
+                var stack = new StackPanel { Orientation = Orientation.Vertical };
+                stack.Children.Add(picker);
+                stack.Children.Add(grabber);
+                HostShown(stack);
+                picker.UpdateLayout();
+
+                Keyboard.Focus(picker);
+                RaiseKey(picker, Key.F1);
+                True(picker.IsKeyboardFocused, "日期框可被键盘聚焦");
+                picker.UpdateLayout();
+                int stride;
+                byte[] keyed = RenderPixels(picker, out stride);
+
+                Keyboard.Focus(grabber);
+                True(!picker.IsKeyboardFocused, "焦点已交棒给文本框");
+                picker.UpdateLayout();
+                byte[] blurred = RenderPixels(picker, out stride);
+                int left = DiffInk(keyed, blurred, stride, 0, (int)picker.ActualWidth - 1, 0, (int)picker.ActualHeight - 1);
+                True(left > 20, "失焦后焦点环的落墨被清掉（差 " + left + " 点，为 0 就是环粘在壳上）");
+            });
+
+            Check("封面视图：键盘聚焦与失焦都会立刻重绘焦点环", delegate
+            {
+                var view = new FluentCoverView { Width = 360, Height = 200 };
+                for (int i = 0; i < 4; i++)
+                {
+                    view.Items.Add(null, "块" + i.ToString());
+                }
+
+                var grabber = new FluentTextBox { Width = 120, Height = 28 };
+                var stack = new StackPanel { Orientation = Orientation.Vertical };
+                stack.Children.Add(view);
+                stack.Children.Add(grabber);
+                HostShown(stack);
+                view.UpdateLayout();
+
+                Keyboard.Focus(view);
+                view.SelectedIndex = 1;
+                RaiseKey(view, Key.Left);
+                AreEqual(0, view.SelectedIndex, "方向键步进一块");
+                view.UpdateLayout();
+                int stride;
+                byte[] keyed = RenderPixels(view, out stride);
+
+                Keyboard.Focus(grabber);
+                True(!view.IsKeyboardFocused, "焦点已交棒");
+                view.UpdateLayout();
+                byte[] blurred = RenderPixels(view, out stride);
+                int left = DiffInk(keyed, blurred, stride, 0, (int)view.ActualWidth - 1, 0, (int)view.ActualHeight - 1);
+                True(left > 20, "失焦后块上的焦点环落墨被清掉（差 " + left + " 点）");
+            });
+
+            Check("轮播：幻灯片内容里的按钮不会被当成指示器圆点", delegate
+            {
+                var carousel = new FluentCarousel { Width = 320, Height = 160 };
+                for (int i = 0; i < 3; i++)
+                {
+                    carousel.Items.Add(new FluentCarouselItem(null, "第" + (i + 1).ToString() + "页"));
+                }
+
+                HostShown(carousel);
+                carousel.UpdateLayout();
+                var slides = NamedElement(carousel, FluentCarousel.PartSlideHost) as ItemsControl;
+                var dots = NamedElement(carousel, FluentCarousel.PartIndicatorHost) as ItemsControl;
+                True(slides != null && dots != null, "幻灯片与圆点两个宿主都在");
+
+                // 条目内容里的按钮同样继承到条目作 DataContext，靠的正是「是否在指示器宿主里」这条判定。
+                // 幻灯片宿主是 ItemsSource 驱动的，塞不进去，就把它外面那层面板当宿主用
+                DependencyObject node = VisualTreeHelper.GetParent(slides);
+                Panel shell = null;
+                while (node != null && !ReferenceEquals(node, carousel))
+                {
+                    shell = node as Panel ?? shell;
+                    node = VisualTreeHelper.GetParent(node);
+                }
+
+                True(shell != null, "轮播模板里找得到承载面板");
+                var probe = new Button { DataContext = carousel.Items[2] };
+                shell.Children.Add(probe);
+                carousel.UpdateLayout();
+                carousel.SelectedIndex = 0;
+                probe.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, probe));
+                AreEqual(0, carousel.SelectedIndex, "指示器之外的按钮不跳页");
+
+                var dot = FindByType(dots, typeof(Button), delegate { return true; }) as Button;
+                True(dot != null, "指示器宿主里长出真按钮");
+                dot.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, dot));
+                AreEqual(0, carousel.SelectedIndex, "圆点自身仍被认下（第一颗即当前页）");
+                shell.Children.Remove(probe);
+            });
+
+            Check("属性网格：编辑器内的二次点击交还给编辑器放光标", delegate
+            {
+                var subject = new SmokeGridSubject();
+                var grid = new FluentPropertyGrid { SelectedObject = subject };
+                HostShown(grid);
+                grid.UpdateLayout();
+                True(grid.SelectProperty("名称"), "按显示名选中名称行");
+                RaiseKey(grid, Key.F2);
+                var editor = PrivateField(grid, "_editor") as UIElement;
+                True(editor != null, "F2 唤起了行内编辑器");
+
+                var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+                {
+                    RoutedEvent = UIElement.PreviewMouseLeftButtonDownEvent,
+                    Source = editor
+                };
+                editor.RaiseEvent(args);
+                AreEqual(false, args.Handled, "点编辑器自身不被网格吃掉（吃掉就放不了光标）");
+                True(PrivateField(grid, "_editor") != null, "这次点击没有顺手提交编辑器");
+            });
+
+            Check("脏值回归：面板的间距与内缩被灌脏也不再抛「不是有效值」", delegate
+            {
+                // 强制回调一旦把 0 装箱成 Int32，属性系统随后按 double 校验，宿主写 XAML 直接吃 ArgumentException
+                var wrap = new FluentWrapPanel();
+                HostShown(wrap);
+                wrap.Children.Add(new TextBlock { Text = "甲" });
+                wrap.Children.Add(new TextBlock { Text = "乙" });
+                wrap.ItemSpacing = -1;
+                AreEqual(0.0, wrap.ItemSpacing, "负的行内空隙收 0");
+                wrap.RowSpacing = double.NaN;
+                AreEqual(0.0, wrap.RowSpacing, "NaN 的行间空隙收 0");
+                wrap.RowSpacing = double.PositiveInfinity;
+                AreEqual(0.0, wrap.RowSpacing, "正无穷的行间空隙同样收 0");
+                wrap.Padding = new Thickness(double.NaN, -3, double.PositiveInfinity, 400);
+                AreEqual(0.0, wrap.Padding.Left, "NaN 的内缩按 0");
+                AreEqual(FluentLayoutPanel.MaxPadding, wrap.Padding.Right, "正无穷的内缩压到上限");
+                AreEqual(0.0, wrap.Padding.Top, "负内缩按 0");
+                wrap.UpdateLayout();
+                True(Finite(wrap.DesiredSize.Width) && Finite(wrap.DesiredSize.Height), "脏参数下依旧量得出有限尺寸");
+
+                var uniform = new FluentUniformGrid { Rows = 2 };
+                HostShown(uniform);
+                uniform.Children.Add(new TextBlock { Text = "甲" });
+                uniform.Gap = double.NaN;
+                AreEqual(0.0, uniform.Gap, "均分面板的缝隙 NaN 收 0");
+                uniform.Gap = double.MaxValue;
+                True(!double.IsInfinity(uniform.Gap) && !double.IsNaN(uniform.Gap), "极大的缝隙原样保留（面板按可用宽度均分，不会被它顶爆）");
+                uniform.UpdateLayout();
+                True(Finite(uniform.DesiredSize.Width) && Finite(uniform.DesiredSize.Height), "极大缝隙下均分面板仍量得出有限尺寸");
+
+                var circle = new FluentCirclePanel();
+                HostShown(circle);
+                circle.Children.Add(new TextBlock { Text = "甲" });
+                circle.Radius = double.NaN;
+                AreEqual(0.0, circle.Radius, "半径 NaN 收 0");
+                circle.AngleStep = -30;
+                AreEqual(0.0, circle.AngleStep, "负的步进角收 0");
+
+                var honeycomb = new FluentHoneycombPanel();
+                HostShown(honeycomb);
+                honeycomb.Children.Add(new TextBlock { Text = "甲" });
+                honeycomb.Gap = double.PositiveInfinity;
+                AreEqual(0.0, honeycomb.Gap, "蜂窝面板的缝隙不再抛异常");
+            });
+
+            Check("脏值回归：元素分组与瀑布流不再被脏值量爆或撑爆内存", delegate
+            {
+                var group = new FluentElementGroup();
+                HostShown(group);
+                group.Children.Add(new TextBlock { Text = "甲" });
+                group.Children.Add(new TextBlock { Text = "乙" });
+                group.CellWidth = double.NaN;
+                AreEqual(0.0, group.CellWidth, "NaN 的单元格宽度退回自动取值");
+                group.CellHeight = double.MaxValue;
+                AreEqual(FluentElementGroup.MaxCellSize, group.CellHeight, "极大的单元格高度压到上限");
+                group.Gap = double.PositiveInfinity;
+                AreEqual(FluentElementGroup.MaxCellSize, group.Gap, "无穷的单元格间距压到上限");
+                group.UpdateLayout();
+                True(Finite(group.DesiredSize.Width) && Finite(group.DesiredSize.Height), "单元格灌爆时依旧量得出有限尺寸");
+                int stride;
+                RenderPixels(group, out stride);
+                True(stride > 0, "脏单元格参数下仍然画得出来");
+
+                var waterfall = new FluentWaterfallPanel();
+                HostShown(waterfall);
+                waterfall.Children.Add(new TextBlock { Text = "甲" });
+                waterfall.Children.Add(new TextBlock { Text = "乙" });
+                waterfall.Columns = int.MaxValue;
+                AreEqual(FluentWaterfallPanel.MaxColumns, waterfall.Columns, "轨道数不再按天文数字分配数组");
+                waterfall.Columns = -5;
+                AreEqual(1, waterfall.Columns, "轨道数下限 1");
+                waterfall.UpdateLayout();
+                True(Finite(waterfall.DesiredSize.Width) && Finite(waterfall.DesiredSize.Height), "极限轨道数下尺寸有限");
+            });
+
+            Check("树视图：行高夹进可用区间，DisplayMemberPath 按原生互斥规则行事", delegate
+            {
+                var tree = new FluentTreeView();
+                HostShown(tree);
+                tree.ItemHeight = double.NaN;
+                AreEqual(FluentTreeView.DefaultItemHeight, tree.ItemHeight, "NaN 行高退回默认值");
+                tree.ItemHeight = double.PositiveInfinity;
+                AreEqual(FluentTreeView.DefaultItemHeight, tree.ItemHeight, "无穷行高退回默认值");
+                tree.ItemHeight = 2;
+                AreEqual(FluentTreeView.MinimumItemHeight, tree.ItemHeight, "过小的行高抬到下限");
+                tree.ItemHeight = 99999;
+                AreEqual(FluentTreeView.MaxItemHeight, tree.ItemHeight, "极大的行高压到上限");
+                tree.UpdateLayout();
+                True(Finite(tree.DesiredSize.Width) && Finite(tree.DesiredSize.Height), "极限行高下尺寸依旧有限");
+
+                // 构造时预置了层级模板，因此沿用原生 ItemsControl 的互斥规则：先摘模板再给路径
+                bool threw = false;
+                try
+                {
+                    tree.DisplayMemberPath = "Name";
+                }
+                catch (InvalidOperationException)
+                {
+                    threw = true;
+                }
+
+                True(threw, "带着预置模板设 DisplayMemberPath 按原生规则抛互斥异常");
+                tree.ItemTemplate = null;
+                tree.DisplayMemberPath = "Name";
+                tree.ItemsSource = new List<object> { new SmokeGridSubject("甲"), new SmokeGridSubject("乙") };
+                tree.UpdateLayout();
+                int stride;
+                RenderPixels(tree, out stride);
+                True(stride > 0 && tree.ItemContainerGenerator.ContainerFromIndex(0) != null, "摘掉模板后按字段名照样出条目");
+            });
+
+            Check("脏值回归：状态栏 / 标签容器 / 工具栏的缝隙都夹进有限区间", delegate
+            {
+                var strip = new FluentStatusStrip();
+                HostShown(strip);
+                strip.Items.Add("甲");
+                strip.Items.Add("乙");
+                strip.Gap = double.NaN;
+                AreEqual(0.0, strip.Gap, "状态栏缝隙 NaN 收 0");
+                strip.Gap = double.MaxValue;
+                AreEqual(FluentStatusStrip.MaxGap, strip.Gap, "极大的缝隙压到上限");
+                strip.Gap = -4;
+                AreEqual(0.0, strip.Gap, "负缝隙按 0");
+                strip.UpdateLayout();
+                True(Finite(strip.DesiredSize.Width) && Finite(strip.DesiredSize.Height), "脏缝隙下状态栏尺寸有限");
+
+                var tags = new FluentTagContainer();
+                HostShown(tags);
+                tags.Items.Add(new FluentTag { Text = "甲" });
+                tags.Items.Add(new FluentTag { Text = "乙" });
+                tags.Gap = double.PositiveInfinity;
+                AreEqual(FluentTagContainer.MaxGap, tags.Gap, "无穷的芯片间距压到上限");
+                tags.Gap = double.NaN;
+                AreEqual(0.0, tags.Gap, "NaN 的芯片间距收 0");
+
+                var bar = new FluentToolBar();
+                HostShown(bar);
+                bar.Items.Add(new Button { Content = "甲" });
+                bar.Items.Add(new Button { Content = "乙" });
+                bar.Gap = double.MaxValue;
+                AreEqual(FluentToolBar.MaxGap, bar.Gap, "工具栏缝隙上限生效");
+                bar.Gap = double.NaN;
+                AreEqual(0.0, bar.Gap, "NaN 的工具栏缝隙收 0");
+                bar.UpdateLayout();
+                True(Finite(bar.DesiredSize.Width) && Finite(bar.DesiredSize.Height), "脏缝隙下工具栏尺寸有限");
+            });
+
             Console.WriteLine();
             Console.WriteLine("通过 " + _passed + " 项，失败 " + _failed + " 项。");
             return _failed == 0 ? 0 : 1;
@@ -6209,6 +6655,12 @@ namespace WpfUi.Common.Smoke
             SavePanel(BuildListPanel(), "list-render-dark.png");
 
             CloseRenderWindows();
+        }
+
+        /// <summary>尺寸是否为可参与布局的有限值。net46 没有 <c>double.IsFinite</c>，逐项判。</summary>
+        private static bool Finite(double value)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value);
         }
 
         private static bool HasFamilyName(FontFamily family, string expected)

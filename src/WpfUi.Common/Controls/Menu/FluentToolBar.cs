@@ -122,7 +122,7 @@ namespace WpfUi.Common.Controls
             set { SetValue(OrientationProperty, value); }
         }
 
-        /// <summary>条目之间的间距（DIP），负值按 0 处理；下发给 <see cref="FluentToolBarPanel"/>。</summary>
+        /// <summary>条目之间的间距（DIP），负值与非有限值按 0 处理，上限 <see cref="MaxGap"/>；下发给 <see cref="FluentToolBarPanel"/>。</summary>
         [Category("Fluent UI")]
         [DefaultValue(DefaultGap)]
         [Description("条目之间的间距。")]
@@ -130,13 +130,28 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentToolBar),
-            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoerceGap));
+
+        /// <summary>缝隙上限（DIP）：只为挡住 <see cref="double.MaxValue"/> 这类一加就溢出的灌入值。</summary>
+        public const double MaxGap = 4096;
+
+        /// <summary>缝隙的强制回调：负值与 NaN 收 0，无穷与超界值压到 <see cref="MaxGap"/>。</summary>
+        internal static object CoerceGap(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            if (!(value > 0))
+            {
+                return 0.0;
+            }
+
+            return Math.Min(value, MaxGap);
+        }
 
         /// <summary>条目间距，见 <see cref="GapProperty"/>。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
         }
 
         /// <summary>是否允许溢出，对应蓝本的 <c>CanOverflow</c>；关掉后条目一律排在条上（可能被裁切）。</summary>
@@ -941,13 +956,13 @@ namespace WpfUi.Common.Controls
             "Gap",
             typeof(double),
             typeof(FluentToolBarPanel),
-            new FrameworkPropertyMetadata(FluentToolBar.DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(FluentToolBar.DefaultGap, FrameworkPropertyMetadataOptions.AffectsMeasure, null, FluentToolBar.CoerceGap));
 
         /// <summary>条目间距，见 <see cref="GapProperty"/>。</summary>
         public double Gap
         {
             get { return (double)GetValue(GapProperty); }
-            set { SetValue(GapProperty, value < 0 ? 0 : value); }
+            set { SetValue(GapProperty, value); }
         }
 
         /// <summary>每个孩子都按自然尺寸量一遍，主轴累加、交叉轴取最大。</summary>

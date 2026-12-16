@@ -183,9 +183,9 @@ An element group panel: it gives every child an equal-sized cell, wraps automati
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| CellWidth | double | 0 | Cell width (DIP); 0 takes the natural width of the widest child (never below MinimumCellSize = 24); a negative assignment is treated as 0. |
-| CellHeight | double | 0 | Cell height (DIP); 0 takes the natural height of the tallest child (same rule); a negative assignment is treated as 0. |
-| Gap | double | 6 (DefaultGap) | Horizontal/vertical spacing between adjacent cells; negative values are treated as 0. |
+| CellWidth | double | 0 | Cell width (DIP); 0 takes the natural width of the widest child (never below MinimumCellSize = 24); NaN and negative values become 0, positive infinity and oversized values clamp to MaxCellSize = 4096 (coercion callback). |
+| CellHeight | double | 0 | Cell height (DIP); 0 takes the natural height of the tallest child (same rule); clamped exactly like CellWidth. |
+| Gap | double | 6 (DefaultGap) | Horizontal/vertical spacing between adjacent cells; NaN and negative values become 0, positive infinity and oversized values clamp to MaxCellSize = 4096 (coercion callback). |
 | MaxRows | int | 0 | Maximum row count, 0 means unlimited; children beyond capacity are collapsed and hidden. |
 | MaxColumns | int | 0 | Maximum column count, 0 decides automatically from the available width; children beyond capacity are collapsed and hidden. |
 | Direction | FluentElementGroupDirection | LeftToRight | Fill direction: LeftToRight wraps left to right, TopToBottom folds columns top to bottom. |
@@ -312,7 +312,7 @@ A Fluent status bar: a strip along the bottom edge of the window, with status te
 | Items | ItemCollection | empty | Item collection (content property, inherited from ItemsControl); a plain string or object gets an automatically generated FluentStatusStripItem container whose text comes from ToString(). |
 | ShowItemToolTips | bool | true | Whether item tooltips are shown; when off it takes effect on every container through ToolTipService.SetIsEnabled. |
 | SizingGrip | bool | false | Whether the right end shows the sizing grip dots (three 2×2 dots); when true the style also sets a SizeNESW cursor. |
-| Gap | double | 8 (DefaultGap) | Horizontal spacing between items (DIP), passed down to FluentStatusStripPanel; negative values are treated as 0. |
+| Gap | double | 8 (DefaultGap) | Horizontal spacing between items (DIP), passed down to FluentStatusStripPanel; NaN and negative values become 0, positive infinity and oversized values clamp to MaxGap = 4096 (coercion callback; `FluentStatusStripPanel.Gap` follows the same rule). |
 
 ### Events
 
@@ -405,8 +405,8 @@ A Fluent split container: two panels separated by a draggable splitter, implemen
 | Orientation | Orientation | Vertical | Split direction: Vertical puts the splitter upright and splits left/right; Horizontal splits top/bottom. |
 | Pane1 | object | null | Content of the left/top panel (a ContentPresenter in the template); nest your own panel for multiple elements. |
 | Pane2 | object | null | Content of the right/bottom panel. |
-| SplitterWidth | double | 8 (DefaultSplitterWidth) | Splitter thickness (DIP); NaN or below 1 is treated as 1 (coercion callback). |
-| Pane1MinSize | double | 25 (DefaultMinSize) | Minimum size of the first panel, clamping both dragging and ratio conversion; negative values are treated as 0. |
+| SplitterWidth | double | 8 (DefaultSplitterWidth) | Splitter thickness (DIP); NaN, ±infinity or below 1 all fall back to the default 8 (coercion callback). |
+| Pane1MinSize | double | 25 (DefaultMinSize) | Minimum size of the first panel, clamping both dragging and ratio conversion; negative values, NaN and infinity are treated as 0. |
 | Pane2MinSize | double | 25 | Minimum size of the second panel. |
 | SplitterRatio | double | 0.5 | Splitter position ratio (0 to 1, out-of-range values clamped); dragging rewrites it to the actual position, so it can be bound for read-back or preset. |
 | SplitterDistance | double | 0 | Read-only (Browsable(false)): the distance (DIP) currently used by the first panel, computed from the ratio and the current size; adjustments always go through SplitterRatio or dragging. |
@@ -468,7 +468,7 @@ A Flexbox panel: children flow along one main axis and wrap when needed, with le
 | Wrap | bool | false | Whether a second row starts once the main axis is full (the blueprint defaults to a single row as well). |
 | JustifyContent | FluentFlexJustify | Start | Main-axis leftover distribution: Start / Center / End / SpaceBetween / SpaceAround / SpaceEvenly. |
 | AlignItems | FluentFlexAlign | Stretch | Cross-axis alignment: Start / Center / End / Stretch (Stretch hands the row's full thickness to the child, which decides whether to fill through its own Alignment). |
-| Spacing | double | 6 (DefaultSpacing) | Gaps between children and between wrapped rows (DIP); NaN and negative values are treated as 0. |
+| Spacing | double | 6 (DefaultSpacing) | Gaps between children and between wrapped rows (DIP); NaN, negative values and positive infinity all become 0 (coercion callback). |
 | Padding | Thickness | 0 (inherited from FluentLayoutPanel) | Inset of the content area. |
 | CornerRadius | CornerRadius | 0,0,0,0 (inherited) | When the radius is greater than 0 the background is drawn rounded and children are clipped to it. |
 
@@ -591,9 +591,9 @@ A circular panel: it arranges children around a circle, with each child keeping 
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Radius | double | 0 | Ring radius (DIP); 0 derives the ring by taking half the panel's short side and yielding half of the largest child. With no constraint it degrades to one child radius; negative values are treated as 0. |
+| Radius | double | 0 | Ring radius (DIP); 0 derives the ring by taking half the panel's short side and yielding half of the largest child. With no constraint it degrades to one child radius; NaN, negative values and positive infinity all become 0 (coercion callback). |
 | StartAngle | double | -90 | Angle of the first child, in degrees, clockwise positive from the 3 o'clock direction; the default -90 starts straight above. |
-| AngleStep | double | 0 | Angle between adjacent children, in degrees; 0 divides the whole circle evenly among the children (with a single child the step is 0); negative values are treated as 0. |
+| AngleStep | double | 0 | Angle between adjacent children, in degrees; 0 divides the whole circle evenly among the children (with a single child the step is 0); NaN, negative values and positive infinity all become 0 (coercion callback). |
 | ItemSize | Size | 0,0 | Size forced on every child; it only applies when both components are above 0, otherwise children keep their own size (margins included); NaN and negative components clamp to 0. |
 | Center | Point | computed | Read-only (Browsable(false)): the ring center (the content-area center); degrades to the content-area origin before layout has run. |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | Inherited from FluentLayoutPanel / Panel, with the base-class semantics. |
@@ -626,7 +626,7 @@ A honeycomb panel: children interlock like a beeswax nest inside hexagonal cells
 | Columns | int | 0 | Number of horizontal columns; 0 fits as many as the available width allows (with unlimited width, the integer part of √child count); negative values clamp to 0. |
 | Rows | int | 0 | Number of vertical rows; 0 derives automatically from the available height; with Rows but no Columns the column count is back-computed as ceil(items / Rows). |
 | CellSize | Size | 0,0 | Cell size; when empty (no long side given) it takes the largest child (floor 24); when only one side is given the other is derived from FlatRatio (≈0.866 = √3/2), and a mismatched ratio simply stretches the cell. |
-| Gap | double | 4 (FluentLayoutPanel.DefaultCellGap) | Gap kept between adjacent cells (DIP); NaN and negative values are treated as 0. |
+| Gap | double | 4 (FluentLayoutPanel.DefaultCellGap) | Gap kept between adjacent cells (DIP); NaN, negative values and positive infinity all become 0 (coercion callback). |
 | Orientation | FluentHoneycombOrientation | Horizontal | Stagger direction: Horizontal lays out by column with flat-top hexagons and every other column dropped half a cell; Vertical lays out by row with pointy-top hexagons and every other row inset half a cell. |
 | ClipChildren | bool | false | Whether each child is clipped to its own hexagonal cell (UIElement.Clip geometry clipping, matching the blueprint's Control.Region); when off children stay rectangular. |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | Inherited from FluentLayoutPanel / Panel. |
@@ -658,8 +658,8 @@ A waterfall (masonry) panel: children keep their own heights and always land on 
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Columns | int | 2 | Number of parallel tracks (columns when Vertical, rows when Horizontal), at least 1 (coercion callback). |
-| Gap | double | 6 (DefaultSpacing) | Gap between adjacent children and between adjacent tracks (DIP); NaN and negative values are treated as 0. |
+| Columns | int | 2 | Number of parallel tracks (columns when Vertical, rows when Horizontal); below 1 clamps to 1 and above MaxColumns = 1024 clamps to that cap (coercion callback, so the per-track arrays cannot exhaust memory). |
+| Gap | double | 6 (DefaultSpacing) | Gap between adjacent children and between adjacent tracks (DIP); NaN, negative values and positive infinity all become 0 (coercion callback). |
 | Orientation | FluentWaterfallOrientation | Vertical | Growth direction: Vertical fixes the column count and grows downward, Horizontal fixes the row count and grows rightward. |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | Inherited from FluentLayoutPanel / Panel. |
 
@@ -697,7 +697,7 @@ A uniform cell panel: children fill equally sized cells in a fixed row × column
 | --- | --- | --- | --- |
 | Rows | int | 0 | Row count; 0 derives it from Columns and the child count; negative values clamp to 0. |
 | Columns | int | 1 | Column count, at least 1 (coercion callback). |
-| Gap | double | 6 (DefaultSpacing) | Horizontal/vertical gap between cells (DIP); NaN and negative values are treated as 0. |
+| Gap | double | 6 (DefaultSpacing) | Horizontal/vertical gap between cells (DIP); NaN, negative values and positive infinity all become 0, while a finite large value is preserved (coercion callback). |
 | HideOverflowCells | bool | true | Whether children beyond rows × columns are collapsed; when off extra cells keep being added. Collapsing only touches the items folded away by this panel and never overrides a user-set Collapsed. |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | Inherited from FluentLayoutPanel / Panel. |
 
@@ -732,8 +732,8 @@ A Fluent wrap panel: items lay out left to right in one row and wrap to the next
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | Orientation | Orientation | Horizontal | Layout direction: wrapping row by row horizontally, column by column vertically; semantics match the native WrapPanel.Orientation (note this is the panel's own property, unrelated to the identically named native one). |
-| ItemSpacing | double | 6 (DefaultSpacing) | Gap between two neighbouring items within the same row (or same column when vertical) (DIP); NaN and negative values are treated as 0. |
-| RowSpacing | double | 6 | Gap between adjacent rows (columns when vertical); clamped the same way. |
+| ItemSpacing | double | 6 (DefaultSpacing) | Gap between two neighbouring items within the same row (or same column when vertical) (DIP); NaN, negative values and positive infinity all become 0 (coercion callback). |
+| RowSpacing | double | 6 | Gap between adjacent rows (columns when vertical); clamped exactly like ItemSpacing. |
 | UniformCells | bool | false | Whether all items are normalized to one size before layout; when off each item occupies its own size, exactly as natively. |
 | Padding / CornerRadius / Background | — | 0 / 0 / null | Inherited from FluentLayoutPanel / Panel. |
 
@@ -761,12 +761,12 @@ The common base class of the Fluent layout panels (abstract, `ToolboxItem(false)
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Padding | Thickness | 0,0,0,0 (note: FluentElementGroup overrides the metadata default to 6) | Inset of the content area (DIP), semantically equal to WinForms Control.Padding; AffectsMeasure. |
+| Padding | Thickness | 0,0,0,0 (note: FluentElementGroup overrides the metadata default to 6) | Inset of the content area (DIP), semantically equal to WinForms Control.Padding; AffectsMeasure; per component NaN and negative values become 0 and anything larger clamps to MaxPadding = 4096 (coercion callback). |
 | CornerRadius | CornerRadius | 0,0,0,0 | Surface corner radius; at 0 the background is left to Panel.Background as a plain fill, above 0 a rounded background is drawn from the smallest of the four corners (converged to half the short side) and children are clipped; AffectsRender. |
 | Background | Brush | null (inherited from Panel) | Panel background. |
 | Children | UIElementCollection | empty | Child collection (inherited from Panel). |
 
-Constants: DefaultSpacing = 6 (the blueprint panels' default item spacing), DefaultCellGap = 4 (the honeycomb panel's default cell gap).
+Constants: DefaultSpacing = 6 (the blueprint panels' default item spacing), DefaultCellGap = 4 (the honeycomb panel's default cell gap), MaxPadding = 4096 (the cap for one padding side).
 
 ### Consistent trade-offs against the blueprint
 

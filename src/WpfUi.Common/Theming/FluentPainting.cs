@@ -65,12 +65,52 @@ namespace WpfUi.Common.Theming
             return new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
         }
 
+        /// <summary>
+        /// 排版框宽度取值域。FormattedText 的 MaxTextWidth 只接受 (0, 上限] 内的有限值，
+        /// 传入 NaN、无穷或超上限会直接抛异常，控件在 OnRender 里算出的宽度必须先夹一道。
+        /// </summary>
+        internal const double ParagraphWidthLimit = 3579139.4066666667;
+
+        /// <summary>把排版框宽度夹进 <see cref="ParagraphWidthLimit"/>，非正与 NaN 落到 1。</summary>
+        internal static double ClampParagraphWidth(double maxWidth)
+        {
+            // NaN 与任何比较都是 false，写成 maxWidth < 1 会放 NaN 过关
+            if (!(maxWidth > 1.0))
+            {
+                return 1.0;
+            }
+
+            return maxWidth > ParagraphWidthLimit ? ParagraphWidthLimit : maxWidth;
+        }
+
+        /// <summary>
+        /// 尺寸类分量的下限夹取。<see cref="Math.Max(double,double)"/> 对 NaN 原样返回、对正无穷照单收下，
+        /// 两者一路带进布局就会抛「DesiredSize 不能是 NaN/无穷」，这里统一压回下限。
+        /// </summary>
+        /// <param name="value">待夹取的值。</param>
+        /// <param name="floor">下限，非有限值与更小的值都落到它。</param>
+        /// <returns>有限且不小于下限的值。</returns>
+        internal static double FiniteAtLeast(double value, double floor)
+        {
+            return value > floor && !double.IsPositiveInfinity(value) ? value : floor;
+        }
+
+        /// <summary>
+        /// 数值是否为可直接参与布局与绘制的有限值。net46 没有 <c>double.IsFinite</c>，统一走这里。
+        /// </summary>
+        /// <param name="value">待判定的值。</param>
+        /// <returns>非 NaN 且非无穷时为 true。</returns>
+        internal static bool IsFinite(double value)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+
         /// <summary>造一段单行、超宽省略、按 alignment 对齐的文字。</summary>
         public static FormattedText Text(string text, Brush brush, FontFamily family, double size, FontWeight weight, double maxWidth, TextAlignment alignment, Visual reference)
         {
             var typeface = new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal);
             FormattedText formatted = CreateText(text ?? string.Empty, typeface, size, brush, reference);
-            formatted.MaxTextWidth = Math.Max(1, maxWidth);
+            formatted.MaxTextWidth = ClampParagraphWidth(maxWidth);
             formatted.MaxLineCount = 1;
             formatted.Trimming = TextTrimming.CharacterEllipsis;
             formatted.TextAlignment = alignment;

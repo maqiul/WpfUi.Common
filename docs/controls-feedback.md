@@ -737,7 +737,7 @@ Fluent 聊天气泡：头像圆盘 + 角部压平的气泡（可选指向头像�
 | AvatarGlyph | `SymbolRegular` | Person24 | 头像圆盘中心的字形；`SymbolRegular.Empty` 时只画圆盘。 |
 | ShowTail | bool | false | 是否朝头像一侧画出指向尾巴（宽 7、占边 12）。 |
 | UseAccent | bool | true | 本人一侧是否改用强调色底；关掉后与对方一样用中性底加 `CardStrokeDefaultSolid` 描边。 |
-| MaxContentWidth | double | 320（`DefaultMaxContentWidth`） | 正文换行前的最大宽度（DIP），带 `AffectsMeasure`；低于 80 的赋值由 coercion 收敛到 80（`MinimumMaxContentWidth`）。 |
+| MaxContentWidth | double | 320（`DefaultMaxContentWidth`） | 正文换行前的最大宽度（DIP），带 `AffectsMeasure`；低于 80 的赋值由 coercion 收敛到 80（`MinimumMaxContentWidth`），NaN 与无穷同样落到 80——放进 `Math.Max` 会让控件量出 NaN 的 `DesiredSize` 并当场抛异常。 |
 
 公开常量（DIP，对应蓝本同名值）：`AvatarBox` = 32、`AvatarGap` = 8、`BubblePadding` = 10、`Radius` = 8、`TailWidth` = 7、`TailHeight` = 12、`HeaderGap` = 3、`ImageGap` = 6。
 

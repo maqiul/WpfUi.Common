@@ -253,7 +253,16 @@ namespace WpfUi.Common.Controls
 
             for (int i = 0; i < Maximum; i++)
             {
-                Rect cell = new Rect(StarInset / 2 + i * size, (ActualHeight - size) / 2, size - StarInset, size - StarInset);
+                double left = StarInset / 2 + i * size;
+
+                // 挤不出格子（尺寸非正）或已经画到自身宽度之外就收手：
+                // Maximum 被灌成天文数字时，继续走既看不见又要转上几十亿圈
+                if (size - StarInset <= 0 || (i > 0 && left >= ActualWidth))
+                {
+                    break;
+                }
+
+                Rect cell = new Rect(left, (ActualHeight - size) / 2, size - StarInset, size - StarInset);
                 if (cell.Width <= 0 || cell.Height <= 0)
                 {
                     continue;

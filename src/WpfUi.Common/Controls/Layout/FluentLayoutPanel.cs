@@ -52,14 +52,34 @@ namespace WpfUi.Common.Controls
             Unloaded += delegate { UnhookTheme(); };
         }
 
-        /// <summary>内容区内缩距离（DIP），语义等同 WinForms 的 <c>Control.Padding</c>，默认 0。</summary>
+        /// <summary>内容区内缩距离（DIP），语义等同 WinForms 的 <c>Control.Padding</c>，默认 0。分量非有限或为负按 0，超上限压到 <see cref="MaxPadding"/>。</summary>
         [Category("Fluent UI")]
         [Description("内容区内缩距离，语义等同 WinForms 的 Control.Padding。")]
         public static readonly DependencyProperty PaddingProperty = DependencyProperty.Register(
             "Padding",
             typeof(Thickness),
             typeof(FluentLayoutPanel),
-            new FrameworkPropertyMetadata(new Thickness(0), FrameworkPropertyMetadataOptions.AffectsMeasure));
+            new FrameworkPropertyMetadata(new Thickness(0), FrameworkPropertyMetadataOptions.AffectsMeasure, null, CoercePadding));
+
+        /// <summary>单侧内缩距离的上限（DIP）：两侧相加一旦溢出成无穷，面板就量不出有限尺寸。</summary>
+        public const double MaxPadding = 4096;
+
+        private static object CoercePadding(DependencyObject d, object baseValue)
+        {
+            var padding = (Thickness)baseValue;
+            return new Thickness(ClampPadding(padding.Left), ClampPadding(padding.Top), ClampPadding(padding.Right), ClampPadding(padding.Bottom));
+        }
+
+        private static double ClampPadding(double value)
+        {
+            // NaN 与任何比较都是 false，「不大于 0 就归零」一并挡掉；Math.Min 顺带把正无穷压到上限
+            if (!(value > 0))
+            {
+                return 0.0;
+            }
+
+            return Math.Min(value, MaxPadding);
+        }
 
         /// <summary>内容区内缩距离（DIP）。</summary>
         public Thickness Padding
@@ -100,7 +120,8 @@ namespace WpfUi.Common.Controls
             double value = (double)baseValue;
             if (double.IsNaN(value) || double.IsPositiveInfinity(value) || value < 0)
             {
-                return 0;
+                // 装箱结果要和属性类型一致：写 0 会装箱成 Int32，属性系统随后按 double 校验并直接抛「不是有效值」
+                return 0d;
             }
 
             return value;

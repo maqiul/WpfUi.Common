@@ -227,15 +227,15 @@ namespace WpfUi.Common.Controls
         {
             double length = SelectionRange;
             double start = Math.Max(Minimum, Math.Min(Maximum - length, SelectionStart + delta));
-            SelectionStart = Snap(start);
-            SelectionEnd = Snap(Math.Min(Maximum, SelectionStart + length));
+            SetCurrentValue(SelectionStartProperty, Snap(start));
+            SetCurrentValue(SelectionEndProperty, Snap(Math.Min(Maximum, SelectionStart + length)));
         }
 
         /// <summary>一次把选区设成给定区间。</summary>
         public void Select(double start, double end)
         {
-            SelectionStart = start;
-            SelectionEnd = end;
+            SetCurrentValue(SelectionStartProperty, start);
+            SetCurrentValue(SelectionEndProperty, end);
         }
 
         protected override void OnRender(DrawingContext drawingContext)
@@ -308,13 +308,13 @@ namespace WpfUi.Common.Controls
                 bool nearerStart = Math.Abs(value - SelectionStart) <= Math.Abs(value - SelectionEnd);
                 if (nearerStart)
                 {
-                    SelectionStart = value;
+                    SetCurrentValue(SelectionStartProperty, value);
                     _drag = DragMode.Start;
                     _activeEdge = FluentTimeBarEdge.Start;
                 }
                 else
                 {
-                    SelectionEnd = value;
+                    SetCurrentValue(SelectionEndProperty, value);
                     _drag = DragMode.End;
                     _activeEdge = FluentTimeBarEdge.End;
                 }
@@ -334,10 +334,10 @@ namespace WpfUi.Common.Controls
             switch (_drag)
             {
                 case DragMode.Start:
-                    SelectionStart = XToValue(point.X);
+                    SetCurrentValue(SelectionStartProperty, XToValue(point.X));
                     break;
                 case DragMode.End:
-                    SelectionEnd = XToValue(point.X);
+                    SetCurrentValue(SelectionEndProperty, XToValue(point.X));
                     break;
                 case DragMode.Move:
                     ShiftSelection(XToValue(point.X) - _dragOffset - SelectionStart);
@@ -408,11 +408,11 @@ namespace WpfUi.Common.Controls
                 case Key.Home:
                     if (_activeEdge == FluentTimeBarEdge.Start)
                     {
-                        SelectionStart = Minimum;
+                        SetCurrentValue(SelectionStartProperty, Minimum);
                     }
                     else
                     {
-                        SelectionEnd = Minimum;
+                        SetCurrentValue(SelectionEndProperty, Minimum);
                     }
 
                     e.Handled = true;
@@ -420,11 +420,11 @@ namespace WpfUi.Common.Controls
                 case Key.End:
                     if (_activeEdge == FluentTimeBarEdge.Start)
                     {
-                        SelectionStart = Maximum;
+                        SetCurrentValue(SelectionStartProperty, Maximum);
                     }
                     else
                     {
-                        SelectionEnd = Maximum;
+                        SetCurrentValue(SelectionEndProperty, Maximum);
                     }
 
                     e.Handled = true;
@@ -457,11 +457,11 @@ namespace WpfUi.Common.Controls
         {
             if (_activeEdge == FluentTimeBarEdge.Start)
             {
-                SelectionStart = SelectionStart + delta;
+                SetCurrentValue(SelectionStartProperty, SelectionStart + delta);
             }
             else
             {
-                SelectionEnd = SelectionEnd + delta;
+                SetCurrentValue(SelectionEndProperty, SelectionEnd + delta);
             }
         }
 
@@ -522,7 +522,9 @@ namespace WpfUi.Common.Controls
 
         private static object CoerceNonNegative(DependencyObject d, object baseValue)
         {
-            return Math.Max(0, (double)baseValue);
+            // Math.Max 对 NaN 原样返回、正无穷照收，两者都会带进布局与绘制
+            double value = (double)baseValue;
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0 ? 0d : value;
         }
 
         private bool Interactive
@@ -590,7 +592,10 @@ namespace WpfUi.Common.Controls
 
         private double Snap(double value)
         {
-            return Math.Round(value / Step) * Step;
+            // 夹取放在取整之前会漏：Math.Round 取偶，Maximum/Step 落在 .5 上时（如 23.75/0.5=47.5）
+            // 取整结果反而越界，手柄画到轨外且点不回来，故取整后再夹一次
+            double snapped = Math.Round(value / Step) * Step;
+            return Math.Max(Minimum, Math.Min(Maximum, snapped));
         }
 
         private static string Format(double value)
@@ -608,15 +613,31 @@ namespace WpfUi.Common.Controls
 
         private static void OnRangeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            ((FluentTimeBar)d).ClampAll();
+            var bar = (FluentTimeBar)d;
+
+            // 量程被 NaN 或无穷占住时，Math.Max / Math.Min 会原样放行，整条尺子和命中测试都废掉
+            if (e.Property == MinimumProperty && !FluentPainting.IsFinite(bar.Minimum))
+            {
+                bar.SetCurrentValue(MinimumProperty, (double)e.OldValue);
+                return;
+            }
+
+            if (e.Property == MaximumProperty && !FluentPainting.IsFinite(bar.Maximum))
+            {
+                bar.SetCurrentValue(MaximumProperty, (double)e.OldValue);
+                return;
+            }
+
+            bar.ClampAll();
         }
 
         private static void OnStepChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var bar = (FluentTimeBar)d;
-            if (bar.Step < 0.0001)
+            // NaN 与任何比较都是 false，写成 Step < 0.0001 会放 NaN 过关，之后 Snap 全是 NaN
+            if (!(bar.Step >= 0.0001))
             {
-                bar.Step = 0.0001;
+                bar.SetCurrentValue(StepProperty, 0.0001);
                 return;
             }
 
@@ -639,17 +660,23 @@ namespace WpfUi.Common.Controls
         private static void OnSelectionStartChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var bar = (FluentTimeBar)d;
+            if (!FluentPainting.IsFinite(bar.SelectionStart))
+            {
+                bar.SetCurrentValue(SelectionStartProperty, (double)e.OldValue);
+                return;
+            }
+
             double snapped = bar.Snap(Math.Max(bar.Minimum, Math.Min(bar.Maximum, (double)e.NewValue)));
             if (!Close(snapped, bar.SelectionStart))
             {
-                // 回写对齐后的值，第二次回调才走真正的事件
-                bar.SelectionStart = snapped;
+                // 回写对齐后的值，第二次回调才走真正的事件；用 SetCurrentValue 保留宿主绑定
+                bar.SetCurrentValue(SelectionStartProperty, snapped);
                 return;
             }
 
             if (bar.SelectionEnd < bar.SelectionStart)
             {
-                bar.SelectionEnd = bar.SelectionStart;
+                bar.SetCurrentValue(SelectionEndProperty, bar.SelectionStart);
             }
 
             bar.InvalidateVisual();
@@ -659,16 +686,22 @@ namespace WpfUi.Common.Controls
         private static void OnSelectionEndChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var bar = (FluentTimeBar)d;
+            if (!FluentPainting.IsFinite(bar.SelectionEnd))
+            {
+                bar.SetCurrentValue(SelectionEndProperty, (double)e.OldValue);
+                return;
+            }
+
             double snapped = bar.Snap(Math.Max(bar.Minimum, Math.Min(bar.Maximum, (double)e.NewValue)));
             if (!Close(snapped, bar.SelectionEnd))
             {
-                bar.SelectionEnd = snapped;
+                bar.SetCurrentValue(SelectionEndProperty, snapped);
                 return;
             }
 
             if (bar.SelectionStart > bar.SelectionEnd)
             {
-                bar.SelectionStart = bar.SelectionEnd;
+                bar.SetCurrentValue(SelectionStartProperty, bar.SelectionEnd);
             }
 
             bar.InvalidateVisual();
@@ -679,24 +712,24 @@ namespace WpfUi.Common.Controls
         {
             if (Maximum <= Minimum)
             {
-                Maximum = Minimum + 1;
+                SetCurrentValue(MaximumProperty, Minimum + 1);
             }
 
             double start = Snap(Math.Max(Minimum, Math.Min(Maximum, SelectionStart)));
             if (!Close(start, SelectionStart))
             {
-                SelectionStart = start;
+                SetCurrentValue(SelectionStartProperty, start);
             }
 
             double end = Snap(Math.Max(Minimum, Math.Min(Maximum, SelectionEnd)));
             if (!Close(end, SelectionEnd))
             {
-                SelectionEnd = end;
+                SetCurrentValue(SelectionEndProperty, end);
             }
 
             if (SelectionEnd < SelectionStart)
             {
-                SelectionEnd = SelectionStart;
+                SetCurrentValue(SelectionEndProperty, SelectionStart);
             }
 
             InvalidateVisual();

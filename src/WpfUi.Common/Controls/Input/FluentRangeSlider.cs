@@ -163,8 +163,8 @@ namespace WpfUi.Common.Controls
         /// <summary>一次把区间设成给定两端。</summary>
         public void Select(double lower, double upper)
         {
-            LowerValue = lower;
-            UpperValue = upper;
+            SetCurrentValue(LowerValueProperty, lower);
+            SetCurrentValue(UpperValueProperty, upper);
         }
 
         /// <summary>为辅助技术暴露本自绘控件的语义：数值型走值/区间模式，容器型只声明控件类型与类名。</summary>
@@ -343,11 +343,11 @@ namespace WpfUi.Common.Controls
         {
             if (thumb == 2)
             {
-                UpperValue = value;
+                SetCurrentValue(UpperValueProperty, value);
             }
             else
             {
-                LowerValue = value;
+                SetCurrentValue(LowerValueProperty, value);
             }
         }
 
@@ -412,9 +412,16 @@ namespace WpfUi.Common.Controls
         private static void OnMinimumChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var slider = (FluentRangeSlider)d;
+            if (!FluentPainting.IsFinite(slider.Minimum))
+            {
+                // 量程一旦是 NaN，Math.Max / Math.Min 会把它原样传给两端，值与绘制全废
+                slider.SetCurrentValue(MinimumProperty, (double)e.OldValue);
+                return;
+            }
+
             if (slider.Maximum < slider.Minimum)
             {
-                slider.Maximum = slider.Minimum;
+                slider.SetCurrentValue(MaximumProperty, slider.Minimum);
             }
 
             slider.ClampValues();
@@ -423,9 +430,15 @@ namespace WpfUi.Common.Controls
         private static void OnMaximumChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var slider = (FluentRangeSlider)d;
+            if (!FluentPainting.IsFinite(slider.Maximum))
+            {
+                slider.SetCurrentValue(MaximumProperty, (double)e.OldValue);
+                return;
+            }
+
             if (slider.Minimum > slider.Maximum)
             {
-                slider.Minimum = slider.Maximum;
+                slider.SetCurrentValue(MinimumProperty, slider.Maximum);
             }
 
             slider.ClampValues();
@@ -434,19 +447,25 @@ namespace WpfUi.Common.Controls
         private void ClampValues()
         {
             // 先把起点拉回区间，再让终点贴着起点走，否则收窄量程时两端会互相越过
-            LowerValue = Math.Max(Minimum, Math.Min(Maximum, LowerValue));
-            UpperValue = Math.Max(LowerValue, Math.Min(Maximum, UpperValue));
+            SetCurrentValue(LowerValueProperty, Math.Max(Minimum, Math.Min(Maximum, LowerValue)));
+            SetCurrentValue(UpperValueProperty, Math.Max(LowerValue, Math.Min(Maximum, UpperValue)));
             InvalidateVisual();
         }
 
         private static void OnLowerValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var slider = (FluentRangeSlider)d;
+            if (!FluentPainting.IsFinite(slider.LowerValue))
+            {
+                slider.SetCurrentValue(LowerValueProperty, (double)e.OldValue);
+                return;
+            }
+
             double clamped = Math.Max(slider.Minimum, Math.Min(slider.UpperValue, (double)e.NewValue));
             if (!Close(clamped, slider.LowerValue))
             {
                 // 回写夹取后的值，第二次回调才走真正的事件
-                slider.LowerValue = clamped;
+                slider.SetCurrentValue(LowerValueProperty, clamped);
                 return;
             }
 
@@ -457,10 +476,16 @@ namespace WpfUi.Common.Controls
         private static void OnUpperValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             var slider = (FluentRangeSlider)d;
+            if (!FluentPainting.IsFinite(slider.UpperValue))
+            {
+                slider.SetCurrentValue(UpperValueProperty, (double)e.OldValue);
+                return;
+            }
+
             double clamped = Math.Min(slider.Maximum, Math.Max(slider.LowerValue, (double)e.NewValue));
             if (!Close(clamped, slider.UpperValue))
             {
-                slider.UpperValue = clamped;
+                slider.SetCurrentValue(UpperValueProperty, clamped);
                 return;
             }
 
@@ -488,7 +513,9 @@ namespace WpfUi.Common.Controls
 
         private static object CoerceNonNegative(DependencyObject d, object baseValue)
         {
-            return Math.Max(0, (double)baseValue);
+            // Math.Max 对 NaN 原样返回、正无穷照收，两者都会带进布局与绘制
+            double value = (double)baseValue;
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0 ? 0d : value;
         }
 
         private void OnThemeChanged(object sender, EventArgs e)

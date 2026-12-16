@@ -737,7 +737,7 @@ Fluent chat bubble: an avatar disc plus a bubble with flattened corners (optiona
 | AvatarGlyph | `SymbolRegular` | Person24 | Glyph at the center of the avatar disc; with `SymbolRegular.Empty` only the disc is drawn. |
 | ShowTail | bool | false | Whether to draw a pointing tail toward the avatar side (7 wide, 12 along the edge). |
 | UseAccent | bool | true | Whether the self side switches to an accent background; when off, the neutral background plus a `CardStrokeDefaultSolid` stroke is used, like the other party's side. |
-| MaxContentWidth | double | 320 (`DefaultMaxContentWidth`) | Maximum body width before wrapping (DIP), with `AffectsMeasure`; assignments below 80 are coerced up to 80 (`MinimumMaxContentWidth`) by the coercion callback. |
+| MaxContentWidth | double | 320 (`DefaultMaxContentWidth`) | Maximum body width before wrapping (DIP), with `AffectsMeasure`; assignments below 80 are coerced up to 80 (`MinimumMaxContentWidth`) by the coercion callback, and so are NaN and infinity — letting them through `Math.Max` makes the control measure a NaN `DesiredSize` and throw on the spot. |
 
 Public constants (DIP, matching the blueprint's same-named values): `AvatarBox` = 32, `AvatarGap` = 8, `BubblePadding` = 10, `Radius` = 8, `TailWidth` = 7, `TailHeight` = 12, `HeaderGap` = 3, `ImageGap` = 6.
 

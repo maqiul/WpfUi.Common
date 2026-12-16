@@ -473,8 +473,9 @@ namespace WpfUi.Common.Controls
 
         private static object CoerceCommandHeight(DependencyObject d, object baseValue)
         {
+            // Math.Max 放 NaN 和正无穷过关，两者都会把 Infinity/NaN 带进子项测量
             double value = (double)baseValue;
-            return Math.Max(40, value);
+            return FluentPainting.FiniteAtLeast(value, 40);
         }
 
         private static void OnShowScrollButtonsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

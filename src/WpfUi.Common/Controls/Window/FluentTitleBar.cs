@@ -114,14 +114,26 @@ namespace WpfUi.Common.Controls
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+
+            // OnApplyTemplate 可能重复执行，手柄不先摘就会在同一个宿主上叠好几层
+            if (_captionHost != null)
+            {
+                _captionHost.Loaded -= OnCaptionHostLoaded;
+            }
+
             _captionHost = GetTemplateChild("PART_CaptionButtons") as Panel;
             if (_captionHost != null)
             {
-                _captionHost.Loaded += delegate { SyncCaptionButtons(); };
+                _captionHost.Loaded += OnCaptionHostLoaded;
                 SyncCaptionButtons();
             }
 
             UpdateTitleFromWindow();
+        }
+
+        private void OnCaptionHostLoaded(object sender, RoutedEventArgs e)
+        {
+            SyncCaptionButtons();
         }
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

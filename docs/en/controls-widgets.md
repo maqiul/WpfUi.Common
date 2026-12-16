@@ -671,7 +671,7 @@ Cover wall: equal-sized cover tiles laid out in rows with a caption line beneath
 | --- | --- | --- | --- |
 | Items | FluentCoverItemCollection | Collection created in the constructor (read-only dependency property) | The cover tiles in order. `ContentProperty`, children may be written directly in XAML. |
 | SelectedIndex | int | -1 | Index of the tile carrying the accent outline; an empty collection or a negative value collapses to -1, out-of-range values clamp to the last tile. `DefaultProperty`. |
-| ItemSize | Size | new Size(140, 116) | Size of a single tile (caption row included), both axes floored at `MinimumItemSize`. |
+| ItemSize | Size | new Size(140, 116) | Size of a single tile (caption row included), both axes floored at `MinimumItemSize`; non-finite components fall to the same floor. |
 | Gap | int | 8 | Spacing between tiles (same on both axes), negatives clamp to 0. |
 | Columns | int | 0 | Tiles per row, 0 means as many as the width allows, negatives clamp to 0. |
 | ShowDescription | bool | true | Whether a second description line is painted below the title. |
@@ -688,7 +688,7 @@ Cover wall: equal-sized cover tiles laid out in rows with a caption line beneath
 
 | Constant | Type | Value | Description |
 | --- | --- | --- | --- |
-| CaptionHeight | double | 34 | Height of the caption area at the bottom of a tile (DIP). |
+| CaptionHeight | double | 40 | Height of the caption area at the bottom of a tile (DIP); the blueprint uses 34, but this library adds a description line under the caption and 34 clips it, so 40 is used. |
 | ScrollBarWidth | double | 6 | Width of the custom-drawn scroll bar (DIP). |
 | ScrollBarMinimumThumb | double | 28 | Shortest thumb length of that scroll bar (DIP). |
 | MinimumItemSize | double | 24 | Lower bound of the tile size (DIP). |
@@ -827,7 +827,7 @@ Animated image host: plays a GIF frame by frame inside a rounded, optionally bor
 | SizeMode | Stretch | Stretch.Uniform | Layout mode (the blueprint's `SizeMode`): `Uniform` scales uniformly and centers, `Fill` stretches to cover, `None` places the native size honoring Padding, `UniformToFill` is also supported. |
 | CornerRadius | int | 4 | Corner radius (DIP), negatives clamp to 0, 0 keeps square corners. |
 | ShowBorder | bool | true | Whether the Fluent elevation border is drawn. |
-| Padding | Thickness | new Thickness(0) | Inner padding (DIP), part of the layout math (WPF's `Control` has no `Padding`, so a dependency property of the same name is added here). |
+| Padding | Thickness | new Thickness(0) | Inner padding (DIP), part of the layout math; it reuses the dependency property of the same name that WPF's `Control` already provides, this control registers no extra one. |
 | AutoPlay | bool | true | Plays as soon as an image is assigned; setting false stops the timer immediately, setting true starts immediately. |
 
 ### Read-only properties
@@ -845,7 +845,7 @@ Animated image host: plays a GIF frame by frame inside a rounded, optionally bor
 | --- | --- |
 | PreferredWidth / PreferredHeight | `public const double` = 160 / 160 (natural size when unconstrained). |
 | DefaultFrameDelayMs | `public const int` = 100 (fallback frame delay in ms when the metadata is missing or invalid). |
-| ImageProperty / SizeModeProperty / CornerRadiusProperty / ShowBorderProperty / PaddingProperty / AutoPlayProperty | Dependency property identifiers of the six properties. |
+| ImageProperty / SizeModeProperty / CornerRadiusProperty / ShowBorderProperty / AutoPlayProperty | Dependency property identifiers of the five properties (`Padding` reuses the one inherited from `Control` and is not declared here). |
 | FrameChanged (EventHandler) | Raised after each frame advance (the blueprint has no dedicated event, frame notification is hidden inside the repaint). |
 | `void Play()` | Starts advancing frames; also sets `AutoPlay` back to true, effective for multi-frame images only. |
 | `void Pause()` | Freezes on the current frame; a later `Play()` continues from it without rewinding. |

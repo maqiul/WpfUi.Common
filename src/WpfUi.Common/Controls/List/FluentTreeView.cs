@@ -12,6 +12,9 @@ namespace WpfUi.Common.Controls
     /// Fluent 树视图。行高 30、缩进 18，展开箭头用 Chevron 字形，选中项左侧出现强调色指示条。
     /// 既可以直接挂 <see cref="FluentTreeNode"/> 集合（本控件内置对应的层级模板），也可以用原生
     /// <see cref="ItemsControl.ItemsSourceProperty"/> + 自定义 <see cref="HierarchicalDataTemplate"/>。
+    /// <para>构造时预置了层级模板，而原生 <see cref="ItemsControl"/> 认定 <c>DisplayMemberPath</c> 与
+    /// <c>ItemTemplate</c> 互斥，所以按字段取文本要先把手上的模板置空：
+    /// <c>tree.ItemTemplate = null; tree.DisplayMemberPath = "Name";</c>。</para>
     /// <para>与蓝本的差异：原生 <see cref="TreeView.SelectedItem"/> 只读且拿到的是条目容器，
     /// 因此另提供类型化的 <see cref="SelectedNode"/>（可读写，赋值会展开祖先链），
     /// 并补上蓝本的 <see cref="SelectedNodeChanged"/>。</para>
@@ -60,14 +63,34 @@ namespace WpfUi.Common.Controls
             set { SetValue(CornerRadiusProperty, value); }
         }
 
-        /// <summary>单行节点的高度，条目容器按祖先绑定读取。</summary>
+        /// <summary><see cref="ItemHeightProperty"/> 的默认行高（DIP）。</summary>
+        public const double DefaultItemHeight = 30;
+
+        /// <summary>单行高度的下限（DIP）：再小就点不中，也放不下字形。</summary>
+        public const double MinimumItemHeight = 8;
+
+        /// <summary>单行高度的上限（DIP）：条目容器直接把行高当 Height 用，无穷值会让 StackPanel 量出无穷 DesiredSize。</summary>
+        public const double MaxItemHeight = 1024;
+
+        /// <summary>单行节点的高度，条目容器按祖先绑定读取。非有限值退回 <see cref="DefaultItemHeight"/>，有限值夹进 [&lt;see cref="MinimumItemHeight"/>, &lt;see cref="MaxItemHeight"/&gt;]。</summary>
         [Category("Fluent UI")]
         [Description("单行节点的高度。")]
         public static readonly DependencyProperty ItemHeightProperty = DependencyProperty.Register(
             "ItemHeight",
             typeof(double),
             typeof(FluentTreeView),
-            new PropertyMetadata(30.0));
+            new PropertyMetadata(DefaultItemHeight, null, CoerceItemHeight));
+
+        private static object CoerceItemHeight(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            if (!FluentPainting.IsFinite(value))
+            {
+                return DefaultItemHeight;
+            }
+
+            return Math.Min(Math.Max(value, MinimumItemHeight), MaxItemHeight);
+        }
 
         public double ItemHeight
         {

@@ -191,13 +191,13 @@ namespace WpfUi.Common.Controls
             "Pane1MinSize",
             typeof(double),
             typeof(FluentSplitContainer),
-            new FrameworkPropertyMetadata(DefaultMinSize, FrameworkPropertyMetadataOptions.AffectsMeasure, OnGeometryParameterChanged));
+            new FrameworkPropertyMetadata(DefaultMinSize, FrameworkPropertyMetadataOptions.AffectsMeasure, OnGeometryParameterChanged, CoercePaneMinSize));
 
         /// <summary>第一块面板最小尺寸，见 <see cref="Pane1MinSizeProperty"/>。</summary>
         public double Pane1MinSize
         {
             get { return (double)GetValue(Pane1MinSizeProperty); }
-            set { SetValue(Pane1MinSizeProperty, value < 0 ? 0 : value); }
+            set { SetValue(Pane1MinSizeProperty, value); }
         }
 
         /// <summary>第二块面板的最小尺寸（DIP），对应蓝本的 <c>Panel2MinSize</c>。</summary>
@@ -208,13 +208,13 @@ namespace WpfUi.Common.Controls
             "Pane2MinSize",
             typeof(double),
             typeof(FluentSplitContainer),
-            new FrameworkPropertyMetadata(DefaultMinSize, FrameworkPropertyMetadataOptions.AffectsMeasure, OnGeometryParameterChanged));
+            new FrameworkPropertyMetadata(DefaultMinSize, FrameworkPropertyMetadataOptions.AffectsMeasure, OnGeometryParameterChanged, CoercePaneMinSize));
 
         /// <summary>第二块面板最小尺寸，见 <see cref="Pane2MinSizeProperty"/>。</summary>
         public double Pane2MinSize
         {
             get { return (double)GetValue(Pane2MinSizeProperty); }
-            set { SetValue(Pane2MinSizeProperty, value < 0 ? 0 : value); }
+            set { SetValue(Pane2MinSizeProperty, value); }
         }
 
         /// <summary>
@@ -505,10 +505,18 @@ namespace WpfUi.Common.Controls
             container.ApplyLayout();
         }
 
+        /// <summary>面板最小尺寸的强制回调：负值归 0；NaN 与无穷谈不上「最小」，也归 0，否则列宽会被写成非法值。</summary>
+        private static object CoercePaneMinSize(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            return value > 0 && !double.IsInfinity(value) ? value : 0d;
+        }
+
         private static object CoerceSplitterWidth(DependencyObject d, object baseValue)
         {
             double value = (double)baseValue;
-            return double.IsNaN(value) || value < 1 ? 1d : value;
+            // 正无穷同样不能落到 Width/MaxWidth 上，和 NaN 一起退回默认厚度
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 1 ? DefaultSplitterWidth : value;
         }
 
         private static object CoerceSplitterRatio(DependencyObject d, object baseValue)

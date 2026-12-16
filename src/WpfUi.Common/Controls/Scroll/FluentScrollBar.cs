@@ -30,6 +30,10 @@ namespace WpfUi.Common.Controls
             {
                 FadeOut();
             };
+
+            // 离树即停表：DispatcherTimer 的 Tick 手柄会把控件钉住，空转的表挡回收也费电
+            Loaded += delegate { Touch(); };
+            Unloaded += delegate { _fadeTimer.Stop(); };
         }
 
         /// <summary>静止后自动淡出，鼠标进入或值变化时重新出现。</summary>
@@ -142,6 +146,9 @@ namespace WpfUi.Common.Controls
 
             _faded = true;
             FadeTo(0.0);
+
+            // 淡出到位就是终态，别再让表空转；Touch 会重新计时
+            _fadeTimer.Stop();
         }
 
         private void RestartTimer()

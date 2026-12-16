@@ -261,7 +261,7 @@ startupSwitch.IsChecked = true;
 | SelectionMode | FluentButtonGroupSelectionMode | Single | 点击语义;切换时清空已有选中 |
 | Appearance | ControlAppearance | Primary | 选中段的配色,下发给每个段 |
 | CornerRadius | CornerRadius | new CornerRadius(4) | 外壳圆角,同时只给首尾段保留外侧圆角 |
-| Gap | double | 1(FluentButtonGroup.SegmentGap) | 相邻段之间的间距(DIP),负值按 0 |
+| Gap | double | 1(FluentButtonGroup.SegmentGap) | 相邻段之间的间距(DIP),负值与非有限值按 0,上限 `MaxGap` = 4096(强制回调,`FluentButtonGroupPanel.Gap` 同规则) |
 | SelectedIndex | int | -1 | 焦点段下标,-1 无选中;越界自动收敛,默认双向绑定 |
 | SelectedItem | object | null | 选中段对应的数据项,默认双向绑定 |
 | SelectedValue | object | null | 选中段按 `ValueMemberPath` 取出的值,默认双向绑定 |
@@ -277,7 +277,7 @@ startupSwitch.IsChecked = true;
 | ActiveIndices | IEnumerable&lt;int&gt; | — | 只读,当前选中段下标(按顺序) |
 | ActiveItems | IList | — | 只读,选中段对应的数据项 |
 
-公开常量:`ShellPadding = 3`、`SegmentGap = 1`、`MinimumSegmentWidth = 56`、`SegmentHorizontalMargin = 14`。样式给外壳 `Padding = 3`、`MinHeight = 36`、`Gap = 1`。
+公开常量:`ShellPadding = 3`、`SegmentGap = 1`、`MinimumSegmentWidth = 56`、`SegmentHorizontalMargin = 14`、`MaxGap = 4096`。样式给外壳 `Padding = 3`、`MinHeight = 36`、`Gap = 1`。
 
 ### 事件
 
@@ -339,8 +339,8 @@ group.SelectedIndex = 0;
 | --- | --- | --- | --- |
 | IsProgressing | bool | false | 是否处于进度态,为真时 `Click` 与 `Command` 不执行 |
 | ProgressStyle | FluentProgressStyle | FluentProgressStyle.Continuous | Continuous 按比例填充,Cyclic 循环滑过 |
-| ProgressValue | double | 0.0 | 当前进度值,自动夹取到 `0..ProgressMaximum` |
-| ProgressMaximum | double | 100.0 | 进度总量,非正值回写为 1(与蓝本一致:总量最小为 1,任何正值即满格) |
+| ProgressValue | double | 0.0 | 当前进度值,自动夹取到 `0..ProgressMaximum`;NaN 与无穷退回上一值(回退走 `SetCurrentValue`,双向绑定不断) |
+| ProgressMaximum | double | 100.0 | 进度总量,非正值与非有限值一律回写为 1(与蓝本一致:总量最小为 1,任何正值即满格) |
 | ProgressThickness | double | 3(FluentProgressButton.DefaultProgressThickness) | 进度带粗细,下限 1 |
 | Fraction | double | — | 只读,当前占比 0~1,总量非法时按 0 |
 
@@ -643,7 +643,7 @@ private void OnTagRemoving(object sender, FluentTagCancelEventArgs e)
 | Items | ObservableCollection&lt;FluentTag&gt; | 空集合 | 只读依赖属性,同时是 `ContentProperty`,XAML 里直接写子元素 |
 | Tags | ReadOnlyCollection&lt;FluentTag&gt; | — | 蓝本同名兼容别名:`Items` 的只读视图(蓝本同样是 `ReadOnlyCollection`)。每次取用现包一层包装,内容始终跟 `Items` 同步;增删仍走 `AddTag` / `RemoveTag` / `ClearTags` 或直接改 `Items`,这样容器才来得及重排并抛 `TagAdded` / `TagRemoved`。主用法仍是 `Items` |
 | ItemsSource | IEnumerable | null | 数据源形式的芯片,赋值即覆盖 `Items` |
-| Gap | double | 6(FluentTagContainer.DefaultGap) | 芯片之间的水平 / 垂直间距,负值按 0 |
+| Gap | double | 6(FluentTagContainer.DefaultGap) | 芯片之间的水平 / 垂直间距,非有限值与负值按 0,上限 `MaxGap` = 4096(强制回调,`FluentTagPanel.Gap` 同规则) |
 | MaxRows | int | 0 | 行数上限,0 表示全部显示;负值按 0 |
 | CanRemoveTags | bool | true | 容器级移除策略,只下发给未自设 `CanRemove` 的芯片 |
 | IsOverflowExpanded | bool | false | 溢出芯片是否处于展开态;展开时全部芯片可见,「+N」变「-N」 |
@@ -651,7 +651,7 @@ private void OnTagRemoving(object sender, FluentTagCancelEventArgs e)
 | OverflowTag | FluentTag | 内容为 "+1" 的芯片 | 只读、`[Browsable(false)]`,容器自用的溢出芯片 |
 | HiddenCount | int | 0 | 只读、`[Browsable(false)]`,当前被折起来的数量 |
 
-公开常量:`PartHost = "PART_Host"`、`DefaultGap = 6`。
+公开常量:`PartHost = "PART_Host"`、`DefaultGap = 6`、`MaxGap = 4096`。
 
 ### 事件
 

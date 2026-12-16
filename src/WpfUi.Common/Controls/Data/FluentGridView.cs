@@ -47,7 +47,7 @@ namespace WpfUi.Common.Controls
     /// <c>SelectedValue</c> 由原生 <see cref="Selector"/> 直接提供；<c>DataMember</c> → 同名依赖属性，数据源是 DataSet 时按表名选表。</description></item>
     /// <item><description><c>TextSelector</c> / <c>IconSelector</c> → 同名依赖属性；取字优先级与蓝本一致：
     /// TextSelector &gt; DisplayMember 路径反射 &gt; <c>ToString()</c>。</description></item>
-    /// <item><description><c>TileSize</c>（&lt; 24 收敛）/ <c>Spacing</c>（&lt; 0 收敛）/ <c>StretchTiles</c> → 同名依赖属性；
+    /// <item><description><c>TileSize</c>（&lt; 24 收敛）/ <c>Spacing</c>（&lt; 0 收敛，上限 <c>MaxSpacing</c>）/ <c>StretchTiles</c> → 同名依赖属性；
     /// 蓝本 <c>ComputeGridMetrics</c> 的列数与单元宽算法原样移植（DIP 即逻辑像素，无需 Scale），
     /// 结果发布为只读属性 <see cref="ComputedTileWidth"/> 等，由条目容器样式消费。</description></item>
     /// <item><description><c>PaintTile</c> 可覆写 → <see cref="FluentGridViewItem.PaintTile"/> 保护虚方法
@@ -110,14 +110,17 @@ namespace WpfUi.Common.Controls
             set { SetValue(TileSizeProperty, value); }
         }
 
-        /// <summary>图块间距，对应蓝本的 <c>Spacing</c>；负值收敛为 0。</summary>
+        /// <summary>图块间距的上限（DIP）：再大就会把半间距外边距加成无穷，布局直接抛 DesiredSize。</summary>
+        public const double MaxSpacing = 4096;
+
+        /// <summary>图块间距，对应蓝本的 <c>Spacing</c>；负值与非有限值收敛为 0，上限 <see cref="MaxSpacing"/>。</summary>
         [Category("Layout")]
-        [Description("图块之间的间距；负值按 0 处理。")]
+        [Description("图块之间的间距；负值与 NaN / 无穷按 0 处理，超过上限按上限。")]
         public static readonly DependencyProperty SpacingProperty = DependencyProperty.Register(
             "Spacing",
             typeof(double),
             typeof(FluentGridView),
-            new FrameworkPropertyMetadata(6.0, FrameworkPropertyMetadataOptions.AffectsMeasure, OnTileMetricsChanged, CoerceNonNegative));
+            new FrameworkPropertyMetadata(6.0, FrameworkPropertyMetadataOptions.AffectsMeasure, OnTileMetricsChanged, CoerceSpacing));
 
         /// <summary>图块间距。</summary>
         public double Spacing
@@ -543,13 +546,22 @@ namespace WpfUi.Common.Controls
         private static object CoerceTileSize(DependencyObject d, object baseValue)
         {
             Size size = (Size)baseValue;
-            return new Size(Math.Max(24, size.Width), Math.Max(24, size.Height));
+            return new Size(FluentPainting.FiniteAtLeast(size.Width, 24),
+                FluentPainting.FiniteAtLeast(size.Height, 24));
         }
 
         private static object CoerceNonNegative(DependencyObject d, object baseValue)
         {
+            // Math.Max 对 NaN 原样返回、正无穷照收，两者都会带进布局与绘制
             double value = (double)baseValue;
-            return value < 0 ? 0 : value;
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0 ? 0d : value;
+        }
+
+        /// <summary>间距还要再压一层上限：天文数字的半间距外边距会让 WrapPanel 量出无穷宽。</summary>
+        private static object CoerceSpacing(DependencyObject d, object baseValue)
+        {
+            double value = (double)baseValue;
+            return value > 0 ? Math.Min(value, MaxSpacing) : 0d;
         }
 
         /// <summary>按点分属性路径取值（与蓝本 ListBinding 的取字路径语义一致）。</summary>
