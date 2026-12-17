@@ -2,7 +2,7 @@
 
 > Language: English | [简体中文](../controls-widgets.md) <!--lang-->
 
-This chapter covers the icon system of WpfUi.Common and thirteen presentation / widget controls: the icon system consists of the abstract base class `IconElement` with four renderers (`FluentIcon`, `SymbolIcon`, `FontIcon`, `ImageIcon`), the `SymbolExtensions` helper class, the `IconElementTypeConverter` type converter, and three markup extensions in `WpfUi.Common.Markup`; the presentation and container controls are `FluentCodeBlock`, `FluentScrollBar`, `FluentScrollViewer`, `FluentCarousel` (with `FluentCarouselItem`), `FluentTransitioningContentControl`, `FluentCoverView` (with `FluentCoverItem`), `FluentCoverFlow`, `FluentGifImage`, `FluentCompareSlider`, `FluentPreviewSlider`, `FluentRatingControl`, `FluentThumbRate`; the system tray control is `FluentNotifyIcon`. All of them live in the namespace `WpfUi.Common.Controls` (the markup extensions in `WpfUi.Common.Markup`) and map one-to-one onto the identically named controls of the blueprint WinformUi.
+This chapter covers the icon system of WpfUi.Common and fourteen presentation / widget controls: the icon system consists of the abstract base class `IconElement` with four renderers (`FluentIcon`, `SymbolIcon`, `FontIcon`, `ImageIcon`), the `SymbolExtensions` helper class, the `IconElementTypeConverter` type converter, and three markup extensions in `WpfUi.Common.Markup`; the presentation and container controls are `FluentCodeBlock`, `FluentScrollBar`, `FluentScrollViewer`, `FluentCarousel` (with `FluentCarouselItem`), `FluentTransitioningContentControl`, `FluentCoverView` (with `FluentCoverItem`), `FluentCoverFlow`, `FluentGifImage`, `FluentCompareSlider`, `FluentPreviewSlider`, `FluentRatingControl`, `FluentThumbRate`, `FluentSparkline`; the system tray control is `FluentNotifyIcon`. All of them live in the namespace `WpfUi.Common.Controls` (the markup extensions in `WpfUi.Common.Markup`); apart from `FluentSparkline` — which the blueprint has no counterpart for and is a library addition — the rest map one-to-one onto the identically named controls of the blueprint WinformUi.
 
 XAML samples use the library XML namespace (four CLR namespaces — `WpfUi.Common.Controls`, `WpfUi.Common.Theming`, `WpfUi.Common.Markup`, `WpfUi.Common.Converters` — are mapped to it through `XmlnsDefinition` in `Properties/AssemblyInfo.cs`):
 
@@ -10,7 +10,7 @@ XAML samples use the library XML namespace (four CLR namespaces — `WpfUi.Commo
 xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 ```
 
-Style integration only requires merging `Themes/Controls.xaml` in `App.xaml` (the implicit styles for the controls of this chapter are spread across `FluentInput.xaml`, `FluentScroll.xaml`, `FluentCarousel.xaml`, `FluentMedia.xaml`, `FluentCover.xaml`, `FluentChoice.xaml`, `FluentClock.xaml`), or relying on the automatic loading of `Themes/Generic.xaml`:
+Style integration only requires merging `Themes/Controls.xaml` in `App.xaml` (the implicit styles for the controls of this chapter are spread across `FluentInput.xaml`, `FluentScroll.xaml`, `FluentCarousel.xaml`, `FluentMedia.xaml`, `FluentCover.xaml`, `FluentChoice.xaml`, `FluentClock.xaml`; `FluentSparkline` and `FluentCodeBlock` have no style of their own and are pure `OnRender` custom-drawn), or relying on the automatic loading of `Themes/Generic.xaml`:
 
 ```xml
 <ui:ThemesDictionary Theme="Light" />
@@ -1060,6 +1060,87 @@ rate.Reset();
 - On hover / selection a rounded `SubtleFillSecondaryBrush` pill is painted behind that cell; when the parent limits the width the hit areas converge with it.
 - Keyboard: left / up switch to like, right / down to dislike, Esc clears immediately; clicking the same thumb again cancels, as on the blueprint.
 
+## FluentSparkline
+
+Mini trend chart (the blueprint `WinformUi` has no counterpart control, this is a library addition): draws a series of numbers as a line / area / column strip, meant to be squeezed into table cells, card corners and other places where a full chart would not fit — it only expresses "which way this data is heading". A custom-drawn `OnRender` control deriving directly from `Control`; `Themes/Controls/*.xaml` holds no style for it (not even an implicit one, colors are resolved from the palette in code).
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Kind | FluentSparklineKind | `FluentSparklineKind.Line` | How to draw: `Line` a single polyline (least space, reads the direction), `Area` the polyline filled down to the plot-area bottom edge (reads magnitude), `Column` one bar per point (reads discrete comparison). Identifier `KindProperty`. |
+| ItemsSource | IEnumerable | null | The numeric series: put plain numbers (`double` / `int` / `decimal` …) directly in the collection, or for object items pair it with `ValuePath` pointing at the numeric property. When the collection implements `INotifyCollectionChanged` additions / removals redraw automatically. Identifier `ItemsSourceProperty`. |
+| ValuePath | string | `string.Empty` | Property path reading the numeric value from each data item, dot-separated segments supported; empty means the data item itself is a number. Identifier `ValuePathProperty`. |
+| Minimum | double | NaN | Lower bound of the value axis: keep NaN to auto-fit the data; ±infinity is always treated as unset (collapsed back to NaN), finite values kept as-is. Pin it when several rows in one column must be compared side by side. Identifier `MinimumProperty`. |
+| Maximum | double | NaN | Upper bound of the value axis, with the same semantics and clamping as `Minimum`. Identifier `MaximumProperty`. |
+| StrokeBrush | Brush | null | The line color and the column fill; when empty the trend color is used (see Notes). Identifier `StrokeBrushProperty`. |
+| FillBrush | Brush | null | The fill of the area kind; when empty a layer faded from the line color (alpha 46). Identifier `FillBrushProperty`. |
+| AutoTrendColor | boolean | false | Auto color by the first-to-last difference: up → `SystemFillSuccessBrush`, down → `SystemFillCriticalBrush`, flat → `AccentFillDefaultBrush`; only participates in color resolution when `StrokeBrush` is empty. Identifier `AutoTrendColorProperty`. |
+| StrokeThickness | double | 2 | Line width (DIP): NaN falls back to 2, clamped to 0.5..`MaxStrokeThickness` (24). Under the `Column` kind no line is drawn, it only affects the end-marker size and the plot-area inset. Identifier `StrokeThicknessProperty`. |
+| ColumnGap | double | 2 | Gap between columns under the `Column` kind: NaN falls back to 2, clamped to 0..64. Identifier `ColumnGapProperty`. |
+| CornerRadius | double | 1.5 | Column corner radius: NaN falls back to 1.5, clamped to 0..16, further compressed at draw time to at most half the column width. Identifier `CornerRadiusProperty`. |
+| HighlightLast | boolean | true | Whether to paint an accent dot at the last point (radius = line width × 1.6) pointing at "now"; when on, extra inset is reserved by the marker radius. The `Column` kind draws no end marker. Identifier `HighlightLastProperty`. |
+
+Public constants: `MaxPointCount` = 4096 (the per-draw point cap, only the leading points are taken beyond it), `MaxStrokeThickness` = 24. Enum `FluentSparklineKind`: `Line` / `Area` / `Column`. The default property is `ItemsSource` (`[DefaultProperty("ItemsSource")]`).
+
+### Examples
+
+```xml
+<!-- Object series: take only the Cpu field of each item in Metrics -->
+<ui:FluentSparkline Width="140"
+                    Height="36"
+                    ItemsSource="{Binding Metrics}"
+                    ValuePath="Cpu"
+                    Kind="Column"
+                    ColumnGap="1" />
+
+<!-- Three rows of one column compared side by side: pin the axis to 0..100, colors follow the trend -->
+<ui:FluentSparkline ItemsSource="{Binding Load}"
+                    Kind="Area"
+                    Minimum="0"
+                    Maximum="100"
+                    AutoTrendColor="True" />
+
+<!-- Plain polyline, custom color and thickness -->
+<ui:FluentSparkline Width="180" Height="40"
+                    ItemsSource="{Binding Temperature}"
+                    StrokeBrush="{DynamicResource SystemFillCautionBrush}"
+                    StrokeThickness="1.5"
+                    HighlightLast="False" />
+```
+
+```csharp
+// Put plain numbers directly
+var spark = new FluentSparkline
+{
+    Kind = FluentSparklineKind.Area,
+    ItemsSource = new double[] { 12, 18, 9, 24, 31, 22, 28 },
+    Width = 160,
+    Height = 40
+};
+panel.Children.Add(spark);
+
+// Put objects: point at the numeric property
+spark.ItemsSource = readings;          // elements are Reading { Value }
+spark.ValuePath = "Value";
+
+// Collection changes repaint automatically (ObservableCollection and other INotifyCollectionChanged sources)
+var live = new ObservableCollection<int> { 3, 5, 4, 8 };
+spark.ItemsSource = live;
+spark.AutoTrendColor = true;
+live.Add(11);                          // immediately one more point, recolored by the first / last difference
+```
+
+### Notes
+
+- Reading tolerance: each item is read first via CLR property reflection, then through `TypeDescriptor` (the same `FluentListBinding` read entry used by this chapter's list family); items that fail to convert to a number, `null`, NaN / ±infinity are skipped and the remaining points connect as usual — the polyline is neither torn apart nor marked with gaps.
+- Axis fitting: explicit `Minimum` / `Maximum` win, otherwise the actual data range is used. When the two bounds coincide (an all-flat series, or the host swapped them) one unit opens up centered on the midline — ±1 when the midline is 0 — so the division never collapses to zero, and constant series still draw a horizontal line.
+- The `Column` kind draws from the 0 line: when 0 lies inside the axis range positives go up and negatives down; when the whole range sits above (below) 0 the baseline degrades to the plot-area bottom (top) edge. Column width = (available width - total gaps) / point count, floor 1 DIP; negative gaps from overflow clamp to 0.
+- The plot area insets on all four sides by "half the line width + the end-marker radius"; the polyline uses a frozen `Pen` with round caps and joins, and both line and area geometries are `Freeze`d before reaching the drawing layer; a single data point sits at the horizontal center of the plot area.
+- The suggested size under no constraint is 160×40; when the parent gives finite constraints it draws exactly to them, so a cell template only needs `Width` / `Height`. The static constructor overrides the `Focusable` metadata to false, keeping it out of the Tab order.
+- Theme switches trigger a repaint via a `Loaded` / `Unloaded` subscription to `ApplicationThemeManager.ThemeChanged`; when `StrokeBrush` / `FillBrush` are left empty the colors always come from the current palette tokens. Note that the disabled state only triggers one repaint — the drawing itself does not switch colors on `IsEnabled`; fade it yourself via `Opacity` or wrap it in a disabled style.
+- The library deliberately omits axes, gridlines, legends and tooltips: they would drag in a whole body of font-measurement and hit-testing state that conflicts with the "squeeze it into a cell" positioning. Use a chart library for full charts; this control only expresses the direction.
+
 ---
 
 # 3. System tray
@@ -1235,6 +1316,7 @@ The blueprint `WinformUi.FluentNotifyIcon` wrapped `System.Windows.Forms.NotifyI
 | FluentGifImage | FluentGifImage | `ImageAnimator` replaced by `DispatcherTimer` + `BitmapDecoder` frame extraction, adding `FrameCount` / `FrameChanged`. |
 | FluentCompareSlider / FluentPreviewSlider | Same-named controls | `PictureBoxSizeMode` replaced by `Stretch`; the floating `FluentPopupForm` replaced by `Popup`. |
 | FluentRatingControl / FluentThumbRate | Same-named controls | Fully custom-drawn in `OnRender`; the WPF side adds keyboard operation (the blueprint had mouse only). |
+| FluentSparkline | No counterpart control | The blueprint has no mini trend chart, this is a library addition: `Line` / `Area` / `Column` kinds, `ValuePath` reading, pinned `Minimum` / `Maximum` for side-by-side comparison; deliberately no axes, legend or tooltips. |
 | FluentNotifyIcon + Interop.ShellNotifyIcon | FluentNotifyIcon (wraps WinForms `NotifyIcon`) | No WinForms / System.Drawing reference: `Shell_NotifyIconW` directly, a self-built HICON, and an `HwndSource` message window. |
 
 # 5. APIs in this chapter that could not be verified

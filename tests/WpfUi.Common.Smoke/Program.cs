@@ -5206,7 +5206,7 @@ namespace WpfUi.Common.Smoke
                     AreEqual("取消", UiText.Cancel, "中文取消词");
                     AreEqual("页签 3", UiText.TabFallback(3), "中文兜底页签名");
                     AreEqual("确定|是|否|重试|中止|忽略", UiText.Get("OK") + "|" + UiText.Get("Yes") + "|" + UiText.Get("No") + "|" + UiText.Get("Retry") + "|" + UiText.Get("Abort") + "|" + UiText.Get("Ignore"), "中文按钮词");
-                    AreEqual("关闭|加载中...|搜索|可选项|已选项|开|关|选择日期", UiText.Get("Close") + "|" + UiText.Get("Loading") + "|" + UiText.Get("Search") + "|" + UiText.Get("Available") + "|" + UiText.Get("Selected") + "|" + UiText.Get("On") + "|" + UiText.Get("Off") + "|" + UiText.Get("PickDate"), "中文标题与占位词");
+                    AreEqual("关闭|加载中...|搜索|可选项|已选项|开|关|选择日期|选择日期时间", UiText.Get("Close") + "|" + UiText.Get("Loading") + "|" + UiText.Get("Search") + "|" + UiText.Get("Available") + "|" + UiText.Get("Selected") + "|" + UiText.Get("On") + "|" + UiText.Get("Off") + "|" + UiText.Get("PickDate") + "|" + UiText.Get("PickDateTime"), "中文标题与占位词");
 
                     System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
                     True(!UiText.PreferChinese, "en-US 走英文取词");
@@ -5216,7 +5216,7 @@ namespace WpfUi.Common.Smoke
                     AreEqual("Next page", UiText.Get("NextPage"), "只给模板用的键也走同一张表");
                     AreEqual("Next page", UiText.Get("nextpage"), "键名大小写不敏感");
                     AreEqual("OK|Yes|No|Retry|Abort|Ignore", UiText.Get("OK") + "|" + UiText.Get("Yes") + "|" + UiText.Get("No") + "|" + UiText.Get("Retry") + "|" + UiText.Get("Abort") + "|" + UiText.Get("Ignore"), "英文按钮词与蓝本同字面");
-                    AreEqual("Close|Loading...|Search|Available|Selected|On|Off|Pick a date", UiText.Get("Close") + "|" + UiText.Get("Loading") + "|" + UiText.Get("Search") + "|" + UiText.Get("Available") + "|" + UiText.Get("Selected") + "|" + UiText.Get("On") + "|" + UiText.Get("Off") + "|" + UiText.Get("PickDate"), "英文标题与占位词与蓝本同字面");
+                    AreEqual("Close|Loading...|Search|Available|Selected|On|Off|Pick a date|Pick a date and time", UiText.Get("Close") + "|" + UiText.Get("Loading") + "|" + UiText.Get("Search") + "|" + UiText.Get("Available") + "|" + UiText.Get("Selected") + "|" + UiText.Get("On") + "|" + UiText.Get("Off") + "|" + UiText.Get("PickDate") + "|" + UiText.Get("PickDateTime"), "英文标题与占位词与蓝本同字面");
                     AreEqual("NotInTable", UiText.Get("NotInTable"), "表外键原样返回，不在模板实例化途中抛");
                     AreEqual(string.Empty, UiText.Get(null), "null 键给空串");
 
@@ -5756,6 +5756,391 @@ namespace WpfUi.Common.Smoke
                 AreEqual(0.0, bar.Gap, "NaN 的工具栏缝隙收 0");
                 bar.UpdateLayout();
                 True(Finite(bar.DesiredSize.Width) && Finite(bar.DesiredSize.Height), "脏缝隙下工具栏尺寸有限");
+            });
+
+            Check("日期时间选择器：浮层是月历配时分列，点确定才写回", delegate
+            {
+                var picker = new FluentDateTimePicker { Width = 240 };
+                HostShown(picker);
+                picker.UpdateLayout();
+                RaiseKey(picker, Key.Space);
+
+                Popup popup = PickerPopup(picker);
+                True(popup != null && popup.IsOpen, "空格键唤出浮层");
+                True(popup.Focusable, "浮层可聚焦，候选条目才接得住点击");
+
+                var calendar = (FluentCalendar)FindByType(popup.Child, typeof(FluentCalendar), delegate { return true; });
+                True(calendar != null, "浮层里有月历");
+
+                var columns = new List<ListBox>();
+                CollectLists(popup.Child, columns);
+                AreEqual(2, columns.Count, "默认只有时、分两列");
+                AreEqual(24, columns[0].Items.Count, "时刻列 24 格");
+                AreEqual(60, columns[1].Items.Count, "分钟列 60 格");
+
+                // 草稿只在浮层里动：改选中不该顶掉宿主绑定
+                var hours = (ListBox)PrivateField(picker, "_hourList");
+                hours.SelectedIndex = 5;
+                True(picker.SelectedDateTime == null, "浮层里挑时刻不写回");
+
+                FluentButton confirm = (FluentButton)FindByType(popup.Child, typeof(FluentButton),
+                    delegate(DependencyObject o) { return Equals(((FluentButton)o).Content, UiText.Confirm); });
+                True(confirm != null, "浮层里有确定按钮");
+                InvokeButton(confirm);
+                True(picker.SelectedDateTime != null, "确定后才有值");
+                AreEqual(5, picker.SelectedDateTime.Value.Hour, "确定把草稿的小时落进选中值");
+                AreEqual(false, PickerPopup(picker).IsOpen, "写回后浮层收起");
+
+                // 取消：浮层里的改动整批作废
+                RaiseKey(picker, Key.Space);
+                var again = (ListBox)PrivateField(picker, "_hourList");
+                again.SelectedIndex = 21;
+                FluentButton cancel = (FluentButton)FindByType(PickerPopup(picker).Child, typeof(FluentButton),
+                    delegate(DependencyObject o) { return Equals(((FluentButton)o).Content, UiText.Cancel); });
+                InvokeButton(cancel);
+                AreEqual(5, picker.SelectedDateTime.Value.Hour, "取消保留原值，不采纳浮层里的改动");
+
+                var seconds = new FluentDateTimePicker { Width = 250, ShowSeconds = true };
+                HostShown(seconds);
+                seconds.UpdateLayout();
+                RaiseKey(seconds, Key.Space);
+                var three = new List<ListBox>();
+                CollectLists(PickerPopup(seconds).Child, three);
+                AreEqual(3, three.Count, "开了 ShowSeconds 多出秒列");
+                AreEqual(60, three[2].Items.Count, "秒列 60 格");
+            });
+
+            Check("日期时间选择器：越界写入折回界内，脏参数与清空都收得住", delegate
+            {
+                var picker = new FluentDateTimePicker();
+                HostShown(picker);
+                picker.MinDate = new DateTime(2026, 3, 1, 9, 0, 0);
+                picker.MaxDate = new DateTime(2026, 3, 20, 18, 30, 0);
+
+                picker.SelectedDateTime = new DateTime(2020, 1, 1, 12, 0, 0);
+                AreEqual(new DateTime(2026, 3, 1, 12, 0, 0), picker.SelectedDateTime.Value, "早于下限折到下限那天，原时刻留着");
+                picker.SelectedDateTime = new DateTime(2020, 1, 1, 3, 0, 0);
+                AreEqual(picker.MinDate.Value, picker.SelectedDateTime.Value, "折回来还早于下限时刻的，顶到下限");
+                picker.SelectedDateTime = new DateTime(2030, 6, 6, 12, 0, 0);
+                AreEqual(new DateTime(2026, 3, 20, 12, 0, 0), picker.SelectedDateTime.Value, "晚于上限折到上限那天");
+                picker.SelectedDateTime = new DateTime(2030, 6, 6, 22, 0, 0);
+                AreEqual(picker.MaxDate.Value, picker.SelectedDateTime.Value, "折回来还晚于上限时刻的，顶到上限");
+                picker.SelectedDateTime = new DateTime(2026, 3, 10, 3, 0, 0);
+                AreEqual(new DateTime(2026, 3, 10, 3, 0, 0), picker.SelectedDateTime.Value, "中间那几天不受边界时刻约束");
+
+                picker.MinuteIncrement = 0;
+                AreEqual(1, picker.MinuteIncrement, "增量 0 收 1");
+                picker.MinuteIncrement = 500;
+                AreEqual(60, picker.MinuteIncrement, "极大增量压到 60");
+
+                int fired = 0;
+                picker.DateTimeSelected += delegate { fired++; };
+                picker.SelectedDateTime = new DateTime(2026, 3, 11, 10, 0, 0);
+                True(fired >= 1, "写回后报一次 DateTimeSelected");
+                picker.Clear();
+                True(picker.SelectedDateTime == null, "Clear 收得掉选中值");
+
+                picker.SelectedDateTime = new DateTime(2026, 3, 12, 10, 0, 0);
+                RaiseKey(picker, Key.Delete);
+                True(picker.SelectedDateTime == null, "关闭态按 Delete 即清空");
+
+                picker.SelectedDateTime = new DateTime(2026, 3, 13, 10, 0, 0);
+                picker.MinDate = new DateTime(2027, 1, 1);
+                AreEqual(picker.MaxDate.Value, picker.SelectedDateTime.Value, "上下限冲突时按上限收敛");
+                picker.MinDate = new DateTime(2026, 3, 1, 9, 0, 0);
+                True(picker.SelectedDateTime.Value >= picker.MinDate.Value && picker.SelectedDateTime.Value <= picker.MaxDate.Value,
+                    "恢复下限后取值落在区间里");
+
+                var blank = new FluentDateTimePicker { DateFormat = "yyyy-MM-dd HH:mm" };
+                HostShown(blank);
+                blank.UpdateLayout();
+                AreEqual(UiText.Get("PickDateTime"), new FluentDateTimePicker().PlaceholderText, "占位词取自取词表");
+                True(Finite(blank.DesiredSize.Width) && Finite(blank.DesiredSize.Height), "默认尺寸有限");
+            });
+
+            Check("空状态：缺项整块收起，图片优先于字形", delegate
+            {
+                var only = new FluentEmptyState { Title = "还没有工单" };
+                HostShown(only);
+                only.ApplyTemplate();
+                only.UpdateLayout();
+
+                var title = (TextBlock)Part(only, "TitleText");
+                var description = (TextBlock)Part(only, "DescriptionText");
+                var action = (ContentPresenter)Part(only, "ActionHost");
+                var glyph = (SymbolIcon)Part(only, "GlyphIcon");
+                var image = (Image)Part(only, "ImageIcon");
+                True(title != null, "模板里有标题行");
+                AreEqual("还没有工单", title.Text, "标题原样落字");
+                AreEqual(Visibility.Visible, title.Visibility, "有标题就占一行");
+                AreEqual(Visibility.Collapsed, description.Visibility, "说明为空整块收起");
+                AreEqual(Visibility.Collapsed, action.Visibility, "没有操作内容也收起");
+                AreEqual(Visibility.Visible, glyph.Visibility, "没给图片时显示字形");
+                AreEqual(Visibility.Collapsed, image.Visibility, "图片位空着");
+
+                only.Description = "新建一条工单后会显示在这里。";
+                only.Content = new Button { Content = "去新建" };
+                only.UpdateLayout();
+                AreEqual(Visibility.Visible, description.Visibility, "补上说明即展开");
+                AreEqual(Visibility.Visible, action.Visibility, "挂上按钮即出现操作区");
+                True(FindByType(only, typeof(Button), delegate { return true; }) != null, "操作区挂得上按钮");
+
+                var drawing = new DrawingGroup();
+                drawing.Children.Add(new GeometryDrawing(Brushes.Red, null, new EllipseGeometry(new Point(8, 8), 8, 8)));
+                only.ImageSource = new DrawingImage(drawing);
+                only.UpdateLayout();
+                AreEqual(Visibility.Visible, image.Visibility, "给了图片就画图");
+                AreEqual(Visibility.Collapsed, glyph.Visibility, "画图时字形让开");
+
+                var textless = new FluentEmptyState();
+                HostShown(textless);
+                textless.ApplyTemplate();
+                textless.UpdateLayout();
+                AreEqual(Visibility.Collapsed, (Visibility)((TextBlock)Part(textless, "TitleText")).Visibility, "三段全空时不留空行");
+
+                textless.GlyphSize = double.NaN;
+                AreEqual(48.0, textless.GlyphSize, "NaN 的字形边长退回默认");
+                textless.GlyphSize = -6;
+                AreEqual(1.0, textless.GlyphSize, "负边长夹到 1");
+                textless.GlyphSize = double.PositiveInfinity;
+                AreEqual(FluentEmptyState.MaxGlyphSize, textless.GlyphSize, "无穷的边长压到上限");
+                textless.TextMaxWidth = double.NaN;
+                AreEqual(320.0, textless.TextMaxWidth, "NaN 的文字宽度退回默认");
+                textless.TextMaxWidth = double.MaxValue;
+                AreEqual(FluentEmptyState.MaxTextWidth, textless.TextMaxWidth, "极大的文字宽度压到上限");
+            });
+
+            Check("骨架屏：离开关即停高光，脏尺寸夹进区间后仍落墨", delegate
+            {
+                var skeleton = new FluentSkeleton
+                {
+                    Width = 220,
+                    Height = 64,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                HostShown(skeleton);
+                skeleton.UpdateLayout();
+                PumpLoaded();
+                AreEqual(true, (bool)PrivateField(skeleton, "_animating"), "在树又可见时跑高光");
+                PumpDispatcher(240);
+                True(skeleton.ShimmerPhase > 0d, "高光相位确实在推进");
+
+                skeleton.Animate = false;
+                AreEqual(false, (bool)PrivateField(skeleton, "_animating"), "关掉开关高光立刻停");
+                AreEqual(0.0, skeleton.ShimmerPhase, "停转后相位归零");
+
+                skeleton.Lines = 0;
+                AreEqual(1, skeleton.Lines, "行数下限 1");
+                skeleton.Lines = 9999;
+                AreEqual(FluentSkeleton.MaxLines, skeleton.Lines, "极大行数压到上限");
+                skeleton.RowHeight = double.NaN;
+                AreEqual(14.0, skeleton.RowHeight, "NaN 行高退回默认");
+                skeleton.RowGap = -8;
+                AreEqual(0.0, skeleton.RowGap, "负行距收 0");
+                skeleton.CornerRadius = double.PositiveInfinity;
+                AreEqual(FluentSkeleton.MaxLength, skeleton.CornerRadius, "无穷的圆角压到上限");
+                skeleton.AvatarSize = -40;
+                AreEqual(8.0, skeleton.AvatarSize, "极小头像夹到 8");
+                skeleton.UpdateLayout();
+                True(Finite(skeleton.DesiredSize.Width) && Finite(skeleton.DesiredSize.Height), "脏参数下尺寸仍有限");
+
+                int stride;
+                byte[] pixels = RenderPixels(skeleton, out stride);
+                // 占位色本身就极淡（浅色主题只有 6/255 的不透明度），按色值的 alpha 起数才分得开「画了」与「没画」
+                byte fillAlpha = ApplicationThemeManager.Palette.SubtleFillTertiary.A;
+                int rows = InkCountAtLeast(pixels, stride, 0, 219, 0, 63, fillAlpha);
+                True(rows > 0, "静态灰块照样画得出来，命中 " + rows + " 点，占位色 alpha " + fillAlpha
+                    + "，峰值 alpha " + MaxAlpha(pixels, stride, 0, 219, 0, 63)
+                    + "，尺寸 " + skeleton.ActualWidth + "x" + skeleton.ActualHeight);
+
+                var free = new FluentSkeleton();
+                free.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                True(Finite(free.DesiredSize.Width) && Finite(free.DesiredSize.Height), "无约束时的自然尺寸有限");
+
+                var circle = new FluentSkeleton
+                {
+                    Shape = FluentSkeletonShape.Circle,
+                    Width = 40,
+                    Height = 40,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                HostShown(circle);
+                circle.UpdateLayout();
+                pixels = RenderPixels(circle, out stride);
+                True(InkCountAtLeast(pixels, stride, 0, 39, 0, 39, fillAlpha) > 0, "圆形占位落墨");
+                True(InkCountAtLeast(pixels, stride, 18, 22, 18, 22, fillAlpha) > 0, "圆心处有墨");
+                AreEqual(0, InkCountAtLeast(pixels, stride, 0, 2, 0, 2, 1), "正圆不铺到方角");
+            });
+
+            Check("时间线：普通对象包成条目，收尾标记随增删挪动", delegate
+            {
+                var line = new FluentTimeline();
+                HostShown(line);
+                line.Items.Add("提交");
+                line.Items.Add("审批");
+                line.UpdateLayout();
+
+                var first = (FluentTimelineItem)line.ItemContainerGenerator.ContainerFromIndex(0);
+                var last = (FluentTimelineItem)line.ItemContainerGenerator.ContainerFromIndex(1);
+                True(first != null && last != null, "两条容器都生成了");
+                AreEqual("提交", first.Content, "原对象进了条目的 Content");
+                AreEqual(false, first.IsLast, "首条不带收尾标记");
+                AreEqual(true, last.IsLast, "末条带收尾标记");
+
+                line.Items.RemoveAt(1);
+                line.UpdateLayout();
+                var only = (FluentTimelineItem)line.ItemContainerGenerator.ContainerFromIndex(0);
+                AreEqual(true, only.IsLast, "删掉末条后标记挪到新的末条");
+
+                line.ShowConnector = false;
+                AreEqual(false, only.ShowConnector, "连接线总开关下发到条目");
+                line.ShowConnector = true;
+                AreEqual(true, only.ShowConnector, "重新打开也下发");
+
+                var written = new FluentTimelineItem { Header = "手写条目", ColumnGap = 30 };
+                line.Items.Add(written);
+                line.UpdateLayout();
+                line.ColumnGap = 4;
+                AreEqual(30.0, written.ColumnGap, "条目自己写过的间距不被父级覆盖");
+                AreEqual(4.0, only.ColumnGap, "没写过的条目跟着父级走");
+
+                line.ColumnGap = double.NaN;
+                AreEqual(0.0, line.ColumnGap, "NaN 的间距收 0");
+                line.ColumnGap = -12;
+                AreEqual(0.0, line.ColumnGap, "负间距按 0");
+                line.ColumnGap = double.MaxValue;
+                AreEqual(FluentTimelineItem.MaxColumnGap, line.ColumnGap, "极大间距压到上限");
+
+                written.NodeSize = double.NaN;
+                AreEqual(FluentTimelineItem.DefaultNodeSize, written.NodeSize, "NaN 的节点直径退回默认");
+                written.NodeSize = 1;
+                AreEqual(6.0, written.NodeSize, "极小节点夹到 6");
+                written.NodeSize = double.PositiveInfinity;
+                AreEqual(FluentTimelineItem.MaxNodeSize, written.NodeSize, "无穷的节点直径压到上限");
+
+                var stateful = new FluentTimeline
+                {
+                    Items =
+                    {
+                        new FluentTimelineItem { Header = "完成", State = FluentTimelineState.Done },
+                        new FluentTimelineItem { Header = "进行中", State = FluentTimelineState.Current },
+                        new FluentTimelineItem { Header = "驳回", State = FluentTimelineState.Failed }
+                    }
+                };
+                HostShown(stateful);
+                stateful.UpdateLayout();
+                int stride;
+                byte[] pixels = RenderPixels(stateful, out stride);
+                True(InkCount(pixels, stride, 0, Math.Max(0, (int)stateful.ActualWidth - 1), 0, Math.Max(0, (int)stateful.ActualHeight - 1)) > 0, "四种状态节点都画得出墨");
+                True(Finite(stateful.DesiredSize.Width) && Finite(stateful.DesiredSize.Height), "时间线尺寸有限");
+            });
+
+            Check("迷你走势：脏数据跳过去，全平与钉界都画得出有限几何", delegate
+            {
+                var spark = new FluentSparkline
+                {
+                    Width = 200,
+                    Height = 40,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                HostShown(spark);
+                spark.ItemsSource = new object[] { 1, 2.5, double.NaN, "x", null, 7, decimal.Zero };
+                spark.UpdateLayout();
+                int stride;
+                byte[] pixels = RenderPixels(spark, out stride);
+                int dirtyInk = InkCount(pixels, stride, 0, 199, 0, 39);
+                True(dirtyInk > 0, "混进脏值的序列仍画得出折线，命中 " + dirtyInk + " 点，峰值 alpha "
+                    + MaxAlpha(pixels, stride, 0, 199, 0, 39) + "，尺寸 " + spark.ActualWidth + "x" + spark.ActualHeight
+                    + "，笔画 " + spark.StrokeThickness + "，类型 " + spark.Kind);
+
+                spark.ItemsSource = new double[] { 5, 5, 5 };
+                spark.UpdateLayout();
+                pixels = RenderPixels(spark, out stride);
+                True(InkCount(pixels, stride, 0, 199, 0, 39) > 0, "全平的一组也撑得开上下界");
+
+                spark.ItemsSource = null;
+                spark.UpdateLayout();
+                pixels = RenderPixels(spark, out stride);
+                AreEqual(0, InkCount(pixels, stride, 0, 199, 0, 39), "没有数据时不落墨");
+
+                var rows = new[] { new { Amount = 3 }, new { Amount = 9 }, new { Amount = 6 } };
+                var byPath = new FluentSparkline
+                {
+                    Width = 180,
+                    Height = 36,
+                    ValuePath = "Amount",
+                    Kind = FluentSparklineKind.Column,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                HostShown(byPath);
+                byPath.ItemsSource = rows;
+                byPath.UpdateLayout();
+                pixels = RenderPixels(byPath, out stride);
+                True(InkCount(pixels, stride, 0, 179, 0, 35) > 0, "ValuePath 取数能画柱子");
+
+                var list = new System.Collections.ObjectModel.ObservableCollection<double> { 2, 4 };
+                var watched = new FluentSparkline
+                {
+                    Width = 160,
+                    Height = 32,
+                    ItemsSource = list,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                HostShown(watched);
+                watched.UpdateLayout();
+                PumpDispatcher(120);
+                byte[] before = RenderPixels(watched, out stride);
+                list.Add(9);
+                watched.UpdateLayout();
+                PumpDispatcher(120);
+                byte[] after = RenderPixels(watched, out stride);
+                int beforeInk = InkCount(before, stride, 0, 159, 0, 31);
+                int afterInk = InkCount(after, stride, 0, 159, 0, 31);
+                True(!SamePixels(before, after), "集合增项后自动重画（折线长度相近，比的是画面是否变了），增项前 "
+                    + beforeInk + " 点、增项后 " + afterInk + " 点");
+
+                byPath.StrokeThickness = double.NaN;
+                AreEqual(2.0, byPath.StrokeThickness, "NaN 线宽退回默认");
+                byPath.StrokeThickness = -3;
+                AreEqual(0.5, byPath.StrokeThickness, "负线宽夹到下限");
+                byPath.StrokeThickness = double.PositiveInfinity;
+                AreEqual(FluentSparkline.MaxStrokeThickness, byPath.StrokeThickness, "无穷的线宽压到上限");
+                byPath.ColumnGap = 9999;
+                AreEqual(64.0, byPath.ColumnGap, "极大的柱间距压到上限");
+                byPath.CornerRadius = double.NaN;
+                AreEqual(1.5, byPath.CornerRadius, "NaN 的柱圆角退回默认");
+
+                byPath.Minimum = double.PositiveInfinity;
+                True(double.IsNaN(byPath.Minimum), "无穷的轴界当作未设置");
+                byPath.Minimum = 0d;
+                byPath.Maximum = 100d;
+                AreEqual(0.0, byPath.Minimum, "有限轴界原样保留");
+                byPath.Minimum = 120d;
+                byPath.Maximum = 20d;
+                byPath.UpdateLayout();
+                pixels = RenderPixels(byPath, out stride);
+                True(InkCount(pixels, stride, 0, 179, 0, 35) > 0, "轴界写反也不会画不出来");
+
+                var sized = new FluentSparkline();
+                sized.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                True(Finite(sized.DesiredSize.Width) && Finite(sized.DesiredSize.Height), "无约束时的自然尺寸有限");
+
+                var big = new FluentSparkline { Kind = FluentSparklineKind.Area };
+                HostShown(big);
+                var many = new List<double>();
+                for (int i = 0; i < FluentSparkline.MaxPointCount + 500; i++)
+                {
+                    many.Add(i % 7);
+                }
+
+                big.ItemsSource = many;
+                big.UpdateLayout();
+                True(Finite(big.DesiredSize.Width) && Finite(big.DesiredSize.Height), "超出点数上限的序列也被收住");
             });
 
             Console.WriteLine();
@@ -6405,6 +6790,14 @@ namespace WpfUi.Common.Smoke
         }
 
         /// <summary>把已完成布局的控件按 96dpi 拍成位图，便于按 DIP 坐标取样核对绘制结果。</summary>
+        /// <summary>
+        /// 把元素自己画成 Pbgra 位图（96dpi，像素与 DIP 一一对应）。
+        /// <para>
+        /// 注意 <c>RenderTargetBitmap.Render</c> 是按<strong>父级坐标</strong>取内容的：
+        /// 元素在宿主窗口里居中时，绘制内容会整体挪到位图外，小元素会一个像素都取不到。
+        /// 要按自身坐标取样的控件记得在进宿主前设 <c>HorizontalAlignment=Left / VerticalAlignment=Top</c>。
+        /// </para>
+        /// </summary>
         private static byte[] RenderPixels(FrameworkElement element, out int stride)
         {
             int width = Math.Max(1, (int)element.ActualWidth);
@@ -6446,12 +6839,18 @@ namespace WpfUi.Common.Smoke
         /// <summary>统计一块矩形区域内的落墨像素数，用来判断某段文字有没有真的画出来。</summary>
         private static int InkCount(byte[] pixels, int stride, int x0, int x1, int y0, int y1)
         {
+            return InkCountAtLeast(pixels, stride, x0, x1, y0, y1, 9);
+        }
+
+        /// <summary>数一段矩形里 alpha 不低于阈值的像素：占位色这类淡墨要把阈值压到色值本身。</summary>
+        private static int InkCountAtLeast(byte[] pixels, int stride, int x0, int x1, int y0, int y1, byte atLeast)
+        {
             int ink = 0;
             for (int y = y0; y <= y1; y++)
             {
                 for (int x = x0; x <= x1; x++)
                 {
-                    if (pixels[y * stride + x * 4 + 3] > 8)
+                    if (pixels[y * stride + x * 4 + 3] >= atLeast)
                     {
                         ink++;
                     }
@@ -6459,6 +6858,44 @@ namespace WpfUi.Common.Smoke
             }
 
             return ink;
+        }
+
+        /// <summary>取一段矩形里的最大 alpha，用来判断「没落墨」是画得淡还是根本没画。</summary>
+        private static byte MaxAlpha(byte[] pixels, int stride, int x0, int x1, int y0, int y1)
+        {
+            byte max = 0;
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    byte alpha = pixels[y * stride + x * 4 + 3];
+                    if (alpha > max)
+                    {
+                        max = alpha;
+                    }
+                }
+            }
+
+            return max;
+        }
+
+        /// <summary>两张位图是否逐字节相同：数据变了但墨点总数差不多时（折线长度相近），用它判断有没有真的重画。</summary>
+        private static bool SamePixels(byte[] a, byte[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>数按钮上方三条扫描线里与焦点外框同色的落墨：那一行只有自绘环会占，框架虚线框不在此处。</summary>
@@ -6977,6 +7414,13 @@ namespace WpfUi.Common.Smoke
                 return item != null && item.Text == text;
             });
             return view as ButtonBase;
+        }
+
+        /// <summary>按模板里的 x:Name 取部件，用来验样式触发器有没有真的把某块收起。</summary>
+        private static FrameworkElement Part(Control control, string name)
+        {
+            var template = control.Template as ControlTemplate;
+            return template == null ? null : template.FindName(name, control) as FrameworkElement;
         }
 
         /// <summary>深度优先收集浮层里的所有列表（时间选择器有两列）。</summary>

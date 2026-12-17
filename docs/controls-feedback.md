@@ -2,7 +2,7 @@
 
 > Language: [English](en/controls-feedback.md) | 简体中文 <!--lang-->
 
-本篇介绍 WpfUi.Common 中用于向用户传达状态与结果的控件：`FluentProgressBar`、`FluentProgressRing`、`FluentStepBar`、`FluentTaskbarProgress`、`FluentInfoBar`、`FluentBadge`、`FluentInfoBadge`、`FluentSnackbar`、`FluentErrorProvider`、`FluentLoadingScreen`、`FluentChatBubble`。
+本篇介绍 WpfUi.Common 中用于向用户传达状态与结果的控件：`FluentProgressBar`、`FluentProgressRing`、`FluentStepBar`、`FluentTaskbarProgress`、`FluentInfoBar`、`FluentBadge`、`FluentInfoBadge`、`FluentSnackbar`、`FluentErrorProvider`、`FluentLoadingScreen`、`FluentChatBubble`、`FluentEmptyState`、`FluentSkeleton`。
 
 - 所有类型位于命名空间 `WpfUi.Common.Controls`，程序集 `WpfUi.Common`。XAML 前缀统一用：
 
@@ -12,7 +12,7 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 
 - 配色全部走主题令牌（`DynamicResource`），随 `ApplicationThemeManager` 当前主题（`Light` / `Dark` / `System`）自动切换；控件构造时都会调用 `ApplicationThemeManager.EnsureInstalled(this)` 把自己登记进主题体系，无需额外接线。
 - 度量令牌来自 `WpfUi.Common.Theming.FluentMetrics`：本篇涉及的有 `ControlCornerRadius` = 4（信息条外壳）、`OverlayCornerRadius` = 8（消息条、对话框类浮层）。需要说明的是，本篇控件的**动画时长并不取自动效令牌**（`FastAnimationDuration` 90 / `MediumAnimationDuration` 170 / `SlowAnimationDuration` 250 毫秒在代码里由 `FluentToast`、`FluentCoverView` 等控件使用），而是写死在控件常量或模板里：进度环一整圈 `FluentProgressRing.RotationSeconds` = 1.5 秒（模板 `Duration="0:0:1.5"`），进度条不定态一次扫过 `FluentProgressBar.IndeterminateSeconds` = 1.2 秒。
-- 样式定义分布在 `Themes/Controls/FluentProgress.xaml`（进度条、进度环）、`FluentFeedback.xaml`（信息条、徽标、信息徽标、消息条）、`FluentDialogs.xaml`（加载遮罩）。`Themes/Controls/FluentNotification.xaml` 里没有本篇控件的样式，它承载的是通知宿主 `FluentToastHost` 与抽屉 `FluentDrawer`（与消息条同属瞬时反馈，版式可互为参照）。`FluentStepBar` 在上述字典中没有样式，`FluentChatBubble` 的样式在 `FluentMedia.xaml` 中只设了 `SnapsToDevicePixels`——两者都是 `OnRender` 自绘控件。
+- 样式定义分布在 `Themes/Controls/FluentProgress.xaml`（进度条、进度环）、`FluentFeedback.xaml`（信息条、徽标、信息徽标、消息条、空状态）、`FluentDialogs.xaml`（加载遮罩）。`Themes/Controls/FluentNotification.xaml` 里没有本篇控件的样式，它承载的是通知宿主 `FluentToastHost` 与抽屉 `FluentDrawer`（与消息条同属瞬时反馈，版式可互为参照）。`FluentStepBar` 在上述字典中没有样式，`FluentSkeleton` 也没有（两者与 `FluentChatBubble` 一样是 `OnRender` 自绘控件），`FluentChatBubble` 的样式在 `FluentMedia.xaml` 中只设了 `SnapsToDevicePixels`。
 - 示例代码省略 `using` 行；C# 示例请引入 `System`、`System.Windows`、`System.Windows.Controls`、`WpfUi.Common.Controls`、`WpfUi.Common.Theming` 等命名空间。
 
 ## FluentProgressBar
@@ -801,3 +801,120 @@ mine.SizeToContent();
 - 主题切换通过 `Loaded` / `Unloaded` 订阅 `ApplicationThemeManager.ThemeChanged` 触发 `InvalidateVisual`；构造时设 `Focusable = false`（对应蓝本的 `TabStop = false`）。
 - 图片优先用逻辑尺寸（DPI 感知的 `ImageSource.Width` / `Height`），取不到才退化为像素尺寸；`Image` 为 null 或尺寸为 0 时该行不占高度。
 - 想让多条消息左对齐排列，请把它放进 `StackPanel` 并用 `HorizontalAlignment` 控制落点；控件自身只申请自然尺寸，不会撑满可用宽度。
+
+## FluentEmptyState
+
+空状态占位（蓝本 `WinformUi` 无对应控件，属本库补充）：一块图形 + 标题 + 说明 + 一行操作，用在列表、表格、搜索结果没有数据时替掉一片空白。继承 `System.Windows.Controls.ContentControl`，`Content` 就是操作区；样式在 `Themes/Controls/FluentFeedback.xaml`。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Title | string | `string.Empty` | 标题，例如「还没有工单」；空串时标题行整块收起。标识符 `TitleProperty`。 |
+| Description | string | `string.Empty` | 说明正文，超宽自动换行；空串时该行收起。标识符 `DescriptionProperty`。 |
+| Glyph | SymbolRegular | `SymbolRegular.Box24` | 图形位用的内置字形（一个空箱子），颜色取 `TextFillSecondaryBrush`。标识符 `GlyphProperty`。 |
+| GlyphSize | double | 48 | 字形与图片共用的边长（DIP）：NaN 退回 48，小于 1 夹到 1，大于 `MaxGlyphSize`（512）夹到 512。标识符 `GlyphSizeProperty`。 |
+| ImageSource | ImageSource | null | 用一张位图顶掉字形：非空时只显示图片（等比缩放，高与最大宽都取 `GlyphSize`），字形不叠画。标识符 `ImageSourceProperty`。 |
+| TextMaxWidth | double | 320 | 标题与说明可占的最大宽度，超出换行；NaN 退回 320，钳制在 1 到 `MaxTextWidth`（4096）。标识符 `TextMaxWidthProperty`。 |
+| Content | object | null | XAML 内容属性（`[ContentProperty("Content")]`），继承自 `ContentControl`、无新增标识符：往里放操作按钮；为 null 时操作行收起。 |
+
+公开常量：`MaxGlyphSize` = 512、`MaxTextWidth` = 4096。默认属性为 `Title`（`[DefaultProperty("Title")]`）。
+
+### 示例
+
+```xml
+<ui:FluentEmptyState Title="还没有工单"
+                    Description="新建一条工单后会显示在这里。"
+                    Glyph="Box24"
+                    GlyphSize="64">
+    <ui:FluentButton Content="新建工单" Appearance="Primary" />
+</ui:FluentEmptyState>
+
+<ui:FluentEmptyState Title="没有匹配的搜索结果"
+                     Description="换个关键词，或放宽日期范围再试一次。"
+                     TextMaxWidth="420"
+                     ImageSource="/Assets/empty-search.png" />
+```
+
+```csharp
+FluentEmptyState empty = new FluentEmptyState
+{
+    Title = "还没有工单",
+    Description = "新建一条工单后会显示在这里。",
+    Glyph = SymbolRegular.Add24,
+    GlyphSize = 64
+};
+empty.Content = new FluentButton { Content = "新建工单", Appearance = ControlAppearance.Primary };
+panel.Children.Add(empty);
+
+// 数据到达后整块收起；只想改文案时置空串即可让对应行消失
+empty.Visibility = Visibility.Collapsed;
+empty.Title = string.Empty;
+```
+
+### 备注
+
+- 默认样式给 `HorizontalAlignment` / `VerticalAlignment` = `Center`、`Focusable = false`、`IsTabStop = false`，丢进任意容器都居中显示，不必再包一层 `Grid`。
+- 版式间隙固定（DIP）：图形块下缘 14、说明行上缘 6、操作行上缘 16。三段文字任一为空只是该行收起，不会连带调整其余间距。
+- 字形与图片的显隐由「`ImageSource` 是否为 null」这一个判定驱动。字形那份的「默认收起」写在 keyed 样式 `UiEmptyStateGlyphStyle` 里而不是局部值——模板触发器的优先级高于样式 Setter，才能在没有图片时把它翻回可见；直接写局部值会压住触发器。
+- 标题取 `BodyLargeFontSize` + `SemiBold` + 控件 `Foreground`（默认 `TextFillPrimaryBrush`），说明取默认 `BodyFontSize` + `TextFillSecondaryBrush`；字号字族来自主题令牌，切浅 / 深色由 `DynamicResource` 就地刷新。
+- 禁用态由模板触发器把整块降到 45% 不透明度，不逐段改文字色。
+- 图形位不会因为三段文字都空而隐藏：需要「整块空状态都不出现」时请改 `Visibility`，或把它换成 `FluentSkeleton`。
+
+## FluentSkeleton
+
+骨架屏占位（蓝本无对应控件，属本库补充）：按目标区域的形状画一块灰色轮廓，上面扫一道高光，在数据到达前先把版式撑住——比转圈的进度环更能说明「这里将出现什么」。`OnRender` 自绘控件，直接继承 `Control`，主题字典里没有它的样式（取色在代码里走调色板）。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Shape | FluentSkeletonShape | `FluentSkeletonShape.Lines` | 占位形状：`Lines` = 头像圆 + 若干行、`Block` = 一整块圆角矩形、`Circle` = 正圆。影响测量。标识符 `ShapeProperty`。 |
+| Lines | int | 3 | `Lines` 形状下的行数，钳制在 1 到 `MaxLines`（64）。标识符 `LinesProperty`。 |
+| RowHeight | double | 14 | 每行厚度（DIP）：NaN 退回 14，钳制在 4 到 `MaxLength`（512）。标识符 `RowHeightProperty`。 |
+| RowGap | double | 10 | 行间距，同时是头像与文字列的横向间隙（为 0 时横向间隙按 4 兜底）：NaN 退回 10，钳制在 0 到 512。标识符 `RowGapProperty`。 |
+| CornerRadius | double | 4 | 行与方块的圆角半径：NaN 退回 4，钳制在 0 到 512；画行时还会压到不超过行高的一半。标识符 `CornerRadiusProperty`。 |
+| ShowAvatar | boolean | true | `Lines` 形状下是否画左侧头像圆（关掉后文字列占满宽度）。标识符 `ShowAvatarProperty`。 |
+| AvatarSize | double | 40 | 头像圆直径：NaN 退回 40，钳制在 8 到 512；绘制时再按控件实际高度收小。标识符 `AvatarSizeProperty`。 |
+| Animate | boolean | true | 是否扫高光；关掉后只剩静态灰块。系统「显示动画」设置（`SystemParameters.ClientAreaAnimation`）关掉时构造即置 false。标识符 `AnimateProperty`。 |
+| ShimmerPhase | double | 0（只读） | 高光当前位置（0 在左外侧、1 在右外侧），由内部 `DoubleAnimation` 驱动，供自定义绘制读取。以普通 `Register` 注册 + 只读 CLR 包装：只读依赖属性带 `IsAnimationProhibited` 标记，`BeginAnimation` 会直接抛「不是可动态的」。标识符 `ShimmerPhaseProperty`。 |
+
+枚举 `FluentSkeletonShape`：`Lines` / `Block` / `Circle`。公开常量：`ShimmerSeconds` = 1.6（一次扫过耗时，秒）、`MaxLines` = 64、`MaxLength` = 512。默认属性为 `Shape`。
+
+### 示例
+
+```xml
+<!-- 一条列表项还没到：头像 + 三行 -->
+<ui:FluentSkeleton Width="260" Height="64" Shape="Lines" Lines="3" />
+
+<!-- 一张卡片 -->
+<ui:FluentSkeleton Margin="12" Height="140" Shape="Block" CornerRadius="8" />
+
+<!-- 一个头像位，不动 -->
+<ui:FluentSkeleton Width="40" Height="40" Shape="Circle" Animate="False" />
+```
+
+```csharp
+var rows = new FluentSkeleton
+{
+    Shape = FluentSkeletonShape.Lines,
+    Lines = 4,
+    RowHeight = 12,
+    RowGap = 8,
+    ShowAvatar = true,
+    AvatarSize = 36
+};
+panel.Children.Add(rows);
+
+rows.Visibility = Visibility.Collapsed;   // 数据到达：收起，动画随之停
+```
+
+### 备注
+
+- 无约束时的建议尺寸：`Lines` 取 240 宽 × 行堆叠自然高（与头像直径取大者），`Block` 与 `Circle` 取 120×120；父级给有限约束时直接按约束画，控件只申请自然尺寸。
+- `Lines` 的行整体垂直居中，末行收成文字轨道宽度的 2/3（行数大于 1 时），读起来像一段没写完的正文。`Circle` 取宽高短边作直径、在控件内居中，所以非正方形容器里是内切圆而不是椭圆。
+- 占位底取 `SubtleFillTertiaryBrush`，禁用态取 `SubtleFillDisabledBrush`。注意浅色调色板下 `SubtleFillTertiary` 是 `#06000000`（alpha 仅 6），比主题里多数分隔线更淡：做像素级校验时阈值要按该色自身的 alpha 起数，通用的「alpha > 8 算有墨」必然数到 0。
+- 高光带以 `TextFillSecondary` 着色，峰值 alpha 上限 90，画刷 `BrushMappingMode.Absolute` 使同屏多个占位块共享同一道波峰（像一张骨架被扫过，而不是各闪各的）；动画 `RepeatBehavior.Forever`，1.6 秒一趟。
+- 动画只在「`Animate` + `IsVisible` + `IsLoaded`」三条件齐备时运行，`Unloaded` 立即停表并把相位复位；`IsVisibleChanged` 会重新同步，所以收起 / 展开就能控制它，不需要手工启停。
+- 静态构造把 `Focusable` 元数据覆写为 false，不占 Tab 序；主题切换订阅在 `Loaded` / `Unloaded` 上，退订及时，不会在后台累积。
+- 与 `FluentLoadingScreen` 的分工：骨架屏适合「内容形状已知、只等数据」的局部区域，整页阻塞式的等待仍用遮罩或进度环。

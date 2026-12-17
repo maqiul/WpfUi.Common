@@ -266,7 +266,22 @@
                                                          Margin="0,0,12,12"
                                                          IsEnabled="False"
                                                          PlaceholderText="禁用状态" />
+                            <ui:FluentDateTimePicker x:Name="DateTimePick"
+                                                     Width="230"
+                                                     Margin="0,0,12,12"
+                                                     DateTimeSelected="OnPickedDateTime" />
+                            <ui:FluentDateTimePicker x:Name="SecondPick"
+                                                     Width="250"
+                                                     Margin="0,0,12,12"
+                                                     DateFormat="yyyy-MM-dd HH:mm:ss"
+                                                     MaxDate="2026-12-31"
+                                                     MinDate="2026-01-01"
+                                                     ShowSeconds="True"
+                                                     DateTimeSelected="OnPickedDateTime" />
                         </WrapPanel>
+                        <ui:FluentLabel Margin="0,0,0,8"
+                                        Text="右边两个是 FluentDateTimePicker：浮层为月历配时分（秒）列，草稿在浮层里翻，点「确定」才写回；第二个开了 ShowSeconds 并把日期钳在 2026 年内。"
+                                        TextWrapping="Wrap" />
                         <WrapPanel Margin="0,0,0,4">
                             <ui:FluentCalendar x:Name="StandaloneCalendar"
                                                Width="280"
@@ -2073,6 +2088,155 @@
                                                 TextWrapping="Wrap" />
                             </StackPanel>
                         </StackPanel>
+                    </StackPanel>
+                </ui:FluentCard>
+
+                <ui:FluentLabel Margin="0,20,0,8" Text="时间线 · 骨架屏 · 空状态 · 迷你走势" FontSize="16" UseSecondaryColor="False" />
+                <ui:FluentCard HorizontalContentAlignment="Stretch">
+                    <StackPanel>
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,20,12" Width="380">
+                                <ui:FluentLabel Text="FluentTimeline：一条一个状态节点，竖线由条目自己往下铺，相邻条目首尾相接" UseSecondaryColor="False" TextWrapping="Wrap" />
+                                <ui:FluentTimeline x:Name="ApprovalTimeline" Margin="0,12,0,0">
+                                    <ui:FluentTimelineItem State="Done"
+                                                           Label="2026-12-15 09:12"
+                                                           Header="提交申请"
+                                                           Description="张三 提交了 3 天年假申请。">
+                                        <ui:FluentLabel Text="附件：年假申请单.pdf" />
+                                    </ui:FluentTimelineItem>
+                                    <ui:FluentTimelineItem State="Done"
+                                                           Label="2026-12-15 10:40"
+                                                           Header="部门经理审批通过"
+                                                           Description="李明 同意，转人事复核。" />
+                                    <ui:FluentTimelineItem State="Current"
+                                                           Label="预计今天内"
+                                                           Header="人事复核中"
+                                                           Description="王芳 正在核对剩余年假余额。">
+                                        <ui:FluentBadge Content="已等待 2 小时" Appearance="Info" />
+                                    </ui:FluentTimelineItem>
+                                    <ui:FluentTimelineItem State="Failed"
+                                                           Label="2026-12-16 15:02"
+                                                           Header="财务复核驳回"
+                                                           Description="余额不足，请改期或补交说明。" />
+                                    <ui:FluentTimelineItem Header="总经理审批"
+                                                           Description="前序节点通过后自动流转，没有时刻也排得下。" />
+                                </ui:FluentTimeline>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <ui:FluentButton Content="追加一条" Click="OnTimelineAppend" />
+                                    <ui:FluentToggleButton Margin="8,0,0,0"
+                                                           x:Name="TimelineConnector"
+                                                           Content="连接线"
+                                                           IsChecked="True"
+                                                           Click="OnTimelineConnector" />
+                                    <ui:FluentToggleButton Margin="8,0,0,0"
+                                                           x:Name="TimelineBigNode"
+                                                           Content="放大节点"
+                                                           Click="OnTimelineNodeSize" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <StackPanel Margin="0,0,20,12" Width="300">
+                                <ui:FluentLabel Text="同一个位置三种状态：先骨架撑版式，没数据换空态，来了数据才换列表" UseSecondaryColor="False" TextWrapping="Wrap" />
+                                <Grid Height="168" Margin="0,12,0,0">
+                                    <ui:FluentSkeleton x:Name="SlotSkeleton" Shape="Lines" Lines="5" />
+                                    <ui:FluentEmptyState x:Name="SlotEmpty"
+                                                         Visibility="Collapsed"
+                                                         Description="点「载入数据」后会显示工单列表。"
+                                                         Title="还没有工单">
+                                        <ui:FluentButton Appearance="Primary"
+                                                         Content="新建工单"
+                                                         Click="OnSlotNew" />
+                                    </ui:FluentEmptyState>
+                                    <ui:FluentListBox x:Name="SlotList" Visibility="Collapsed" />
+                                </Grid>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <ui:FluentButton Content="骨架 1.5 秒" Click="OnSlotBusy" />
+                                    <ui:FluentButton Margin="8,0,0,0"
+                                                     Content="载入数据"
+                                                     Click="OnSlotLoad" />
+                                    <ui:FluentButton Margin="8,0,0,0"
+                                                     Content="清空"
+                                                     Click="OnSlotClear" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <StackPanel Margin="0,0,0,12" Width="320">
+                                <ui:FluentLabel Text="占位形状三选一；空状态给 ImageSource 就用图替掉字形" UseSecondaryColor="False" TextWrapping="Wrap" />
+                                <WrapPanel Margin="0,12,0,0">
+                                    <ui:FluentSkeleton Width="120"
+                                                       Height="64"
+                                                       Margin="0,0,10,10"
+                                                       Shape="Block" />
+                                    <ui:FluentSkeleton Width="52"
+                                                       Height="52"
+                                                       Margin="0,0,10,10"
+                                                       Shape="Circle" />
+                                    <ui:FluentSkeleton Width="160"
+                                                       Height="56"
+                                                       Margin="0,0,0,10"
+                                                       Animate="False"
+                                                       ShowAvatar="False" />
+                                </WrapPanel>
+                                <ui:FluentEmptyState x:Name="ImageEmpty"
+                                                     Margin="0,8,0,0"
+                                                     Description="重试一次，或改用离线缓存继续填单。"
+                                                     Title="连不上服务器" />
+                                <WrapPanel Margin="0,4,0,0">
+                                    <ui:FluentToggleButton x:Name="EmptyImage"
+                                                           Content="用图片替掉字形"
+                                                           Click="OnEmptyImage" />
+                                    <ui:FluentLabel x:Name="EmptyHint"
+                                                    Margin="8,6,0,0"
+                                                    Text="只写标题时，说明与操作区整块收起。" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <ui:FluentSeparator Margin="0,10,0,14" />
+
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,20,0" Width="380">
+                                <ui:FluentLabel Text="FluentSparkline：四条画的是同一组数据，纵轴上下界对齐才能横向比高低" UseSecondaryColor="False" TextWrapping="Wrap" />
+                                <StackPanel Margin="0,12,0,0">
+                                    <ui:FluentSparkline x:Name="SparkLine" Height="40" />
+                                    <ui:FluentSparkline x:Name="SparkArea"
+                                                        Height="40"
+                                                        Margin="0,8,0,0"
+                                                        Kind="Area" />
+                                    <ui:FluentSparkline x:Name="SparkTrend"
+                                                        AutoTrendColor="True"
+                                                        Height="40"
+                                                        Margin="0,8,0,0"
+                                                        Kind="Area" />
+                                    <ui:FluentSparkline x:Name="SparkColumn"
+                                                        ColumnGap="3"
+                                                        CornerRadius="2"
+                                                        Height="48"
+                                                        Margin="0,8,0,0"
+                                                        Kind="Column" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Width="300">
+                                <ui:FluentLabel Text="柱子按点分根，涨绿跌红由首末之差决定；末点的圆点标记可关" UseSecondaryColor="False" TextWrapping="Wrap" />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <ui:FluentButton Content="换一批数据" Click="OnSparkSeed" />
+                                    <ui:FluentToggleButton x:Name="SparkFixed"
+                                                           Margin="8,0,0,0"
+                                                           Content="钉住 0–100"
+                                                           Click="OnSparkBounds" />
+                                    <ui:FluentToggleButton x:Name="SparkDot"
+                                                           Margin="8,0,0,0"
+                                                           Content="末点标记"
+                                                           IsChecked="True"
+                                                           Click="OnSparkDot" />
+                                </WrapPanel>
+                                <ui:FluentLabel x:Name="SparkHint"
+                                               Margin="0,10,0,0"
+                                               Text="首末读数显示在这里。"
+                                               TextWrapping="Wrap" />
+                            </StackPanel>
+                        </WrapPanel>
                     </StackPanel>
                 </ui:FluentCard>
 

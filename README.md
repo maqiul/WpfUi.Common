@@ -31,14 +31,14 @@ WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Contr
 | --- | --- | --- |
 | [控件·按钮与基础](docs/controls-buttons.md) | Button / HyperlinkButton / ToggleButton / ToggleSwitch / SplitButton / DropDownButton / ButtonGroup / ProgressButton / Label / Separator / Shield / GotoTop / Anchor / Tag | [English](docs/en/controls-buttons.md) |
 | [控件·输入](docs/controls-inputs.md) | TextBox / PasswordBox / MaskedTextBox / RichTextBox / NumberBox / SearchBar / AutoSuggestBox / ComboBox / CheckComboBox / PinBox / Slider / RangeSlider / TimeBar / CheckBox / RadioButton | [English](docs/en/controls-inputs.md) |
-| [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [English](docs/en/controls-datetime.md) |
-| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid | [English](docs/en/controls-collections.md) |
+| [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / DateTimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [English](docs/en/controls-datetime.md) |
+| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid / Timeline | [English](docs/en/controls-collections.md) |
 | [控件·导航](docs/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame | [English](docs/en/controls-navigation.md) |
 | [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusBar / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [English](docs/en/controls-layouts.md) |
-| [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble | [English](docs/en/controls-feedback.md) |
+| [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble / EmptyState / Skeleton | [English](docs/en/controls-feedback.md) |
 | [控件·对话框与弹出](docs/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [English](docs/en/controls-dialogs.md) |
 | [控件·菜单与功能区](docs/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [English](docs/en/controls-menus.md) |
-| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [English](docs/en/controls-widgets.md) |
+| [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate / Sparkline | [English](docs/en/controls-widgets.md) |
 | [窗口](docs/window.md) | FluentWindow、标题栏、Mica / Acrylic / Tabbed 背景与回退、DWM 圆角与描边 | [English](docs/en/window.md) |
 | [主题系统](docs/theming.md) | 主题 API、完整设计令牌表、强调色派生、字体排印、自定义控件接入 | [English](docs/en/theming.md) |
 
@@ -285,6 +285,37 @@ CI 不构建总解决方案 `WpfUi.Common.slnx`：`samples/WpfUi.Common.Demo46` 
 Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
+
+### 1.2.0
+
+- 一轮控件扩充：新增五个蓝本没有、日常界面又绕不开的控件，全部零第三方依赖。
+- `FluentDateTimePicker`（日期时间与颜色篇第九个）：一条输入框收日期加时间，浮层是「月历 + 时 / 分（可选秒）列 + 确认 / 取消」，
+  与 `FluentTimePicker` 同族——浮层里只是暂存，点确认才写回 `SelectedDateTime`。`MinDate` / `MaxDate` 先挪日再夹时刻，
+  `MinuteIncrement` 把分钟列切成 00 / 15 / 30 / 45 这类步长，未开秒列时写回秒位归零，浮层收起后部件引用全部丢弃、下次按最新值重建；
+  浮层未开且有值时 `Delete` / `Backspace` 直接清空。派生自 `FluentPickerBase`，无约束时 240×32。
+- `FluentTimeline` / `FluentTimelineItem` / `FluentTimelineState`（集合与数据篇第十一个）：竖向时间线，用于审批流、操作日志、轨迹。
+  竖线画在条目自己的格子里并铺到条目底边，相邻条目首尾相接；条目间距是内容列的下内边距，拉开也不会扯断线。
+  四态取色（中性 / 进行中带光环 / 完成绿 / 失败红）；普通对象塞进 `Items` 会自动包成条目，字段用 `ItemContainerStyle` 绑。
+  父级下发 `ColumnGap` / `ShowConnector` 时只覆盖宿主没手写的条目——按「当前值等于上一轮推下去的值」判定，二次改开关仍能传下去。
+- `FluentSparkline` / `FluentSparklineKind`（小组件与展示篇第十四个）：迷你走势图，`Line` / `Area` / `Column` 三种画法，
+  `ItemsSource` 直接放数字或配 `ValuePath` 取字段；脏值（非数字、null、NaN、±无穷）逐项跳过而不是把折线扯断，`Minimum` / `Maximum`
+  钉死纵轴以便同列多行横向比高低，`AutoTrendColor` 按首末差自动涨绿跌红。刻意不做坐标轴、图例与提示气泡——那与「塞进单元格」的定位冲突。
+- `FluentEmptyState`（进度与反馈篇）：字形或位图 + 标题 + 说明 + `Content` 操作区，任一段为空对应整行收起，只给标题也能用；
+  默认居中、不占 Tab 焦点，禁用整块降到 45% 不透明度。
+- `FluentSkeleton`（进度与反馈篇）：骨架屏占位，`Lines`（头像 + 若干行）/ `Block` / `Circle` 三形状，一道横扫高光共享同一波峰
+  （画刷走绝对坐标映射）。动画只在「`Animate` + `IsVisible` + `IsLoaded`」齐备时运行，`Unloaded` 立即停表复位；
+  系统关掉「显示动画」时构造即静止，只剩灰块。
+- 取词表 `UiText` 新增 `PickDateTime`（26 → 27 键），日期时间框的占位文字与确认 / 取消按钮都随宿主 UI 文化取词；
+  手册的键表同步补齐中英两份。
+- 设计器与演示：五个控件都带 `[ToolboxItem(true)]` + `Category("Fluent UI")` + `Description` 智能标记，属性面板与 IntelliSense 观感同既有控件一致；
+  Gallery 新增对应演示（时间线的动态增删与节点尺寸、骨架屏与空状态互切、四条对齐纵轴的迷你走势图、两个日期时间选择器）。
+- 手册覆盖面重扫：反射导出的公开类型 **268 个全部在中英两份手册里有名**（259 → 268，新增的九个类型逐一入册），
+  中英镜像结构 1:1 校验（行 / 标题 / 围栏 / 表格行，12 组）与 26 文件语言行门禁全绿；`dotnet pack` 后包体核对同样通过
+  （7 个 lib 目录、中文手册 12 篇、英文手册 13 篇、更新说明以版本号开头）。
+- 冒烟自检 185 → **191 项**，七个目标框架全绿、`-warnaserror` 零警告。过程中定位到的是冒烟框架自身的取样陷阱而非控件缺陷：
+  `RenderTargetBitmap.Render(element)` 按**父级坐标**取内容，宿主窗口里居中的小控件会整块落在位图外（看起来像「没画」），
+  需要按自身坐标取样的控件进宿主前必须设 `HorizontalAlignment=Left` / `VerticalAlignment=Top`；`RenderPixels` 的文档注释已写明这条。
+  另外淡色占位色（浅色 `SubtleFillTertiary` = `#06000000`）在通用「alpha > 8 算有墨」阈值下必然数到 0，故新增 `InkCountAtLeast` / `MaxAlpha` 两个取样助手。
 
 ### 1.1.0
 

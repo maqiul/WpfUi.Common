@@ -283,4 +283,88 @@
         </Setter>
     </Style>
 
+    <!--
+      空状态：字形（或位图）+ 标题 + 说明 + 一行操作。
+      三段文字任一为空就整行收起，所以只给 Title 也能用；Content 为空时操作区同样收起。
+      给了 ImageSource 就换成图片：两者的显隐都靠 ImageSource 是否为空这一个判定，
+      字形那份的「默认收起」写在下面的样式里，模板触发器的优先级高于样式 Setter，
+      才能在没有图片时把它翻回可见（直接写局部值会压住触发器）。
+    -->
+    <Style x:Key="UiEmptyStateGlyphStyle" TargetType="{x:Type ui:SymbolIcon}">
+        <Setter Property="Visibility" Value="Collapsed" />
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentEmptyState}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentEmptyState}">
+                    <StackPanel HorizontalAlignment="Center">
+                        <StackPanel Margin="0,0,0,14" HorizontalAlignment="Center">
+                            <ui:SymbolIcon x:Name="GlyphIcon"
+                                           Style="{StaticResource UiEmptyStateGlyphStyle}"
+                                           Symbol="{TemplateBinding Glyph}"
+                                           FontSize="{TemplateBinding GlyphSize}"
+                                           Foreground="{DynamicResource TextFillSecondaryBrush}"
+                                           HorizontalAlignment="Center" />
+                            <Image x:Name="ImageIcon"
+                                   Source="{TemplateBinding ImageSource}"
+                                   Height="{TemplateBinding GlyphSize}"
+                                   MaxWidth="{TemplateBinding GlyphSize}"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="TitleText"
+                                   Text="{TemplateBinding Title}"
+                                   MaxWidth="{TemplateBinding TextMaxWidth}"
+                                   FontSize="{DynamicResource BodyLargeFontSize}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center" />
+
+                        <TextBlock x:Name="DescriptionText"
+                                   Text="{TemplateBinding Description}"
+                                   MaxWidth="{TemplateBinding TextMaxWidth}"
+                                   Margin="0,6,0,0"
+                                   Foreground="{DynamicResource TextFillSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center" />
+
+                        <ContentPresenter x:Name="ActionHost"
+                                          Margin="0,16,0,0"
+                                          HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Title" Value="">
+                            <Setter TargetName="TitleText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Description" Value="">
+                            <Setter TargetName="DescriptionText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="ImageSource" Value="{x:Null}">
+                            <Setter TargetName="ImageIcon" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="GlyphIcon" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="ActionHost" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

@@ -2,7 +2,7 @@
 
 > Language: [English](en/controls-collections.md) | 简体中文 <!--lang-->
 
-本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑”的十个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成。
+本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑、时间线”的十一个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`、`FluentTimeline`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`、`FluentTimelineItem` / `FluentTimelineState`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格）、`FluentMisc.xaml`（时间线及其条目），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成。
 
 XAML 统一使用：
 
@@ -898,3 +898,108 @@ private void OnGridPropertyChanged(object sender, FluentPropertyGridValueChanged
 - 过滤规则完全来自反射元数据：`BrowsableAttribute(false)`（`IsBrowsable`）的属性不进入行表，`CategoryAttribute` 决定分组，`DisplayNameAttribute` / `DescriptionAttribute` 决定显示名与说明区文字，`ReadOnlyAttribute` 决定该行禁编辑并置灰。
 - 禁用整块控件时模板把外壳透明度降到 0.5。
 - 值列文字与编辑器互斥：`IsEditing` 为真时隐藏值文字、显示 `PART_EditorHost`，编辑器由代码挂进该宿主。
+
+## FluentTimeline
+
+竖向时间线（蓝本 `WinformUi` 无对应控件，属本库补充）：审批流、操作日志、物流轨迹这类「按时间排列的若干事件」。派生自 `System.Windows.Controls.ItemsControl`，条目容器是同文件的 `FluentTimelineItem`（派生 `ContentControl`）；两者样式都在 `Themes/Controls/FluentMisc.xaml`，与本章列表族分属不同字典。
+
+### FluentTimeline 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| ColumnGap | double | 12（`FluentTimelineItem.DefaultColumnGap`） | 所有条目的节点列与内容列横向间距，逐条下发给未自定间距的条目；NaN 与负数收 0，超过 `FluentTimelineItem.MaxColumnGap`（512）夹到 512。标识符 `ColumnGapProperty`。 |
+| ShowConnector | boolean | true | 是否画竖向连接线；关掉后每条只剩自己的节点，同样逐条下发同名属性。标识符 `ShowConnectorProperty`。 |
+
+继承自 `ItemsControl` 的 `Items` / `ItemsSource` / `ItemContainerStyle` / `DisplayMemberPath` / `ItemTemplate` 照常可用。容器规则：`IsItemItsOwnContainerOverride` 认 `FluentTimelineItem`——直接把条目写进 `Items` 就原样使用，塞普通对象则被包成一条、对象本身进 `Content`（此时不会把 `Content` 指回条目自己，避免逻辑树无限嵌套）。`OnItemsChanged` 后重发末尾标记。
+
+### FluentTimelineItem 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Header | string | `string.Empty` | 条目的主标题（如「部门经理审批通过」），取 `BodyLargeFontSize` + `SemiBold`；空串时该行收起。标识符 `HeaderProperty`。 |
+| Label | string | `string.Empty` | 时刻或阶段短标签，小字画在标题上方（`CaptionFontSize` + `TextFillTertiaryBrush`）；空串时该行收起。标识符 `LabelProperty`。 |
+| Description | string | `string.Empty` | 说明正文，自动换行，`TextFillSecondaryBrush`；空串时该行收起。标识符 `DescriptionProperty`。 |
+| Icon | object | null | 节点里的图标（`SymbolIcon` 或任意可视元素），走统一的图标宿主样式；为空时节点只是圆点。标识符 `IconProperty`。 |
+| State | FluentTimelineState | `FluentTimelineState.Default` | 节点状态，决定取色，见下表。标识符 `StateProperty`（`AffectsRender`）。 |
+| IsLast | boolean | false | 是否为最后一条：为真时不再往下画竖线。由 `FluentTimeline` 维护，一般无需手写。标识符 `IsLastProperty`。 |
+| ShowConnector | boolean | true | 本条目下方是否画连接线；父级的同名开关会下发覆盖它。标识符 `ShowConnectorProperty`。 |
+| ColumnGap | double | 12 | 本条目的节点列与内容列间距，钳制在 0 到 512；父级未覆盖时生效。标识符 `ColumnGapProperty`。 |
+| NodeSize | double | 14（`DefaultNodeSize`） | 节点圆点直径（DIP），钳制在 6 到 `MaxNodeSize`（64）；NaN 退回默认值。标识符 `NodeSizeProperty`。 |
+| Content | object | null | XAML 内容属性（`[ContentProperty("Content")]`）：放附件、审批人等自定义内容，画在说明下方（上缘 6）；为 null 时该行收起。 |
+| Padding | Thickness | `0,0,0,16` | 继承自 `Control`：条目间距只作用在内容列上，连接线照样穿过这段空隙，所以拉开间距不会把线扯断。 |
+
+公开常量（`FluentTimelineItem`）：`DefaultNodeSize` = 14、`MaxNodeSize` = 64、`DefaultColumnGap` = 12、`MaxColumnGap` = 512。
+
+枚举 `FluentTimelineState`：
+
+| 成员 | 含义 | 节点取色 |
+| --- | --- | --- |
+| Default | 中性事件 | `ControlFillTertiaryBrush` 灰点 |
+| Current | 进行中的一步 | `AccentFillDefaultBrush` + 3 DIP `AccentFillSecondaryBrush` 光环 |
+| Done | 已完成 | `SystemFillSuccessBrush` 绿点 |
+| Failed | 失败 / 被驳回 | `SystemFillCriticalBrush` 红点 |
+
+### 示例
+
+```xml
+<ui:FluentTimeline ColumnGap="14">
+    <ui:FluentTimelineItem Label="2026-12-15 09:12"
+                           Header="提交申请"
+                           Description="张三 在「请假申请」表单提交"
+                           State="Done" />
+    <ui:FluentTimelineItem Label="2026-12-16 14:40"
+                           Header="部门经理审批通过"
+                           State="Done" />
+    <ui:FluentTimelineItem Label="2026-12-17 09:30"
+                           Header="人事复核中"
+                           State="Current">
+        <ui:FluentButton Content="催办" Appearance="Secondary" />
+    </ui:FluentTimelineItem>
+    <ui:FluentTimelineItem Header="归档" Description="等待上一步完成" />
+</ui:FluentTimeline>
+
+<!-- 数据驱动：普通对象塞进 Items，字段用 ItemContainerStyle 绑 -->
+<ui:FluentTimeline ItemsSource="{Binding Trace}" ShowConnector="True">
+    <ui:FluentTimeline.ItemContainerStyle>
+        <Style TargetType="{x:Type ui:FluentTimelineItem}">
+            <Setter Property="Label" Value="{Binding OccurredAt, StringFormat=HH:mm}" />
+            <Setter Property="Header" Value="{Binding NodeName}" />
+            <Setter Property="Description" Value="{Binding Comment}" />
+            <Setter Property="State" Value="{Binding State}" />
+        </Style>
+    </ui:FluentTimeline.ItemContainerStyle>
+</ui:FluentTimeline>
+```
+
+```csharp
+var timeline = new FluentTimeline { ColumnGap = 14 };
+timeline.Items.Add(new FluentTimelineItem
+{
+    Label = "2026-12-15 09:12",
+    Header = "提交申请",
+    Description = "张三 在「请假申请」表单提交",
+    State = FluentTimelineState.Done
+});
+timeline.Items.Add(new FluentTimelineItem
+{
+    Header = "人事复核中",
+    State = FluentTimelineState.Current,
+    Icon = new SymbolIcon { Symbol = SymbolRegular.Clock24 },
+    Content = new FluentButton { Content = "催办" }
+});
+
+// 末条标记由控件自己维护：运行时追加新条目，上一条的竖线会自动接上
+timeline.Items.Add(new FluentTimelineItem { Header = "归档" });
+panel.Children.Add(timeline);
+```
+
+### 备注
+
+- 条目模板是三列 `Grid`：节点列（宽 = `NodeSize`）+ 间距列（宽 = `ColumnGap` 的占位元素）+ 内容列（`*`）。节点列内部再分两行，第一行节点胶囊、第二行连接线（宽 2 DIP、上缘 2 与节点略微脱开、`DividerStrokeDefaultBrush`、垂直拉伸）。
+- 连接线铺到条目底边，因此相邻条目的线段首尾相接、中间不断；`IsLast` 或 `ShowConnector = false` 时该段收起。
+- 父级下发只覆盖「宿主没手写」的条目：判据是属性上没有本地值，或当前值正好等于上一轮推下去的值（内部字段 `PushedGap` / `PushedConnector` 记账，不进公开 API）。所以条目上显式写的 `ColumnGap` / `ShowConnector` 会保留，而父级第二次改开关仍能传下去。
+- 节点是 `CornerRadius="1000"` 的胶囊（由 WPF 夹成正圆），`Icon` 用库内统一的图标宿主样式承载，因此 `SymbolIcon`、图片、任意可视元素都能放。
+- 取色与字号全部来自主题令牌（`DynamicResource`）：正文默认 `BodyFontSize` + `TextFillPrimaryBrush`，标题 `BodyLargeFontSize`，时刻 `CaptionFontSize`；切浅 / 深色立即生效。
+- 条目 `Focusable = false`、`HorizontalContentAlignment = Left`，`FluentTimeline` 本身也不取焦点，`ItemsPanel` 是竖向 `StackPanel`，整块按内容自然高度撑开——条目多、区域有限时请自己套 `FluentScrollViewer`。
+- 禁用单个条目时整块降到 45% 不透明度（模板触发器），连接线一并变淡。
+- 与 `FluentStepBar` 的分工：步骤条强调「共几步、走到第几步」，序列固定且通常不带时间；时间线强调「每步何时发生、谁做的、结论如何」，条数与间隔都不规则。

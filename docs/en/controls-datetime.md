@@ -2,7 +2,7 @@
 
 > Language: English | [简体中文](../controls-datetime.md) <!--lang-->
 
-This chapter covers the eight date / time / color related controls in WpfUi.Common: `FluentCalendar`, `FluentCalendarDatePicker`, `FluentDatePicker`, `FluentTimePicker`, `FluentCalendarWithClock`, `FluentColorPicker`, `FluentClock`, `FluentFlipClock`. All live in the namespace `WpfUi.Common.Controls` and the XAML prefix is always `xmlns:ui="http://schemas.wpfui-common/2026/xaml"` (equivalent to `clr-namespace:WpfUi.Common.Controls;assembly=WpfUi.Common`).
+This chapter covers the nine date / time / color related controls in WpfUi.Common: `FluentCalendar`, `FluentCalendarDatePicker`, `FluentDatePicker`, `FluentTimePicker`, `FluentDateTimePicker`, `FluentCalendarWithClock`, `FluentColorPicker`, `FluentClock`, `FluentFlipClock`. All live in the namespace `WpfUi.Common.Controls` and the XAML prefix is always `xmlns:ui="http://schemas.wpfui-common/2026/xaml"` (equivalent to `clr-namespace:WpfUi.Common.Controls;assembly=WpfUi.Common`).
 
 Adoption only requires merging two dictionaries in `App.xaml` (`ControlsDictionary` already contains `Themes/Controls/FluentInput.xaml`, `FluentClock.xaml`, `FluentCalendarClock.xaml`, `FluentColor.xaml`):
 
@@ -19,12 +19,13 @@ Name mapping (the blueprint is the identically named WinformUi control):
 | FluentCalendarDatePicker | FluentCalendarDatePicker | Shell + pop-up month calendar |
 | FluentDatePicker | FluentDatePicker | Day / month / year segments + pop-up candidates |
 | FluentTimePicker | FluentTimePicker | Shell + pop-up hour / minute columns |
+| FluentDateTimePicker | No counterpart control | Shell + pop-up month calendar with hour / minute (optional second) columns; added by this library |
 | FluentCalendarWithClock | FluentCalendarWithClock | Month calendar + dial + hour/minute fields in one |
 | FluentColorPicker | FluentColorPicker | Color spectrum + lightness slider + Hex input |
 | FluentClock | FluentClock | Analog dial (display control) |
 | FluentFlipClock | FluentFlipClock | Flip cards (display control) |
 
-The three pick-on-click controls `FluentCalendarDatePicker`, `FluentDatePicker` and `FluentTimePicker` all derive from the abstract base class `FluentPickerBase` (inheritance chain `FluentPickerBase` → `System.Windows.Controls.Control`); shell drawing, mouse/keyboard expansion and popup hosting all live in the base class and are documented in the final section "FluentPickerBase common behavior", so each control entry lists only the properties and events it adds. All eight controls take their colors from the theme palette and repaint immediately after `ApplicationThemeManager.Apply(...)` switches between the light and dark theme.
+The four pick-on-click controls `FluentCalendarDatePicker`, `FluentDatePicker`, `FluentTimePicker` and `FluentDateTimePicker` all derive from the abstract base class `FluentPickerBase` (inheritance chain `FluentPickerBase` → `System.Windows.Controls.Control`); shell drawing, mouse/keyboard expansion and popup hosting all live in the base class and are documented in the final section "FluentPickerBase common behavior", so each control entry lists only the properties and events it adds. All nine controls take their colors from the theme palette and repaint immediately after `ApplicationThemeManager.Apply(...)` switches between the light and dark theme.
 
 ## FluentCalendar
 
@@ -238,6 +239,82 @@ private void OnTimePickerTimeSelected(object sender, EventArgs e)
 - The two columns are 80 DIP each, column gap 4, list height 260; the popup is 164 wide and does not follow the shell width. The hour column runs `00`–`23` and the minute column `00`–`59`, both 24-hour.
 - As in the blueprint: the two columns only stage a value, and `SelectedTime` is written back when confirm is clicked; seconds are always reset to zero. Clicking cancel changes nothing.
 - Display text is formatted with the current culture using `{0:00}:{1:00}`.
+
+## FluentDateTimePicker
+
+Date and time picker (the blueprint `WinformUi` has no counterpart control; this one is added by this library): the shell shows `2026-12-17 09:30`, and clicking pops out a "month calendar + hour / minute (optional second) columns" panel with a confirm and a cancel button at the bottom. Derives from `FluentPickerBase` and belongs, like `FluentTimePicker`, to the "the popup only stages a value, confirm writes it back" family; the shell is self-drawn by the base class `OnRender`, so the theme dictionaries hold no style for it.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| SelectedDateTime | DateTime? | null | The selected date and time; null means nothing is selected and the shell shows `PlaceholderText`. On write the value is converged by `MinDate` / `MaxDate`, and a change raises `DateTimeSelected`. Identifier `SelectedDateTimeProperty`. |
+| PlaceholderText | string | `UiText.Get("PickDateTime")`: literal Chinese `"选择日期时间"`, `"Pick a date and time"` otherwise | Placeholder shown while nothing is selected, drawn with `TextPlaceholderBrush`. Identifier `PlaceholderTextProperty`. The default resolves through the host UI culture; see "When the language is resolved" in [theming.md](theming.md). |
+| DateFormat | string | `"g"` | Display format for the selected value (.NET standard / custom format string; `g` is the current culture's "short date + short time"), rendered with the current culture; falls back to `"g"` when null. Identifier `DateFormatProperty`. |
+| MinDate | DateTime? | null | Earliest selectable date and time; null means no lower bound. A change folds an out-of-range selection back inside the bounds. Identifier `MinDateProperty`. |
+| MaxDate | DateTime? | null | Latest selectable date and time; null means no upper bound. When written together with `MinDate` in reversed order, values converge to the upper bound. Identifier `MaxDateProperty`. |
+| ShowSeconds | bool | false | Whether the popup gets an extra seconds column; when off, the seconds written back on confirm are always reset to zero. Identifier `ShowSecondsProperty`. |
+| MinuteIncrement | int | 1 | Step of the minute column (e.g. 15 offers only `00 / 15 / 30 / 45`), clamped to 1–60. Identifier `MinuteIncrementProperty`. |
+| ConfirmText | string | `UiText.Confirm`: literal Chinese `"确定"`, `"OK"` otherwise | Confirm button text, written into the button content when the popup opens. The default resolves through the host UI culture. Identifier `ConfirmTextProperty`. |
+| CancelText | string | `UiText.Cancel`: literal Chinese `"取消"`, `"Cancel"` otherwise | Cancel button text. The default also resolves through the host UI culture. Identifier `CancelTextProperty`. |
+| IsDropDownOpen | bool | false | Read-only, inherited from `FluentPickerBase`; whether the popup is open. |
+
+### Events
+
+| Event | Signature | Description |
+| --- | --- | --- |
+| DateTimeSelected | `EventHandler` | Raised after `SelectedDateTime` changes: committing with the confirm button, assignment in code and `Clear()` all count; clicking cancel, pressing Esc or clicking outside the popup does not. Also fires when an out-of-range value is folded back inside the bounds (the event is raised on the post-fold assignment chain). |
+
+### Methods
+
+| Method | Signature | Description |
+| --- | --- | --- |
+| Clear | `public void Clear()` | Collapses the popup, nulls the selected value and returns to the placeholder text; does nothing (and raises no event) when nothing was selected. |
+
+### Examples
+
+```xml
+<ui:FluentDateTimePicker Width="240"
+                         MinDate="2026-01-01"
+                         MaxDate="2026-12-31"
+                         MinuteIncrement="15"
+                         ShowSeconds="False" />
+
+<ui:FluentDateTimePicker DateFormat="yyyy-MM-dd HH:mm" PlaceholderText="Arrival time" />
+```
+
+```csharp
+FluentDateTimePicker picker = new FluentDateTimePicker();
+picker.Width = 240;
+picker.MinuteIncrement = 15;
+picker.MinDate = new DateTime(2026, 1, 1);
+picker.MaxDate = new DateTime(2026, 12, 31, 18, 0, 0);
+picker.DateTimeSelected += OnDateTimePicked;
+
+picker.SelectedDateTime = new DateTime(2026, 12, 17, 9, 30, 0);   // Assigning in code raises the event too
+picker.Clear();                                                    // Back to the placeholder text
+
+private void OnDateTimePicked(object sender, EventArgs e)
+{
+    FluentDateTimePicker source = (FluentDateTimePicker)sender;
+    DateTime? picked = source.SelectedDateTime;
+    if (picked.HasValue)
+    {
+        Console.WriteLine(picked.Value.ToString("g"));
+    }
+}
+```
+
+### Notes
+
+- Size is 240×32 without constraints (`PreferredShellWidth` is overridden to 240 and the height takes the base class's `FluentMetrics.ControlHeight`).
+- The popup width follows the content size (`GetDropDownWidth()` returns NaN); it does not match the shell width: the left column is a 280-wide `FluentCalendar`, the right column holds the hour / minute (optional second) lists with each column 56 wide and 236 tall and a 4 column gap; the two buttons at the bottom are 78×30 each, 8 apart from each other and 8 from the content area.
+- The right-hand glyph is `SymbolRegular.CalendarClock24` (16 DIP, `TextFillSecondaryBrush`); text is indented 12 from the left and gives up 28 on the right for the glyph, with an ellipsis when it overflows.
+- As with `FluentTimePicker`: everything inside the popup only stages a value. `SelectedDateTime` is written back when "Confirm" is clicked; clicking cancel, pressing Esc or clicking outside the popup leave the selection untouched. On close the popup part references are dropped (`OnDropDownClosed`) and the next open rebuilds from the latest value.
+- Before opening, the staged values are aligned to the current selection (`DateTime.Now` when nothing is selected) and to the minute step, then converged by `MinDate` / `MaxDate`. Picking a day in the month calendar or changing hour / minute / second inside the popup immediately synchronizes the other columns (an internal `_syncing` flag blocks the feedback loop), and any clamped part is visible right away.
+- Interval convergence happens in two steps: first the "day" moves (an out-of-range date is replaced by the boundary day with the original time-of-day kept, and anything past `DateTime.MaxValue` is pressed onto it), then the overall time-of-day is clamped; a current minute that falls between two `MinuteIncrement` ticks takes the lower bound of the next tick. The hour column is fixed `00`–`23` (24-hour) and the seconds column `00`–`59`, with digits zero-padded to two places in the current culture.
+- Keyboard: `Space` / `Enter` / `F4` open the popup and `Esc` closes it (inherited from the base class); with the popup closed and a value selected, `Delete` or `Backspace` clears it directly.
+- Division of labor with `FluentCalendarWithClock`: that one is an all-in-one panel expanded in the UI (month calendar + dial + hour/minute fields, suited to an editing area), while this one is a single input line suited to compactly collecting a date and time in a form; neither depends on `System.Windows.Controls.DatePicker`.
 
 ## FluentCalendarWithClock
 
@@ -535,7 +612,7 @@ private void OnFlipTimeChanged(object sender, EventArgs e)
 
 ## FluentPickerBase common behavior
 
-For all of `FluentCalendarDatePicker`, `FluentDatePicker` and `FluentTimePicker` the shell and the popup come from the abstract base class `WpfUi.Common.Controls.FluentPickerBase` (deriving from `System.Windows.Controls.Control`, `[ToolboxItem(false)]`).
+For all of `FluentCalendarDatePicker`, `FluentDatePicker`, `FluentTimePicker` and `FluentDateTimePicker` the shell and the popup come from the abstract base class `WpfUi.Common.Controls.FluentPickerBase` (deriving from `System.Windows.Controls.Control`, `[ToolboxItem(false)]`).
 
 ### Public properties
 
@@ -554,7 +631,7 @@ The general properties inherited from `Control` (`Width` / `Height` / `Margin` /
 | `DrawShellFocus` | When the control has keyboard focus (and the popup is closed) a `FluentPainting.DrawFocusVisual` focus rect is added outside the shell; mouse clicks draw nothing. |
 | `DrawText` / `DrawGlyph` | Draws vertically centered text inside a rectangle (truncated with an ellipsis when too wide, optional weight) / draws an embedded icon glyph. |
 | `Palette` / `ShellRect` / `IsPointerOver` | The current palette, the shell bounding box (inset by half a pixel so the 1-pixel stroke lands on a pixel boundary), and whether the pointer hovers. |
-| `PreferredShellWidth` / `PreferredShellHeight` | The preferred size under infinite constraints, defaulting to 200 × `FluentMetrics.ControlHeight` (32); `FluentDatePicker` overrides it to 260 and `FluentTimePicker` to 160. |
+| `PreferredShellWidth` / `PreferredShellHeight` | The preferred size under infinite constraints, defaulting to 200 × `FluentMetrics.ControlHeight` (32); `FluentDatePicker` overrides it to 260, `FluentTimePicker` to 160 and `FluentDateTimePicker` to 240. |
 
 ### Overlay (Popup) behavior
 
@@ -563,7 +640,7 @@ The general properties inherited from `Control` (`Width` / `Height` / `Margin` /
 | Host | `System.Windows.Controls.Primitives.Popup` | `Placement = Bottom`, `VerticalOffset = 4`, `StaysOpen = false`, `AllowsTransparency = true`, `Focusable = false`; clicking anywhere outside the popup closes it. |
 | Surface | One `Border` layer | Background `SolidBackgroundFillQuarternaryBrush` (the opaque token, light `#FFFFFF` / dark `#2C2C2C`; the spelling in the source file really is Quarternary); border `CardElevationBorderBrush`, width `ControlBorderThickness`, corner radius `OverlayCornerRadius` (8 DIP), `SnapsToDevicePixels = true`. A semi-transparent card background would let the page content below show through, so every popup in the library uses this opaque token. |
 | Inner padding | `DropDownPadding`, default `Thickness(4)` | Same 4px inner padding as the blueprint popup. |
-| Width | `Math.Max(ActualWidth, GetDropDownWidth())` | `GetDropDownWidth()` returns the control width by default; `FluentCalendarDatePicker` returns NaN (size to content) and `FluentTimePicker` returns 164. |
+| Width | `Math.Max(ActualWidth, GetDropDownWidth())` | `GetDropDownWidth()` returns the control width by default; `FluentCalendarDatePicker` and `FluentDateTimePicker` return NaN (size to content) and `FluentTimePicker` returns 164. |
 | Horizontal offset | `DropDownHorizontalOffset`, default 0 | `FluentDatePicker` uses it to align with the currently expanded segment. |
 | Opening | Left mouse button pressed and released in place / `Space` / `Enter` / `F4` | Pressing then dragging outside the control before releasing does not count as opening. |
 | Closing | `Escape`, clicking the same segment/shell again, clicking outside the popup | When the popup is already open and the control is clicked again: it collapses in place first, so the Popup's asynchronous close cannot bounce this click back open. |

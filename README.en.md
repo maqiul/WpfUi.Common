@@ -31,14 +31,14 @@ events, compilable examples and usage notes.
 | --- | --- | --- |
 | [Controls · Buttons and Basics](docs/en/controls-buttons.md) | Button / HyperlinkButton / ToggleButton / ToggleSwitch / SplitButton / DropDownButton / ButtonGroup / ProgressButton / Label / Separator / Shield / GotoTop / Anchor / Tag | [中文](docs/controls-buttons.md) |
 | [Controls · Inputs](docs/en/controls-inputs.md) | TextBox / PasswordBox / MaskedTextBox / RichTextBox / NumberBox / SearchBar / AutoSuggestBox / ComboBox / CheckComboBox / PinBox / Slider / RangeSlider / TimeBar / CheckBox / RadioButton | [中文](docs/controls-inputs.md) |
-| [Controls · Date, Time and Color](docs/en/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [中文](docs/controls-datetime.md) |
-| [Controls · Collections and Data](docs/en/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid | [中文](docs/controls-collections.md) |
+| [Controls · Date, Time and Color](docs/en/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / DateTimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [中文](docs/controls-datetime.md) |
+| [Controls · Collections and Data](docs/en/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid / Timeline | [中文](docs/controls-collections.md) |
 | [Controls · Navigation](docs/en/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame | [中文](docs/controls-navigation.md) |
 | [Controls · Layout and Containers](docs/en/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusBar / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [中文](docs/controls-layouts.md) |
-| [Controls · Progress and Feedback](docs/en/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble | [中文](docs/controls-feedback.md) |
+| [Controls · Progress and Feedback](docs/en/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble / EmptyState / Skeleton | [中文](docs/controls-feedback.md) |
 | [Controls · Dialogs and Popups](docs/en/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [中文](docs/controls-dialogs.md) |
 | [Controls · Menus and Ribbon](docs/en/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [中文](docs/controls-menus.md) |
-| [Controls · Widgets and Display](docs/en/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate | [中文](docs/controls-widgets.md) |
+| [Controls · Widgets and Display](docs/en/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate / Sparkline | [中文](docs/controls-widgets.md) |
 | [Window](docs/en/window.md) | FluentWindow, title bar, Mica / Acrylic / Tabbed backdrops and fallback, DWM corner radius and border | [中文](docs/window.md) |
 | [Theming system](docs/en/theming.md) | Theme API, the full design token table, accent color derivation, typography, hooking up custom controls | [中文](docs/theming.md) |
 
@@ -291,6 +291,57 @@ is a transient state of the release flow rather than a code problem. Restoring D
 verified separately after a release goes live.
 
 ## Version notes
+
+### 1.2.0
+
+- A control-expansion round: five controls the WinForms blueprint has no counterpart for but that everyday screens
+  cannot avoid, all with zero third-party dependencies.
+- `FluentDateTimePicker` (the ninth control in the date-time and colour chapter): one field takes date plus time, and the
+  overlay is a month calendar, hour / minute (optionally second) columns and Confirm / Cancel. It belongs to the same
+  family as `FluentTimePicker` — the overlay only stages a draft, and `SelectedDateTime` is written on Confirm.
+  `MinDate` / `MaxDate` move the day first and only then clamp the time of day, `MinuteIncrement` turns the minute
+  column into steps such as 00 / 15 / 30 / 45, the seconds component resets when the second column is off, and the
+  part references are dropped when the overlay closes so the next open rebuilds from current values. `Delete` /
+  `Backspace` clear the value while the overlay is shut. Derived from `FluentPickerBase`; 240×32 unconstrained.
+- `FluentTimeline` / `FluentTimelineItem` / `FluentTimelineState` (the eleventh control in the collections and data
+  chapter): a vertical timeline for approval chains, audit logs and routes. Each item draws its own stretch of the
+  spine down to its bottom edge so consecutive items join seamlessly; the item gap is the bottom padding of the
+  content column, so widening it never tears the line. Four states colour differently (neutral / current with a halo /
+  done green / failed red); plain objects added to `Items` are wrapped into items automatically and bound through
+  `ItemContainerStyle`. When the parent pushes `ColumnGap` / `ShowConnector` down, only items the host did not write
+  itself are overwritten — the test is "the current value still equals the value pushed last time", so toggling the
+  switch a second time still propagates.
+- `FluentSparkline` / `FluentSparklineKind` (the fourteenth control in the widgets and display chapter): a mini trend
+  chart with `Line` / `Area` / `Column` rendering. Put numbers straight into `ItemsSource` or set `ValuePath`; dirty
+  values (non-numeric, null, NaN, ±infinity) are skipped per point instead of tearing the line, `Minimum` / `Maximum`
+  pin the vertical axis so sparklines in one column are comparable, and `AutoTrendColor` picks green or red from the
+  first-to-last delta. Deliberately no axes, legend or tooltips — those contradict the "fits inside a cell" role.
+- `FluentEmptyState` (progress and feedback chapter): glyph or bitmap + title + description + an action area in
+  `Content`; any empty segment collapses its whole row, and a title alone is enough. Centred and out of the tab order
+  by default, and the disabled state drops the block to 45% opacity.
+- `FluentSkeleton` (progress and feedback chapter): skeleton placeholders in three shapes — `Lines` (avatar plus text
+  rows), `Block`, `Circle` — with one sweeping highlight that shares a single peak across rows (the brush uses
+  absolute coordinate mapping). The animation only runs while `Animate`, `IsVisible` and `IsLoaded` all hold, and
+  `Unloaded` stops and resets the clock immediately; when the system has "show animations" off the constructor starts
+  static, leaving grey blocks only.
+- The text table `UiText` gained the `PickDateTime` key (26 → 27): the placeholder of the date-time field and its
+  Confirm / Cancel buttons follow the host UI culture, and the key tables in both manual languages were updated.
+- Designer and demos: all five controls carry `[ToolboxItem(true)]`, `Category("Fluent UI")` and `Description`
+  smart-tags, so the property grid and IntelliSense read like the existing controls. The Gallery has new demos (a
+  timeline with live add / remove and node sizing, skeleton and empty state toggling, four axis-aligned sparklines,
+  and two date-time pickers).
+- Public-type coverage rescanned: **all 268 types exported by reflection are named in both manuals** (259 → 268, the nine
+  new types each documented), the English mirror's structural 1:1 check stays green across all 12 chapter pairs (line,
+  heading, fence and table-row counts) and the 26-file language-line gate passes; after `dotnet pack`, the package audit
+  is green too (7 `lib` directories, 12 Chinese and 13 English manual files, release notes opening with the version).
+- Smoke assertions 185 → **191**, green on all seven target frameworks with zero warnings under `-warnaserror`. The
+  defects found along the way belonged to the smoke harness's own sampling, not to the controls:
+  `RenderTargetBitmap.Render(element)` samples in the **parent's** coordinate space, so a small control centred in the
+  host window falls entirely outside the bitmap (it looks unpainted) — controls sampled in their own coordinates must
+  set `HorizontalAlignment=Left` / `VerticalAlignment=Top` before entering the host, which the `RenderPixels`
+  doc comment now states. Faint placeholder fills (light `SubtleFillTertiary` = `#06000000`) also inevitably count zero
+  ink under the generic "alpha > 8 is ink" threshold, so two sampling helpers were added: `InkCountAtLeast` /
+  `MaxAlpha`. No library painting code changed for this reason.
 
 ### 1.1.0
 

@@ -2,7 +2,7 @@
 
 > Language: English | [简体中文](../controls-feedback.md) <!--lang-->
 
-This document covers the WpfUi.Common controls that communicate status and results to the user: `FluentProgressBar`, `FluentProgressRing`, `FluentStepBar`, `FluentTaskbarProgress`, `FluentInfoBar`, `FluentBadge`, `FluentInfoBadge`, `FluentSnackbar`, `FluentErrorProvider`, `FluentLoadingScreen`, `FluentChatBubble`.
+This document covers the WpfUi.Common controls that communicate status and results to the user: `FluentProgressBar`, `FluentProgressRing`, `FluentStepBar`, `FluentTaskbarProgress`, `FluentInfoBar`, `FluentBadge`, `FluentInfoBadge`, `FluentSnackbar`, `FluentErrorProvider`, `FluentLoadingScreen`, `FluentChatBubble`, `FluentEmptyState`, `FluentSkeleton`.
 
 - All types live in the namespace `WpfUi.Common.Controls`, assembly `WpfUi.Common`. Use a single XAML prefix:
 
@@ -12,7 +12,7 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 
 - All colors go through theme tokens (`DynamicResource`) and switch automatically with the current `ApplicationThemeManager` theme (`Light` / `Dark` / `System`); every control constructor calls `ApplicationThemeManager.EnsureInstalled(this)` to register itself with the theme system, so no extra wiring is needed.
 - Metrics tokens come from `WpfUi.Common.Theming.FluentMetrics`; those relevant here are `ControlCornerRadius` = 4 (info bar shell) and `OverlayCornerRadius` = 8 (snackbars, dialog-like popup surfaces). Note that the **animation durations of the controls in this document do not come from the animation tokens** (`FastAnimationDuration` 90 / `MediumAnimationDuration` 170 / `SlowAnimationDuration` 250 ms are used in code by `FluentToast`, `FluentCoverView`, and similar controls); they are hard-coded in control constants or templates: one full ring rotation is `FluentProgressRing.RotationSeconds` = 1.5 s (template `Duration="0:0:1.5"`), one indeterminate sweep of the progress bar is `FluentProgressBar.IndeterminateSeconds` = 1.2 s.
-- Styles are spread across `Themes/Controls/FluentProgress.xaml` (progress bar, progress ring), `FluentFeedback.xaml` (info bar, badge, info badge, snackbar), and `FluentDialogs.xaml` (loading overlay). `Themes/Controls/FluentNotification.xaml` holds no styles for the controls here; it carries the notification host `FluentToastHost` and the drawer `FluentDrawer` (transient feedback like the snackbar, so their layouts can serve as mutual references). `FluentStepBar` has no style in those dictionaries, and the `FluentChatBubble` style in `FluentMedia.xaml` only sets `SnapsToDevicePixels` — both are `OnRender` custom-drawn controls.
+- Styles are spread across `Themes/Controls/FluentProgress.xaml` (progress bar, progress ring), `FluentFeedback.xaml` (info bar, badge, info badge, snackbar, empty state), and `FluentDialogs.xaml` (loading overlay). `Themes/Controls/FluentNotification.xaml` holds no styles for the controls here; it carries the notification host `FluentToastHost` and the drawer `FluentDrawer` (transient feedback like the snackbar, so their layouts can serve as mutual references). `FluentStepBar` has no style in those dictionaries, and neither does `FluentSkeleton` (both, like `FluentChatBubble`, are `OnRender` custom-drawn controls); the `FluentChatBubble` style in `FluentMedia.xaml` only sets `SnapsToDevicePixels`.
 - Examples omit `using` lines; in C# samples, import `System`, `System.Windows`, `System.Windows.Controls`, `WpfUi.Common.Controls`, `WpfUi.Common.Theming`, and related namespaces.
 
 ## FluentProgressBar
@@ -801,3 +801,120 @@ mine.SizeToContent();
 - Theme changes are handled by subscribing to `ApplicationThemeManager.ThemeChanged` during `Loaded` / `Unloaded` to trigger `InvalidateVisual`; the constructor sets `Focusable = false` (the blueprint's `TabStop = false`).
 - Images prefer the logical size (DPI-aware `ImageSource.Width` / `Height`) and fall back to pixel size only when unavailable; when `Image` is null or its size is 0, the row contributes no height.
 - To left-align a series of messages, place them in a `StackPanel` and control the landing side with `HorizontalAlignment`; the control itself only requests its natural size and never stretches to the available width.
+
+## FluentEmptyState
+
+Empty-state placeholder (the `WinformUi` blueprint has no counterpart; this is a library addition): a graphic plus a title, a description, and a row of actions, used in lists, tables, and search results to replace a blank area when there is no data. The class derives from `System.Windows.Controls.ContentControl` and `Content` is the action row; the style lives in `Themes/Controls/FluentFeedback.xaml`.
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Title | string | `string.Empty` | Title, for example "No tickets yet"; the whole title block collapses when the string is empty. Identifier `TitleProperty`. |
+| Description | string | `string.Empty` | Description body; wraps automatically when too wide, and the row collapses when the string is empty. Identifier `DescriptionProperty`. |
+| Glyph | SymbolRegular | `SymbolRegular.Box24` | Built-in glyph drawn in the graphic slot (an empty box), colored from `TextFillSecondaryBrush`. Identifier `GlyphProperty`. |
+| GlyphSize | double | 48 | Edge length shared by the glyph and the image (DIP): NaN falls back to 48, values below 1 clamp to 1, values above `MaxGlyphSize` (512) clamp to 512. Identifier `GlyphSizeProperty`. |
+| ImageSource | ImageSource | null | A bitmap that takes over from the glyph: when non-null only the image shows (scaled proportionally, with height and maximum width both taking `GlyphSize`) and the glyph is not layered on top. Identifier `ImageSourceProperty`. |
+| TextMaxWidth | double | 320 | Maximum width the title and description may occupy; text beyond it wraps. NaN falls back to 320, clamped between 1 and `MaxTextWidth` (4096). Identifier `TextMaxWidthProperty`. |
+| Content | object | null | The XAML content property (`[ContentProperty("Content")]`), inherited from `ContentControl` with no new identifier: put the action buttons inside; the action row collapses when null. |
+
+Public constants: `MaxGlyphSize` = 512, `MaxTextWidth` = 4096. The default property is `Title` (`[DefaultProperty("Title")]`).
+
+### Examples
+
+```xml
+<ui:FluentEmptyState Title="No tickets yet"
+                    Description="Create one and it will show up here."
+                    Glyph="Box24"
+                    GlyphSize="64">
+    <ui:FluentButton Content="New ticket" Appearance="Primary" />
+</ui:FluentEmptyState>
+
+<ui:FluentEmptyState Title="No matching search results"
+                     Description="Try a different keyword, or widen the date range."
+                     TextMaxWidth="420"
+                     ImageSource="/Assets/empty-search.png" />
+```
+
+```csharp
+FluentEmptyState empty = new FluentEmptyState
+{
+    Title = "No tickets yet",
+    Description = "Create one and it will show up here.",
+    Glyph = SymbolRegular.Add24,
+    GlyphSize = 64
+};
+empty.Content = new FluentButton { Content = "New ticket", Appearance = ControlAppearance.Primary };
+panel.Children.Add(empty);
+
+// Collapse the whole block once the data arrives; to change only the copy, set empty strings so the corresponding rows disappear
+empty.Visibility = Visibility.Collapsed;
+empty.Title = string.Empty;
+```
+
+### Notes
+
+- The default style sets `HorizontalAlignment` / `VerticalAlignment` = `Center`, `Focusable = false`, `IsTabStop = false`, so dropping it into any container centers it — no need to wrap it in another `Grid`.
+- The layout gaps are fixed (DIP): 14 below the graphic block, 6 above the description row, 16 above the action row. An empty segment only collapses its own row; it does not adjust the remaining spacing along with it.
+- Glyph versus image visibility is driven by the single check "is `ImageSource` null". The glyph's "collapsed by default" is written in the keyed style `UiEmptyStateGlyphStyle` rather than as a local value — template triggers outrank style setters, which is what lets the trigger flip it back to visible when there is no image; setting a local value directly would suppress the trigger.
+- The title takes `BodyLargeFontSize` + `SemiBold` + the control `Foreground` (default `TextFillPrimaryBrush`), the description the default `BodyFontSize` + `TextFillSecondaryBrush`; the font sizes and families come from theme tokens, and light / dark switches refresh in place through `DynamicResource`.
+- The disabled state is a template trigger dropping the whole block to 45% opacity, instead of recoloring each text segment.
+- The graphic slot is never hidden even when all three text segments are empty: when you need "the entire empty state gone", change `Visibility`, or swap it for a `FluentSkeleton`.
+
+## FluentSkeleton
+
+Skeleton-screen placeholder (no blueprint counterpart; a library addition): it draws a grey silhouette shaped like the target area with a highlight band sweeping across, holding the layout in place before the data arrives — better than a spinning progress ring at conveying "what will appear here". An `OnRender` custom-drawn control deriving directly from `Control`; the theme dictionaries hold no style for it (colors are resolved through the palette in code).
+
+### Properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Shape | FluentSkeletonShape | `FluentSkeletonShape.Lines` | Placeholder shape: `Lines` = an avatar circle + several rows, `Block` = one solid rounded rectangle, `Circle` = a perfect circle. Affects measure. Identifier `ShapeProperty`. |
+| Lines | int | 3 | Number of rows under the `Lines` shape, clamped between 1 and `MaxLines` (64). Identifier `LinesProperty`. |
+| RowHeight | double | 14 | Thickness of each row (DIP): NaN falls back to 14, clamped between 4 and `MaxLength` (512). Identifier `RowHeightProperty`. |
+| RowGap | double | 10 | Gap between rows, which doubles as the horizontal gap between the avatar and the text column (the horizontal gap falls back to 4 when this is 0): NaN falls back to 10, clamped between 0 and 512. Identifier `RowGapProperty`. |
+| CornerRadius | double | 4 | Corner radius of the rows and the block: NaN falls back to 4, clamped between 0 and 512; while drawing rows it is additionally capped at half the row height. Identifier `CornerRadiusProperty`. |
+| ShowAvatar | bool | true | Whether to draw the left-side avatar circle under the `Lines` shape (turning it off lets the text column span the full width). Identifier `ShowAvatarProperty`. |
+| AvatarSize | double | 40 | Avatar circle diameter: NaN falls back to 40, clamped between 8 and 512; shrunk further to the control's actual height at draw time. Identifier `AvatarSizeProperty`. |
+| Animate | bool | true | Whether to sweep the highlight; when off only a static grey block remains. Constructed as false from the start when the system "show animations" setting (`SystemParameters.ClientAreaAnimation`) is off. Identifier `AnimateProperty`. |
+| ShimmerPhase | double | 0 (read-only) | Current highlight position (0 outside the left edge, 1 outside the right), driven by an internal `DoubleAnimation` for custom drawing to read. Registered with plain `Register` plus a read-only CLR wrapper: a read-only dependency property carries the `IsAnimationProhibited` flag, so `BeginAnimation` would throw "not dynamic" outright. Identifier `ShimmerPhaseProperty`. |
+
+Enum `FluentSkeletonShape`: `Lines` / `Block` / `Circle`. Public constants: `ShimmerSeconds` = 1.6 (one sweep's duration, in seconds), `MaxLines` = 64, `MaxLength` = 512. The default property is `Shape`.
+
+### Examples
+
+```xml
+<!-- A list item that has not arrived yet: avatar + three rows -->
+<ui:FluentSkeleton Width="260" Height="64" Shape="Lines" Lines="3" />
+
+<!-- A card -->
+<ui:FluentSkeleton Margin="12" Height="140" Shape="Block" CornerRadius="8" />
+
+<!-- An avatar slot, static -->
+<ui:FluentSkeleton Width="40" Height="40" Shape="Circle" Animate="False" />
+```
+
+```csharp
+var rows = new FluentSkeleton
+{
+    Shape = FluentSkeletonShape.Lines,
+    Lines = 4,
+    RowHeight = 12,
+    RowGap = 8,
+    ShowAvatar = true,
+    AvatarSize = 36
+};
+panel.Children.Add(rows);
+
+rows.Visibility = Visibility.Collapsed;   // Data arrived: collapse, and the animation stops with it
+```
+
+### Notes
+
+- Suggested sizes when unconstrained: `Lines` takes 240 wide × the rows' natural stacked height (whichever is larger against the avatar diameter), `Block` and `Circle` take 120×120; when the parent supplies finite constraints it draws to the constraint directly, as the control only requests its natural size.
+- The `Lines` rows are vertically centered as a group, and the last row shrinks to 2/3 of the text track width (when there is more than one row), reading like a paragraph left unfinished. `Circle` takes the shorter of width and height as its diameter and centers itself in the control, so a non-square container yields an inscribed circle rather than an ellipse.
+- The placeholder fill takes `SubtleFillTertiaryBrush`, the disabled state `SubtleFillDisabledBrush`. Note that under the light palette `SubtleFillTertiary` is `#06000000` (alpha of only 6), fainter than most dividers in the theme: for pixel-level checks the threshold must be derived from that color's own alpha, since a generic "alpha > 8 counts as ink" will always count 0.
+- The highlight band is tinted with `TextFillSecondary`, with the peak alpha capped at 90, and the brush's `BrushMappingMode.Absolute` makes several placeholders on screen share the same wave crest (it looks like one skeleton being swept, not each blinking on its own); the animation runs with `RepeatBehavior.Forever`, 1.6 s per pass.
+- The animation runs only while all three conditions hold (`Animate` + `IsVisible` + `IsLoaded`); `Unloaded` stops the clock immediately and resets the phase, and `IsVisibleChanged` re-syncs it, so collapsing / expanding alone controls it — no manual start and stop needed.
+- The static constructor overrides the `Focusable` metadata to false, so it never takes a Tab stop; the theme-change subscription lives on `Loaded` / `Unloaded` and is unsubscribed promptly, never accumulating in the background.
+- Division of labour with `FluentLoadingScreen`: the skeleton suits local regions where "the content shape is known and only the data is pending"; for whole-page blocking waits keep using the overlay or a progress ring.

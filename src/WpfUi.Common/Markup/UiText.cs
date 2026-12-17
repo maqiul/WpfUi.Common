@@ -49,7 +49,8 @@ namespace WpfUi.Common.Markup
             { "Selected", new string[] { "已选项", "Selected" } },
             { "On", new string[] { "开", "On" } },
             { "Off", new string[] { "关", "Off" } },
-            { "PickDate", new string[] { "选择日期", "Pick a date" } }
+            { "PickDate", new string[] { "选择日期", "Pick a date" } },
+            { "PickDateTime", new string[] { "选择日期时间", "Pick a date and time" } }
         };
 
         /// <summary>当前是否按简体中文取词。</summary>

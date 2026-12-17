@@ -29,6 +29,7 @@ namespace WpfUi.Common.Gallery
             WireChoiceDemos();
             WireContainerDemos();
             WireMediaDemos();
+            WireSeriesDemos();
             WireThirdBatchDemos();
             _demoReady = true;
 
@@ -84,8 +85,8 @@ namespace WpfUi.Common.Gallery
 
             PackageList.ItemsSource = new[]
             {
-                new { Name = "WpfUi.Common", Version = "1.1.0" },
-                new { Name = "WpfUi.Common.IconFont", Version = "1.1.0" },
+                new { Name = "WpfUi.Common", Version = "1.2.0" },
+                new { Name = "WpfUi.Common.IconFont", Version = "1.2.0" },
                 new { Name = "WpfUi.Common.Themes", Version = "0.9.2" },
                 new { Name = "WpfUi.Common.Tools", Version = "0.3.1" },
                 new { Name = "WpfUi.Common.Tests", Version = "0.1.5" }
@@ -842,6 +843,17 @@ namespace WpfUi.Common.Gallery
             PickHint.Text = "时间选择器：" + ClockPick.SelectedTime.ToString(@"hh\:mm");
         }
 
+        /// <summary>两个日期时间选择器共用一条提示：浮层里点「确定」才走到这里。</summary>
+        private void OnPickedDateTime(object sender, EventArgs e)
+        {
+            PickHint.Text = "日期时间：" + Text(DateTimePick.SelectedDateTime) + "　带秒：" + Text(SecondPick.SelectedDateTime);
+        }
+
+        private static string Text(DateTime? value)
+        {
+            return value == null ? "（已清空）" : value.Value.ToString("yyyy-MM-dd HH:mm:ss");
+        }
+
         private void OnBackToToday(object sender, RoutedEventArgs e)
         {
             StandaloneCalendar.GoToToday();
@@ -1126,6 +1138,196 @@ namespace WpfUi.Common.Gallery
             CarouselDemo.AutoScroll = true;
         }
 
+        /// <summary>时间线 / 骨架屏 / 空状态 / 迷你走势这组数据配角的初始值与事件。</summary>
+        private void WireSeriesDemos()
+        {
+            SlotList.ItemsSource = new[] { "工单 #4217 网关超时", "工单 #4218 报表口径", "工单 #4220 权限申请" };
+            ShowSlot(SlotSkeleton);
+            PushSpark();
+        }
+
+        private readonly Random _series = new Random();
+        private DispatcherTimer _slotTimer;
+
+        /// <summary>骨架 / 空态 / 列表三选一占住同一个位置。</summary>
+        private void ShowSlot(UIElement visible)
+        {
+            SlotSkeleton.Visibility = ReferenceEquals(visible, SlotSkeleton) ? Visibility.Visible : Visibility.Collapsed;
+            SlotEmpty.Visibility = ReferenceEquals(visible, SlotEmpty) ? Visibility.Visible : Visibility.Collapsed;
+            SlotList.Visibility = ReferenceEquals(visible, SlotList) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>延后一小段时间再执行，用来模拟一次网络往返。</summary>
+        private void Delay(TimeSpan span, Action next)
+        {
+            if (_slotTimer != null)
+            {
+                _slotTimer.Stop();
+            }
+
+            var timer = new DispatcherTimer { Interval = span };
+            timer.Tick += delegate
+            {
+                timer.Stop();
+                next();
+            };
+            _slotTimer = timer;
+            timer.Start();
+        }
+
+        private void OnSlotBusy(object sender, RoutedEventArgs e)
+        {
+            ShowSlot(SlotSkeleton);
+            Delay(TimeSpan.FromMilliseconds(1500), delegate
+            {
+                SlotList.ItemsSource = new string[0];
+                ShowSlot(SlotEmpty);
+            });
+        }
+
+        private void OnSlotLoad(object sender, RoutedEventArgs e)
+        {
+            ShowSlot(SlotSkeleton);
+            Delay(TimeSpan.FromMilliseconds(1500), delegate
+            {
+                SlotList.ItemsSource = Orders(_series.Next(2, 5));
+                ShowSlot(SlotList);
+            });
+        }
+
+        private void OnSlotClear(object sender, RoutedEventArgs e)
+        {
+            SlotList.ItemsSource = new string[0];
+            ShowSlot(SlotEmpty);
+        }
+
+        private void OnSlotNew(object sender, RoutedEventArgs e)
+        {
+            SlotList.ItemsSource = Orders(1);
+            ShowSlot(SlotList);
+        }
+
+        /// <summary>造几条工单标题，够填满骨架预留的那几行。</summary>
+        private static string[] Orders(int count)
+        {
+            var rows = new List<string>();
+            for (int i = 0; i < count; i++)
+            {
+                rows.Add("工单 #" + (4231 + i) + " 审批节点卡在人事复核");
+            }
+
+            return rows.ToArray();
+        }
+
+        private void OnEmptyImage(object sender, RoutedEventArgs e)
+        {
+            bool on = EmptyImage.IsChecked == true;
+            ImageEmpty.ImageSource = on ? MakeSlide(Color.FromRgb(255, 122, 122), Color.FromRgb(196, 80, 160)) : null;
+            EmptyHint.Text = on ? "图片进位，字形让开。" : "只写标题时，说明与操作区整块收起。";
+        }
+
+        private int _timelineStep;
+
+        private void OnTimelineAppend(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            _timelineStep++;
+            var item = new FluentTimelineItem
+            {
+                Label = DateTime.Now.ToString("MM-dd HH:mm"),
+                Header = "补充说明 " + _timelineStep,
+                Description = "代码里 new 一条塞进 Items，末尾收尾标记由控件自己挪过来。",
+                State = _timelineStep % 3 == 0 ? FluentTimelineState.Done : FluentTimelineState.Default
+            };
+
+            if (TimelineBigNode.IsChecked == true)
+            {
+                item.NodeSize = 26;
+            }
+
+            ApprovalTimeline.Items.Add(item);
+        }
+
+        private void OnTimelineConnector(object sender, RoutedEventArgs e)
+        {
+            ApprovalTimeline.ShowConnector = TimelineConnector.IsChecked == true;
+        }
+
+        private void OnTimelineNodeSize(object sender, RoutedEventArgs e)
+        {
+            double size = TimelineBigNode.IsChecked == true ? 26 : FluentTimelineItem.DefaultNodeSize;
+            foreach (object item in ApprovalTimeline.Items)
+            {
+                FluentTimelineItem entry = item as FluentTimelineItem;
+                if (entry != null)
+                {
+                    entry.NodeSize = size;
+                }
+            }
+        }
+
+        private void PushSpark()
+        {
+            const int Count = 18;
+            var data = new double[Count];
+            double walk = 46 + _series.NextDouble() * 18;
+            for (int i = 0; i < Count; i++)
+            {
+                walk += (_series.NextDouble() - 0.45) * 14;
+                if (walk < 6)
+                {
+                    walk = 6;
+                }
+
+                if (walk > 94)
+                {
+                    walk = 94;
+                }
+
+                data[i] = Math.Round(walk, 1);
+            }
+
+            SparkLine.ItemsSource = data;
+            SparkArea.ItemsSource = data;
+            SparkTrend.ItemsSource = data;
+            SparkColumn.ItemsSource = data;
+            SparkHint.Text = "首 " + data[0] + "　末 " + data[Count - 1] + "　共 " + Count + " 点";
+        }
+
+        private void OnSparkSeed(object sender, RoutedEventArgs e)
+        {
+            PushSpark();
+        }
+
+        private void OnSparkBounds(object sender, RoutedEventArgs e)
+        {
+            bool fixedScale = SparkFixed.IsChecked == true;
+            double floor = fixedScale ? 0d : double.NaN;
+            double ceil = fixedScale ? 100d : double.NaN;
+            foreach (FluentSparkline sparkline in new[] { SparkLine, SparkArea, SparkTrend, SparkColumn })
+            {
+                sparkline.Minimum = floor;
+                sparkline.Maximum = ceil;
+            }
+
+            SparkHint.Text = fixedScale
+                ? "上下界钉死 0–100：换一批数据也不会自己缩放。"
+                : "放开上下界：每次按本批数据自动取极值。";
+        }
+
+        private void OnSparkDot(object sender, RoutedEventArgs e)
+        {
+            bool on = SparkDot.IsChecked == true;
+            foreach (FluentSparkline sparkline in new[] { SparkLine, SparkArea, SparkTrend, SparkColumn })
+            {
+                sparkline.HighlightLast = on;
+            }
+        }
+
         private static ImageSource MakeSlide(Color from, Color to)
         {
             LinearGradientBrush background = new LinearGradientBrush(from, to, 45.0);
@@ -1287,9 +1489,9 @@ namespace WpfUi.Common.Gallery
         {
             return new List<DemoPackage>
             {
-                new DemoPackage { Name = "WpfUi.Common", Version = "1.1.0", Kind = "控件库", Size = "412 KB" },
-                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.1.0", Kind = "图标字体", Size = "188 KB" },
-                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.1.0", Kind = "主题令牌", Size = "24 KB" },
+                new DemoPackage { Name = "WpfUi.Common", Version = "1.2.0", Kind = "控件库", Size = "412 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Icons", Version = "1.2.0", Kind = "图标字体", Size = "188 KB" },
+                new DemoPackage { Name = "WpfUi.Common.Theming", Version = "1.2.0", Kind = "主题令牌", Size = "24 KB" },
                 new DemoPackage { Name = "WpfUi.Common.Tools", Version = "0.3.1", Kind = "设计器支持", Size = "96 KB" },
                 new DemoPackage { Name = "WpfUi.Common.Smoke", Version = "0.1.5", Kind = "冒烟测试", Size = "61 KB" }
             };

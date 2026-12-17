@@ -438,8 +438,9 @@ In XAML write `{ui:UiText key}`, where `ui` is the namespace `http://schemas.wpf
 | `On` | 开 | On | The `FluentToggleSwitch.OnContent` default | <!--lang-->
 | `Off` | 关 | Off | The `FluentToggleSwitch.OffContent` default | <!--lang-->
 | `PickDate` | 选择日期 | Pick a date | The `FluentCalendarDatePicker.PlaceholderText` default | <!--lang-->
+| `PickDateTime` | 选择日期时间 | Pick a date and time | The `FluentDateTimePicker.PlaceholderText` default | <!--lang-->
 
-The last fourteen keys are named after the blueprint's own English caption (case-insensitive), so a call such as
+The last fifteen keys are named after the blueprint's own English caption (case-insensitive), so a call such as
 `UiText.Get("Yes")` reuses exactly the same wording as the control does.
 
 ### When the language is resolved

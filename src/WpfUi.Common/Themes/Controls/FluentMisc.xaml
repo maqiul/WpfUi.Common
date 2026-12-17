@@ -220,4 +220,156 @@
         </Setter>
     </Style>
 
+    <!--
+      ============================================================
+      FluentTimeline —— 竖向时间线（审批流 / 操作日志 / 轨迹）
+      条目自己画「节点 + 向下的连接线」：连接线在第二行（*），一路铺到条目底边，
+      于是上一条的底正好接住下一条的顶，段与段之间不需要再补线；条目间距是内容列的
+      下内边距，线穿过它继续往下，所以拉开间距也不会把线扯断。
+      最后一条的连接线收起（IsLast 由 FluentTimeline 下发），整体关掉走 ShowConnector。
+      节点是枚胶囊（半径 1000 由 WPF 夹成圆），State 决定取色：中性灰、进行中含一圈
+      强调色光环、完成绿、失败红。
+      ============================================================
+    -->
+    <Style TargetType="{x:Type ui:FluentTimelineItem}">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Padding" Value="0,0,0,16" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentTimelineItem}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0" Width="{TemplateBinding NodeSize}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border x:Name="Node"
+                                    Grid.Row="0"
+                                    Width="{TemplateBinding NodeSize}"
+                                    Height="{TemplateBinding NodeSize}"
+                                    Background="{DynamicResource ControlFillTertiaryBrush}"
+                                    BorderBrush="{DynamicResource AccentFillSecondaryBrush}"
+                                    BorderThickness="0"
+                                    CornerRadius="1000"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top">
+                                <ContentPresenter x:Name="IconHost"
+                                                  Style="{StaticResource UiIconPresenterStyle}"
+                                                  Content="{TemplateBinding Icon}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                            </Border>
+
+                            <Rectangle x:Name="Connector"
+                                       Grid.Row="1"
+                                       Width="2"
+                                       Margin="0,2,0,0"
+                                       Fill="{DynamicResource DividerStrokeDefaultBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Stretch" />
+                        </Grid>
+
+                        <FrameworkElement Grid.Column="1" Width="{TemplateBinding ColumnGap}" />
+
+                        <StackPanel Grid.Column="2" Margin="{TemplateBinding Padding}">
+                            <TextBlock x:Name="LabelText"
+                                       Text="{TemplateBinding Label}"
+                                       FontSize="{DynamicResource CaptionFontSize}"
+                                       Foreground="{DynamicResource TextFillTertiaryBrush}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="HeaderText"
+                                       Text="{TemplateBinding Header}"
+                                       FontSize="{DynamicResource BodyLargeFontSize}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock x:Name="DescriptionText"
+                                       Text="{TemplateBinding Description}"
+                                       Margin="0,2,0,0"
+                                       Foreground="{DynamicResource TextFillSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                            <ContentPresenter x:Name="PART_ContentHost"
+                                              Margin="0,6,0,0"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Top" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Label" Value="">
+                            <Setter TargetName="LabelText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Header" Value="">
+                            <Setter TargetName="HeaderText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Description" Value="">
+                            <Setter TargetName="DescriptionText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsLast" Value="True">
+                            <Setter TargetName="Connector" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="ShowConnector" Value="False">
+                            <Setter TargetName="Connector" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="State" Value="Done">
+                            <Setter TargetName="Node" Property="Background" Value="{DynamicResource SystemFillSuccessBrush}" />
+                        </Trigger>
+                        <Trigger Property="State" Value="Failed">
+                            <Setter TargetName="Node" Property="Background" Value="{DynamicResource SystemFillCriticalBrush}" />
+                        </Trigger>
+                        <Trigger Property="State" Value="Current">
+                            <Setter TargetName="Node" Property="Background" Value="{DynamicResource AccentFillDefaultBrush}" />
+                            <Setter TargetName="Node" Property="BorderThickness" Value="3" />
+                        </Trigger>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type ui:FluentTimeline}">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <StackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ui:FluentTimeline}">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            SnapsToDevicePixels="True">
+                        <ItemsPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

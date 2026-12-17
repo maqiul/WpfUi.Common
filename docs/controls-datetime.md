@@ -2,7 +2,7 @@
 
 > Language: [English](en/controls-datetime.md) | 简体中文 <!--lang-->
 
-本章覆盖 WpfUi.Common 中日期 / 时间 / 颜色相关的八个控件：`FluentCalendar`、`FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker`、`FluentCalendarWithClock`、`FluentColorPicker`、`FluentClock`、`FluentFlipClock`。全部位于命名空间 `WpfUi.Common.Controls`，XAML 前缀统一用 `xmlns:ui="http://schemas.wpfui-common/2026/xaml"`（等价于 `clr-namespace:WpfUi.Common.Controls;assembly=WpfUi.Common`）。
+本章覆盖 WpfUi.Common 中日期 / 时间 / 颜色相关的九个控件：`FluentCalendar`、`FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker`、`FluentDateTimePicker`、`FluentCalendarWithClock`、`FluentColorPicker`、`FluentClock`、`FluentFlipClock`。全部位于命名空间 `WpfUi.Common.Controls`，XAML 前缀统一用 `xmlns:ui="http://schemas.wpfui-common/2026/xaml"`（等价于 `clr-namespace:WpfUi.Common.Controls;assembly=WpfUi.Common`）。
 
 接入只需在 `App.xaml` 合并两本字典（`ControlsDictionary` 里已含 `Themes/Controls/FluentInput.xaml`、`FluentClock.xaml`、`FluentCalendarClock.xaml`、`FluentColor.xaml`）：
 
@@ -19,12 +19,13 @@
 | FluentCalendarDatePicker | FluentCalendarDatePicker | 壳子 + 弹出月历 |
 | FluentDatePicker | FluentDatePicker | 日 / 月 / 年分段 + 弹出候选 |
 | FluentTimePicker | FluentTimePicker | 壳子 + 弹出时 / 分两列 |
+| FluentDateTimePicker | 无对应控件 | 壳子 + 弹出月历配时 / 分（可选秒）列，本库补充 |
 | FluentCalendarWithClock | FluentCalendarWithClock | 月历 + 表盘 + 时分字段一体 |
 | FluentColorPicker | FluentColorPicker | 色块 + 明度条 + Hex 输入 |
 | FluentClock | FluentClock | 模拟表盘（展示控件） |
 | FluentFlipClock | FluentFlipClock | 翻页卡片（展示控件） |
 
-三个点选式控件 `FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker` 都派生自抽象基类 `FluentPickerBase`（继承链 `FluentPickerBase` → `System.Windows.Controls.Control`），壳子绘制、鼠标键盘展开、浮层宿主三件事都在基类，本章末节「FluentPickerBase 公共行为」统一说明，各控件条目只列自己新增的属性与事件。八个控件的取色全部来自主题调色板，`ApplicationThemeManager.Apply(...)` 切换浅 / 深色后立即重绘。
+四个点选式控件 `FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker`、`FluentDateTimePicker` 都派生自抽象基类 `FluentPickerBase`（继承链 `FluentPickerBase` → `System.Windows.Controls.Control`），壳子绘制、鼠标键盘展开、浮层宿主三件事都在基类，本章末节「FluentPickerBase 公共行为」统一说明，各控件条目只列自己新增的属性与事件。九个控件的取色全部来自主题调色板，`ApplicationThemeManager.Apply(...)` 切换浅 / 深色后立即重绘。
 
 ## FluentCalendar
 
@@ -238,6 +239,82 @@ private void OnTimePickerTimeSelected(object sender, EventArgs e)
 - 两列各 80 DIP、列间距 4、列表高 260，浮层宽 164，不跟壳子等宽；小时列 `00`–`23`，分钟列 `00`–`59`，均为 24 小时制。
 - 与蓝本一致：两列只是暂存，点确认才写回 `SelectedTime`，秒固定归零；点取消不改任何值。
 - 显示文本按 `{0:00}:{1:00}` 用当前区域格式化。
+
+## FluentDateTimePicker
+
+日期时间选择器（蓝本 `WinformUi` 无对应控件，属本库补充）：壳子里显示 `2026-12-17 09:30`，点开后浮出「月历 + 时 / 分（可选秒）列」，底部一对确认与取消按钮。派生自 `FluentPickerBase`，与 `FluentTimePicker` 同属「浮层只是暂存、点确认才写回」那一族；壳子由基类的 `OnRender` 自绘，主题字典里没有它的样式。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| SelectedDateTime | DateTime? | null | 选中的日期与时间；null 表示未选，壳子里显示 `PlaceholderText`。写入时按 `MinDate` / `MaxDate` 收敛，变化触发 `DateTimeSelected`。标识符 `SelectedDateTimeProperty`。 |
+| PlaceholderText | string | `UiText.Get("PickDateTime")`：中文 `"选择日期时间"`、其余 `"Pick a date and time"` | 未选值时的占位文字，取 `TextPlaceholderBrush` 色。标识符 `PlaceholderTextProperty`。默认值按宿主 UI 文化取词，时机见 [主题系统](theming.md) 的「取词时机」。 |
+| DateFormat | string | `"g"` | 已选值的显示格式（.NET 标准 / 自定义格式串，`g` 即当前区域的「短日期 + 短时间」），按当前区域渲染；null 时退回 `"g"`。标识符 `DateFormatProperty`。 |
+| MinDate | DateTime? | null | 最早可选的日期时间；null 表示不设下限。改动后把越界的选中值折回界内。标识符 `MinDateProperty`。 |
+| MaxDate | DateTime? | null | 最晚可选的日期时间；null 表示不设上限。与 `MinDate` 写反时按上限收敛。标识符 `MaxDateProperty`。 |
+| ShowSeconds | boolean | false | 浮层是否多给一列秒；关掉时确认写回的秒位固定归零。标识符 `ShowSecondsProperty`。 |
+| MinuteIncrement | int | 1 | 分钟列的步长（如 15 表示只给 `00 / 15 / 30 / 45`），钳制在 1 到 60。标识符 `MinuteIncrementProperty`。 |
+| ConfirmText | string | `UiText.Confirm`：中文 `"确定"`、其余 `"OK"` | 确认按钮文字，在打开浮层时写入按钮内容。默认值按宿主 UI 文化取词。标识符 `ConfirmTextProperty`。 |
+| CancelText | string | `UiText.Cancel`：中文 `"取消"`、其余 `"Cancel"` | 取消按钮文字。默认值同样按宿主 UI 文化取词。标识符 `CancelTextProperty`。 |
+| IsDropDownOpen | boolean | false | 只读，继承自 `FluentPickerBase`；浮层是否展开。 |
+
+### 事件
+
+| 事件 | 签名 | 说明 |
+| --- | --- | --- |
+| DateTimeSelected | `EventHandler` | `SelectedDateTime` 变化后触发：点确认写回、代码赋值、`Clear()` 都算；点取消、按 Esc 或点到浮层外不触发。值越界被折回界内时同样触发（事件在折回后的赋值链上抛）。 |
+
+### 方法
+
+| 方法 | 签名 | 说明 |
+| --- | --- | --- |
+| Clear | `public void Clear()` | 收起浮层并把选中值置空、回到占位文字；本就未选时不动作（不抛事件）。 |
+
+### 示例
+
+```xml
+<ui:FluentDateTimePicker Width="240"
+                         MinDate="2026-01-01"
+                         MaxDate="2026-12-31"
+                         MinuteIncrement="15"
+                         ShowSeconds="False" />
+
+<ui:FluentDateTimePicker DateFormat="yyyy-MM-dd HH:mm" PlaceholderText="到场时间" />
+```
+
+```csharp
+FluentDateTimePicker picker = new FluentDateTimePicker();
+picker.Width = 240;
+picker.MinuteIncrement = 15;
+picker.MinDate = new DateTime(2026, 1, 1);
+picker.MaxDate = new DateTime(2026, 12, 31, 18, 0, 0);
+picker.DateTimeSelected += OnDateTimePicked;
+
+picker.SelectedDateTime = new DateTime(2026, 12, 17, 9, 30, 0);   // 代码赋值也会抛事件
+picker.Clear();                                                    // 回到占位文字
+
+private void OnDateTimePicked(object sender, EventArgs e)
+{
+    FluentDateTimePicker source = (FluentDateTimePicker)sender;
+    DateTime? picked = source.SelectedDateTime;
+    if (picked.HasValue)
+    {
+        Console.WriteLine(picked.Value.ToString("g"));
+    }
+}
+```
+
+### 备注
+
+- 无约束时尺寸 240×32（覆写 `PreferredShellWidth` 为 240，高度取基类的 `FluentMetrics.ControlHeight`）。
+- 浮层宽度按内容尺寸（`GetDropDownWidth()` 返回 NaN），不跟壳子等宽：左列是 280 宽的 `FluentCalendar`，右列是时 / 分（可选秒）列表，单列宽 56、高 236、列间距 4；底部两个按钮各 78×30、彼此间距 8、与内容区隔 8。
+- 右侧字形用 `SymbolRegular.CalendarClock24`（16 DIP，`TextFillSecondaryBrush`），文字左缩 12、右让出 28 给字形，超宽省略。
+- 与 `FluentTimePicker` 一致：浮层里的一切只是暂存。点「确认」才写回 `SelectedDateTime`；点取消、按 Esc、点浮层外都不改动选中值。收起时丢掉浮层部件引用（`OnDropDownClosed`），下次打开按最新值重建。
+- 打开前把暂存值对齐到当前选中值（未选则取 `DateTime.Now`）与分钟步长，并按 `MinDate` / `MaxDate` 收敛。在浮层里点月历或换时 / 分 / 秒，其余列立刻同步（内部 `_syncing` 标志屏蔽回环），被夹过的部分当场可见。
+- 区间收敛分两步：先挪「日」（日期越界时换成边界日、保留原时刻，超出 `DateTime.MaxValue` 时压到其本身），再夹整体时刻；`MinuteIncrement` 落在两格之间的当前分钟取下一格的下界。小时列固定 `00`–`23`（24 小时制），秒列 `00`–`59`，数字按当前区域两位补零。
+- 键盘：`Space` / `Enter` / `F4` 打开浮层、`Esc` 收起（继承基类）；浮层未开且已有选中值时，`Delete` 或 `Backspace` 直接清空。
+- 与 `FluentCalendarWithClock` 的分工：那个是展开在界面上的一体式面板（月历 + 表盘 + 时分字段，适合编辑区），这个是一条输入框，适合表单里紧凑地收一个日期时间；两者都不依赖 `System.Windows.Controls.DatePicker`。
 
 ## FluentCalendarWithClock
 
@@ -535,7 +612,7 @@ private void OnFlipTimeChanged(object sender, EventArgs e)
 
 ## FluentPickerBase 公共行为
 
-`FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker` 三者的壳子与浮层都来自抽象基类 `WpfUi.Common.Controls.FluentPickerBase`（继承 `System.Windows.Controls.Control`，`[ToolboxItem(false)]`）。
+`FluentCalendarDatePicker`、`FluentDatePicker`、`FluentTimePicker`、`FluentDateTimePicker` 四者的壳子与浮层都来自抽象基类 `WpfUi.Common.Controls.FluentPickerBase`（继承 `System.Windows.Controls.Control`，`[ToolboxItem(false)]`）。
 
 ### 公共属性
 
@@ -554,7 +631,7 @@ private void OnFlipTimeChanged(object sender, EventArgs e)
 | `DrawShellFocus` | 键盘聚焦（且浮层未开）时壳子外圈补一层 `FluentPainting.DrawFocusVisual` 焦点框；鼠标点击不画。 |
 | `DrawText` / `DrawGlyph` | 矩形内垂直居中画文字（超宽省略，可选字重）/ 画内嵌图标字形。 |
 | `Palette` / `ShellRect` / `IsPointerOver` | 当前调色板、壳子包围盒（内缩半像素让 1 像素描边压在像素边界上）、指针是否悬停。 |
-| `PreferredShellWidth` / `PreferredShellHeight` | 无限约束下的首选尺寸，默认 200 × `FluentMetrics.ControlHeight`（32）；`FluentDatePicker` 覆写为 260、`FluentTimePicker` 为 160。 |
+| `PreferredShellWidth` / `PreferredShellHeight` | 无限约束下的首选尺寸，默认 200 × `FluentMetrics.ControlHeight`（32）；`FluentDatePicker` 覆写为 260、`FluentTimePicker` 为 160、`FluentDateTimePicker` 为 240。 |
 
 ### 浮层（Popup）行为
 
@@ -563,7 +640,7 @@ private void OnFlipTimeChanged(object sender, EventArgs e)
 | 承载 | `System.Windows.Controls.Primitives.Popup` | `Placement = Bottom`、`VerticalOffset = 4`、`StaysOpen = false`、`AllowsTransparency = true`、`Focusable = false`；点浮层外任意处自动关闭。 |
 | 表面 | 一层 `Border` | 背景 `SolidBackgroundFillQuarternaryBrush`（浅 `#FFFFFF`、深 `#2C2C2C` 的不透明令牌，源文件拼写即为 Quarternary）；描边 `CardElevationBorderBrush`、宽 `ControlBorderThickness`、圆角 `OverlayCornerRadius`（8 DIP）、`SnapsToDevicePixels = true`。半透明卡底会透出下面的页面内容，库内浮层统一改用这枚不透明令牌。 |
 | 内边距 | `DropDownPadding`，默认 `Thickness(4)` | 与蓝本弹层 4px 内边距一致。 |
-| 宽度 | `Math.Max(ActualWidth, GetDropDownWidth())` | `GetDropDownWidth()` 默认返回控件宽；`FluentCalendarDatePicker` 返回 NaN（按内容），`FluentTimePicker` 返回 164。 |
+| 宽度 | `Math.Max(ActualWidth, GetDropDownWidth())` | `GetDropDownWidth()` 默认返回控件宽；`FluentCalendarDatePicker` 与 `FluentDateTimePicker` 返回 NaN（按内容），`FluentTimePicker` 返回 164。 |
 | 水平偏移 | `DropDownHorizontalOffset`，默认 0 | `FluentDatePicker` 用它对齐到当前展开的那一段。 |
 | 打开 | 鼠标左键按下后在原处松手 / `Space` / `Enter` / `F4` | 按住后拖出控件再松手不算点开。 |
 | 关闭 | `Escape`、再次点击同一段/壳子、点浮层外 | 浮层已开时又点控件：先就地收起，避免 Popup 的异步关闭把这次点击又弹回来。 |

@@ -435,8 +435,9 @@ XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-co
 | `On` | 开 | On | `FluentToggleSwitch.OnContent` 的默认值 |
 | `Off` | 关 | Off | `FluentToggleSwitch.OffContent` 的默认值 |
 | `PickDate` | 选择日期 | Pick a date | `FluentCalendarDatePicker.PlaceholderText` 的默认值 |
+| `PickDateTime` | 选择日期时间 | Pick a date and time | `FluentDateTimePicker.PlaceholderText` 的默认值 |
 
-后十四个键的键名就是蓝本的英文原词（大小写不敏感），`UiText.Get("Yes")` 之类的调用也能直接复用同一份措辞。
+后十五个键的键名就是蓝本的英文原词（大小写不敏感），`UiText.Get("Yes")` 之类的调用也能直接复用同一份措辞。
 
 ### 取词时机
 

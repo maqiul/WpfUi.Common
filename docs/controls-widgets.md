@@ -2,7 +2,7 @@
 
 > Language: [English](en/controls-widgets.md) | 简体中文 <!--lang-->
 
-本章覆盖 WpfUi.Common 中的图标体系与十三个展示 / 小组件：图标体系由抽象基类 `IconElement` 与四个呈现器（`FluentIcon`、`SymbolIcon`、`FontIcon`、`ImageIcon`）、`SymbolExtensions` 辅助方法、`IconElementTypeConverter` 类型转换器以及 `WpfUi.Common.Markup` 里的三个标记扩展组成；展示与容器类为 `FluentCodeBlock`、`FluentScrollBar`、`FluentScrollViewer`、`FluentCarousel`（含 `FluentCarouselItem`）、`FluentTransitioningContentControl`、`FluentCoverView`（含 `FluentCoverItem`）、`FluentCoverFlow`、`FluentGifImage`、`FluentCompareSlider`、`FluentPreviewSlider`、`FluentRatingControl`、`FluentThumbRate`；系统托盘为 `FluentNotifyIcon`。全部位于命名空间 `WpfUi.Common.Controls`（标记扩展位于 `WpfUi.Common.Markup`），与蓝本 WinformUi 的同名控件一一对应。
+本章覆盖 WpfUi.Common 中的图标体系与十四个展示 / 小组件：图标体系由抽象基类 `IconElement` 与四个呈现器（`FluentIcon`、`SymbolIcon`、`FontIcon`、`ImageIcon`）、`SymbolExtensions` 辅助方法、`IconElementTypeConverter` 类型转换器以及 `WpfUi.Common.Markup` 里的三个标记扩展组成；展示与容器类为 `FluentCodeBlock`、`FluentScrollBar`、`FluentScrollViewer`、`FluentCarousel`（含 `FluentCarouselItem`）、`FluentTransitioningContentControl`、`FluentCoverView`（含 `FluentCoverItem`）、`FluentCoverFlow`、`FluentGifImage`、`FluentCompareSlider`、`FluentPreviewSlider`、`FluentRatingControl`、`FluentThumbRate`、`FluentSparkline`；系统托盘为 `FluentNotifyIcon`。全部位于命名空间 `WpfUi.Common.Controls`（标记扩展位于 `WpfUi.Common.Markup`）；除 `FluentSparkline` 是蓝本没有、本库补充的控件外，其余与蓝本 WinformUi 的同名控件一一对应。
 
 XAML 示例统一使用库的 XML 命名空间（`Properties/AssemblyInfo.cs` 里以 `XmlnsDefinition` 映射了 `WpfUi.Common.Controls`、`WpfUi.Common.Theming`、`WpfUi.Common.Markup`、`WpfUi.Common.Converters` 四个 CLR 命名空间）：
 
@@ -10,7 +10,7 @@ XAML 示例统一使用库的 XML 命名空间（`Properties/AssemblyInfo.cs` �
 xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 ```
 
-样式接入只需在 `App.xaml` 合并 `Themes/Controls.xaml`（本章控件的隐式样式分布在 `FluentInput.xaml`、`FluentScroll.xaml`、`FluentCarousel.xaml`、`FluentMedia.xaml`、`FluentCover.xaml`、`FluentChoice.xaml`、`FluentClock.xaml`），或直接依赖 `Themes/Generic.xaml` 的自动加载：
+样式接入只需在 `App.xaml` 合并 `Themes/Controls.xaml`（本章控件的隐式样式分布在 `FluentInput.xaml`、`FluentScroll.xaml`、`FluentCarousel.xaml`、`FluentMedia.xaml`、`FluentCover.xaml`、`FluentChoice.xaml`、`FluentClock.xaml`；`FluentSparkline` 与 `FluentCodeBlock` 没有独立样式，纯 `OnRender` 自绘），或直接依赖 `Themes/Generic.xaml` 的自动加载：
 
 ```xml
 <ui:ThemesDictionary Theme="Light" />
@@ -1060,6 +1060,87 @@ rate.Reset();
 - 悬停 / 选中时在该格铺一枚 `SubtleFillSecondaryBrush` 圆角胶囊；父级限宽时热区随之收敛。
 - 键盘：左 / 上切赞，右 / 下切踩，Esc 直接清零；再点同一枚取消，与蓝本一致。
 
+## FluentSparkline
+
+迷你走势图（蓝本 `WinformUi` 无对应控件，属本库补充）：把一串数值画成折线 / 面积 / 柱状，用来塞进表格单元格、卡片角落这类放不下一张完整图表的地方——只表达「这段数据在往哪走」。`OnRender` 自绘控件，直接继承 `Control`，`Themes/Controls/*.xaml` 里没有它的样式（连隐式样式都没有，取色在代码里走调色板）。
+
+### 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Kind | FluentSparklineKind | `FluentSparklineKind.Line` | 画法：`Line` 一条折线（最省地方，读走向）、`Area` 折线下方填到绘图区底边（读量级）、`Column` 逐点一根柱子（读离散对比）。标识符 `KindProperty`。 |
+| ItemsSource | IEnumerable | null | 数值序列：集合里直接放数字（`double` / `int` / `decimal` …）即可，放对象时配 `ValuePath` 指到数值属性。集合实现 `INotifyCollectionChanged` 时增删自动重绘。标识符 `ItemsSourceProperty`。 |
+| ValuePath | string | `string.Empty` | 从每个数据项取数值的属性路径，支持点号分段；为空表示数据项本身就是数字。标识符 `ValuePathProperty`。 |
+| Minimum | double | NaN | 纵轴下界：保持 NaN 按数据自动取值；±无穷一律当作未设置（收回 NaN），有限值原样保留。同一列里几行要比高低时钉死它。标识符 `MinimumProperty`。 |
+| Maximum | double | NaN | 纵轴上界，语义与钳制同 `Minimum`。标识符 `MaximumProperty`。 |
+| StrokeBrush | Brush | null | 折线颜色与柱子填充色；为空时用走势色（见备注）。标识符 `StrokeBrushProperty`。 |
+| FillBrush | Brush | null | 面积画法的填充；为空时由线色淡出一层（alpha 46）。标识符 `FillBrushProperty`。 |
+| AutoTrendColor | boolean | false | 按首末之差自动上色：涨 → `SystemFillSuccessBrush`、跌 → `SystemFillCriticalBrush`、平 → `AccentFillDefaultBrush`；只在 `StrokeBrush` 为空时参与取色。标识符 `AutoTrendColorProperty`。 |
+| StrokeThickness | double | 2 | 线宽（DIP）：NaN 退回 2，钳制在 0.5 到 `MaxStrokeThickness`（24）。`Column` 画法下不画线，只影响末点标记大小与绘图区内缩。标识符 `StrokeThicknessProperty`。 |
+| ColumnGap | double | 2 | `Column` 画法下柱与柱的间距：NaN 退回 2，钳制在 0 到 64。标识符 `ColumnGapProperty`。 |
+| CornerRadius | double | 1.5 | 柱子的圆角半径：NaN 退回 1.5，钳制在 0 到 16，绘制时再压到不超过柱宽的一半。标识符 `CornerRadiusProperty`。 |
+| HighlightLast | boolean | true | 是否在末点画一个强调圆点（半径 = 线宽 × 1.6）指向「现在」；开启时额外按标记半径留内缩。`Column` 画法不画末点标记。标识符 `HighlightLastProperty`。 |
+
+公开常量：`MaxPointCount` = 4096（一次绘制的点数上限，超出只取前面的点）、`MaxStrokeThickness` = 24。枚举 `FluentSparklineKind`：`Line` / `Area` / `Column`。默认属性为 `ItemsSource`（`[DefaultProperty("ItemsSource")]`）。
+
+### 示例
+
+```xml
+<!-- 对象序列：只取 Metrics 里每项的 Cpu 字段 -->
+<ui:FluentSparkline Width="140"
+                    Height="36"
+                    ItemsSource="{Binding Metrics}"
+                    ValuePath="Cpu"
+                    Kind="Column"
+                    ColumnGap="1" />
+
+<!-- 同一列三行横向比较：把纵轴钉死在 0..100，配色按涨跌自动 -->
+<ui:FluentSparkline ItemsSource="{Binding Load}"
+                    Kind="Area"
+                    Minimum="0"
+                    Maximum="100"
+                    AutoTrendColor="True" />
+
+<!-- 纯折线、自定义颜色与线宽 -->
+<ui:FluentSparkline Width="180" Height="40"
+                    ItemsSource="{Binding Temperature}"
+                    StrokeBrush="{DynamicResource SystemFillCautionBrush}"
+                    StrokeThickness="1.5"
+                    HighlightLast="False" />
+```
+
+```csharp
+// 直接放数字
+var spark = new FluentSparkline
+{
+    Kind = FluentSparklineKind.Area,
+    ItemsSource = new double[] { 12, 18, 9, 24, 31, 22, 28 },
+    Width = 160,
+    Height = 40
+};
+panel.Children.Add(spark);
+
+// 放对象：指到数值属性
+spark.ItemsSource = readings;          // 元素是 Reading { Value }
+spark.ValuePath = "Value";
+
+// 集合变动自动重画（ObservableCollection 等实现 INotifyCollectionChanged 的源）
+var live = new ObservableCollection<int> { 3, 5, 4, 8 };
+spark.ItemsSource = live;
+spark.AutoTrendColor = true;
+live.Add(11);                          // 立刻多一个点，并按首末差重色
+```
+
+### 备注
+
+- 取数容错：逐项先按 CLR 属性反射、失败再走 `TypeDescriptor`（与本章列表族同一套 `FluentListBinding` 读值入口），转不成数值、`null`、NaN / ±无穷的项一律跳过，剩下的点照常连线，不会把折线扯断也没有断点标记。
+- 纵轴定界：显式 `Minimum` / `Maximum` 优先，其余取数据实际范围。上下界重合时（全平的一组数，或宿主把上下界写反）以中线为轴撑开一格，中线为 0 则按 ±1，避免除法塌成零——所以常量序列也能画出水平线。
+- `Column` 画法按 0 线起画：0 落在纵轴区间内时正数向上、负数向下；区间整体在 0 以上（以下）时基线退化为绘图区底边（顶边）。柱宽 = `(可用宽 - 间隙总和) / 点数`，下限 1 DIP，超出可用宽时负间隙收 0。
+- 绘图区按「半线宽 + 末点标记半径」四边内缩，折线用圆头端点与圆角连接的冻结 `Pen`，线与面积几何都 `Freeze` 后交给绘制层；单个数据点落在绘图区水平中心。
+- 无约束时建议尺寸 160×40；父级给有限约束时完全按约束绘制，因此放进单元格模板只需给 `Width` / `Height`。静态构造把 `Focusable` 元数据覆写为 false，不参与 Tab 序。
+- 主题切换通过 `Loaded` / `Unloaded` 订阅 `ApplicationThemeManager.ThemeChanged` 触发重绘；`StrokeBrush` / `FillBrush` 留空时取色始终来自当前调色板令牌。注意禁用态只是触发一次重绘，绘制本身不按 `IsEnabled` 换色——需要变淡请自行设 `Opacity` 或包一层禁用样式。
+- 本库刻意不做坐标轴、网格线、图例与提示气泡：这些会引入字体测量与命中测试的一大套状态，和「塞进单元格」的定位冲突。需要完整图表请另用图表库，本控件只负责表达走向。
+
 ---
 
 # 三、系统托盘
@@ -1235,6 +1316,7 @@ tray.Register();
 | FluentGifImage | FluentGifImage | `ImageAnimator` 换成 `DispatcherTimer` + `BitmapDecoder` 取帧，新增 `FrameCount` / `FrameChanged`。 |
 | FluentCompareSlider / FluentPreviewSlider | 同名控件 | `PictureBoxSizeMode` 换成 `Stretch`；浮窗 `FluentPopupForm` 换成 `Popup`。 |
 | FluentRatingControl / FluentThumbRate | 同名控件 | 全 `OnRender` 自绘；WPF 侧补齐键盘操作（蓝本只有鼠标）。 |
+| FluentSparkline | 无对应控件 | 蓝本没有迷你走势图，本库补充：`Line` / `Area` / `Column` 三种画法、`ValuePath` 取数、`Minimum` / `Maximum` 钉轴做横向比较；刻意不含坐标轴、图例与提示气泡。 |
 | FluentNotifyIcon + Interop.ShellNotifyIcon | FluentNotifyIcon（包 WinForms `NotifyIcon`） | 不引 WinForms / System.Drawing，直接走 `Shell_NotifyIconW` + 自造 HICON + `HwndSource` 消息窗口。 |
 
 # 五、本章未能核实的 API

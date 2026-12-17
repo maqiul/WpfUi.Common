@@ -2,7 +2,7 @@
 
 > Language: English | [简体中文](../controls-collections.md) <!--lang-->
 
-This chapter covers the ten controls in the `WpfUi.Common.Controls` namespace responsible for lists, trees, tables, transfer, pagination and property editing: `FluentListBox`, `FluentCheckedListBox`, `FluentListView`, `FluentTreeView`, `FluentDataGrid`, `FluentGridView`, `FluentTreeGrid`, `FluentTransfer`, `FluentPagination`, `FluentPropertyGrid`, plus their companion model types (`FluentTreeNode`, `FluentGridViewItem`, `FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`, `FluentPropertyGridRow`). Every control calls `ApplicationThemeManager.EnsureInstalled(this)` in its constructor, takes its appearance from theme tokens, and re-skins automatically on a theme switch. The styles are spread over `Themes/Controls/FluentList.xaml` (the list family and the tree), `FluentData.xaml` (tile grid, tree grid, data grid) and `FluentProperty.xaml` (property grid), aggregated by `Themes/Controls.xaml` and loaded by `Themes/Generic.xaml`. `FluentTransfer` neither custom-draws nor carries its own style; it is composed in code out of this library's `FluentListBox` and `FluentButton`.
+This chapter covers the eleven controls in the `WpfUi.Common.Controls` namespace responsible for lists, trees, tables, transfer, pagination, property editing and timelines: `FluentListBox`, `FluentCheckedListBox`, `FluentListView`, `FluentTreeView`, `FluentDataGrid`, `FluentGridView`, `FluentTreeGrid`, `FluentTransfer`, `FluentPagination`, `FluentPropertyGrid`, `FluentTimeline`, plus their companion model types (`FluentTreeNode`, `FluentGridViewItem`, `FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`, `FluentPropertyGridRow`, `FluentTimelineItem` / `FluentTimelineState`). Every control calls `ApplicationThemeManager.EnsureInstalled(this)` in its constructor, takes its appearance from theme tokens, and re-skins automatically on a theme switch. The styles are spread over `Themes/Controls/FluentList.xaml` (the list family and the tree), `FluentData.xaml` (tile grid, tree grid, data grid), `FluentProperty.xaml` (property grid) and `FluentMisc.xaml` (the timeline and its item), aggregated by `Themes/Controls.xaml` and loaded by `Themes/Generic.xaml`. `FluentTransfer` neither custom-draws nor carries its own style; it is composed in code out of this library's `FluentListBox` and `FluentButton`.
 
 All XAML uses:
 
@@ -898,3 +898,108 @@ The row model generated inside the control (`sealed`, implements `INotifyPropert
 - Filtering comes entirely from reflection metadata: properties marked `BrowsableAttribute(false)` (`IsBrowsable`) never enter the row table, `CategoryAttribute` decides grouping, `DisplayNameAttribute` / `DescriptionAttribute` decide the display name and the description pane text, and `ReadOnlyAttribute` disables editing on the row and grays it out.
 - Disabling the control as a whole drops the shell opacity to 0.5 in the template.
 - Value text and editor are mutually exclusive: while `IsEditing` is true the value text is hidden and `PART_EditorHost` is shown, and the editor is attached into that host by code.
+
+## FluentTimeline
+
+A vertical timeline (the blueprint `WinformUi` has no counterpart; this control is an addition of this library): approval flows, operation logs, shipment tracking — any "set of events arranged in time order". Derived from `System.Windows.Controls.ItemsControl`, with the item container being `FluentTimelineItem` from the same file (itself derived from `ContentControl`); both styles live in `Themes/Controls/FluentMisc.xaml`, a different dictionary from this chapter's list family.
+
+### FluentTimeline properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| ColumnGap | double | 12 (`FluentTimelineItem.DefaultColumnGap`) | Horizontal gap between the node column and the content column of every item, pushed down to each item that does not set its own gap; NaN and negative values collapse to 0, values above `FluentTimelineItem.MaxColumnGap` (512) clamp to 512. Identifier `ColumnGapProperty`. |
+| ShowConnector | boolean | true | Whether the vertical connector line is drawn; turning it off leaves each row with only its own node, and the same-named property is likewise pushed to each item. Identifier `ShowConnectorProperty`. |
+
+The `ItemsControl` members inherited from the base class — `Items` / `ItemsSource` / `ItemContainerStyle` / `DisplayMemberPath` / `ItemTemplate` — work as usual. Container rule: `IsItemItsOwnContainerOverride` accepts `FluentTimelineItem` — items written directly into `Items` are used as-is, while a plain object gets wrapped into one item with the object itself placed in `Content` (in that case `Content` is not pointed back at the item, avoiding infinite logical-tree nesting). After `OnItemsChanged` the last-item marker is re-sent.
+
+### FluentTimelineItem properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| Header | string | `string.Empty` | The item's main title (e.g. "Department manager approved"), rendered with `BodyLargeFontSize` + `SemiBold`; the row collapses when the string is empty. Identifier `HeaderProperty`. |
+| Label | string | `string.Empty` | A short moment or stage label drawn in small type above the title (`CaptionFontSize` + `TextFillTertiaryBrush`); the row collapses when the string is empty. Identifier `LabelProperty`. |
+| Description | string | `string.Empty` | The description body, word-wrapped automatically, `TextFillSecondaryBrush`; the row collapses when the string is empty. Identifier `DescriptionProperty`. |
+| Icon | object | null | The icon inside the node (a `SymbolIcon` or any visual element), carried by the library's shared icon host style; when empty the node is just a dot. Identifier `IconProperty`. |
+| State | FluentTimelineState | `FluentTimelineState.Default` | The node state, which decides the colors taken; see the table below. Identifier `StateProperty` (`AffectsRender`). |
+| IsLast | boolean | false | Whether this is the last item: when true the vertical line no longer continues downward. Maintained by `FluentTimeline`, normally no need to set it by hand. Identifier `IsLastProperty`. |
+| ShowConnector | boolean | true | Whether a connector line is drawn below this item; the parent's switch of the same name overrides it. Identifier `ShowConnectorProperty`. |
+| ColumnGap | double | 12 | The gap between the node column and the content column of this item, clamped to 0–512; takes effect when the parent has not overridden it. Identifier `ColumnGapProperty`. |
+| NodeSize | double | 14 (`DefaultNodeSize`) | Diameter of the node dot (DIP), clamped to 6–`MaxNodeSize` (64); NaN falls back to the default. Identifier `NodeSizeProperty`. |
+| Content | object | null | The XAML content property (`[ContentProperty("Content")]`): holds custom content such as attachments or approvers, drawn below the description (6 at the top edge); the row collapses when null. |
+| Padding | Thickness | `0,0,0,16` | Inherited from `Control`: the item spacing acts only on the content column, and the connector line still passes through that gap, so widening the spacing never tears the line. |
+
+Public constants (`FluentTimelineItem`): `DefaultNodeSize` = 14, `MaxNodeSize` = 64, `DefaultColumnGap` = 12, `MaxColumnGap` = 512.
+
+Enum `FluentTimelineState`:
+
+| Member | Meaning | Node colors |
+| --- | --- | --- |
+| Default | Neutral event | Grey dot `ControlFillTertiaryBrush` |
+| Current | Step in progress | `AccentFillDefaultBrush` + a 3 DIP `AccentFillSecondaryBrush` halo |
+| Done | Completed | Green dot `SystemFillSuccessBrush` |
+| Failed | Failed / rejected | Red dot `SystemFillCriticalBrush` |
+
+### Examples
+
+```xml
+<ui:FluentTimeline ColumnGap="14">
+    <ui:FluentTimelineItem Label="2026-12-15 09:12"
+                           Header="Request submitted"
+                           Description="Zhang San submitted the Leave Request form"
+                           State="Done" />
+    <ui:FluentTimelineItem Label="2026-12-16 14:40"
+                           Header="Department manager approved"
+                           State="Done" />
+    <ui:FluentTimelineItem Label="2026-12-17 09:30"
+                           Header="HR review in progress"
+                           State="Current">
+        <ui:FluentButton Content="Expedite" Appearance="Secondary" />
+    </ui:FluentTimelineItem>
+    <ui:FluentTimelineItem Header="Archive" Description="Waiting for the previous step" />
+</ui:FluentTimeline>
+
+<!-- Data-driven: plain objects go into Items, fields bind through ItemContainerStyle -->
+<ui:FluentTimeline ItemsSource="{Binding Trace}" ShowConnector="True">
+    <ui:FluentTimeline.ItemContainerStyle>
+        <Style TargetType="{x:Type ui:FluentTimelineItem}">
+            <Setter Property="Label" Value="{Binding OccurredAt, StringFormat=HH:mm}" />
+            <Setter Property="Header" Value="{Binding NodeName}" />
+            <Setter Property="Description" Value="{Binding Comment}" />
+            <Setter Property="State" Value="{Binding State}" />
+        </Style>
+    </ui:FluentTimeline.ItemContainerStyle>
+</ui:FluentTimeline>
+```
+
+```csharp
+var timeline = new FluentTimeline { ColumnGap = 14 };
+timeline.Items.Add(new FluentTimelineItem
+{
+    Label = "2026-12-15 09:12",
+    Header = "Request submitted",
+    Description = "Zhang San submitted the Leave Request form",
+    State = FluentTimelineState.Done
+});
+timeline.Items.Add(new FluentTimelineItem
+{
+    Header = "HR review in progress",
+    State = FluentTimelineState.Current,
+    Icon = new SymbolIcon { Symbol = SymbolRegular.Clock24 },
+    Content = new FluentButton { Content = "Expedite" }
+});
+
+// The control maintains the last-item marker itself: append a new item at runtime and the previous item's vertical line reconnects automatically
+timeline.Items.Add(new FluentTimelineItem { Header = "Archive" });
+panel.Children.Add(timeline);
+```
+
+### Notes
+
+- The item template is a three-column `Grid`: the node column (width = `NodeSize`), a spacer column (a placeholder element with width = `ColumnGap`) and the content column (`*`). The node column is further split into two rows: the first row holds the node capsule, the second the connector line (2 DIP wide, 2 at the top edge so it separates slightly from the node, `DividerStrokeDefaultBrush`, vertically stretched).
+- The connector line runs to the item's bottom edge, so the segments of adjacent items meet head-to-tail with no gap in between; the segment collapses when `IsLast` or `ShowConnector = false`.
+- The parent push only overrides items "the host did not set by hand": the test is that the property has no local value, or its current value exactly equals the value pushed in the previous round (accounted by the internal fields `PushedGap` / `PushedConnector`, not part of the public API). So a `ColumnGap` / `ShowConnector` explicitly written on the item is kept, while a second change of the parent's switch still propagates.
+- The node is a capsule with `CornerRadius="1000"` (which WPF clamps into a perfect circle), and `Icon` is carried by the library's shared icon host style, so a `SymbolIcon`, an image or any visual element all work.
+- Colors and font sizes all come from theme tokens (`DynamicResource`): the body text defaults to `BodyFontSize` + `TextFillPrimaryBrush`, the title uses `BodyLargeFontSize`, the moment label uses `CaptionFontSize`; switching light / dark themes takes effect immediately.
+- Items have `Focusable = false` and `HorizontalContentAlignment = Left`, `FluentTimeline` itself does not take focus either, the `ItemsPanel` is a vertical `StackPanel` and the whole block expands to its natural content height — with many items in a limited area, wrap it in a `FluentScrollViewer` yourself.
+- Disabling a single item drops the whole block to 45% opacity (a template trigger), and the connector line fades along with it.
+- Division of labour with `FluentStepBar`: the step bar stresses "how many steps in total, which step are we on", with a fixed sequence and usually no timestamps; the timeline stresses "when each step happened, who did it and what the outcome was", with irregular counts and intervals.
