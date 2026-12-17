@@ -304,7 +304,7 @@ Demo46 的线上还原验证在包发布后单独做。
   默认居中、不占 Tab 焦点，禁用整块降到 45% 不透明度。
 - `FluentSkeleton`（进度与反馈篇）：骨架屏占位，`Lines`（头像 + 若干行）/ `Block` / `Circle` 三形状，一道横扫高光共享同一波峰
   （画刷走绝对坐标映射）。动画只在「`Animate` + `IsVisible` + `IsLoaded`」齐备时运行，`Unloaded` 立即停表复位；
-  系统关掉「显示动画」时构造即静止，只剩灰块。
+  系统关掉「显示动画」时构造即静止，只剩灰块（CI runner 正是这种会话，所以冒烟里那条要自己按下 `Animate` 才测得到三门控）。
 - 取词表 `UiText` 新增 `PickDateTime`（26 → 27 键），日期时间框的占位文字与确认 / 取消按钮都随宿主 UI 文化取词；
   手册的键表同步补齐中英两份。
 - 设计器与演示：五个控件都带 `[ToolboxItem(true)]` + `Category("Fluent UI")` + `Description` 智能标记，属性面板与 IntelliSense 观感同既有控件一致；

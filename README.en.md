@@ -323,7 +323,8 @@ verified separately after a release goes live.
   rows), `Block`, `Circle` — with one sweeping highlight that shares a single peak across rows (the brush uses
   absolute coordinate mapping). The animation only runs while `Animate`, `IsVisible` and `IsLoaded` all hold, and
   `Unloaded` stops and resets the clock immediately; when the system has "show animations" off the constructor starts
-  static, leaving grey blocks only.
+  static, leaving grey blocks only (a CI runner session is exactly that, so the smoke check sets `Animate` itself to
+  exercise the three gates).
 - The text table `UiText` gained the `PickDateTime` key (26 → 27): the placeholder of the date-time field and its
   Confirm / Cancel buttons follow the host UI culture, and the key tables in both manual languages were updated.
 - Designer and demos: all five controls carry `[ToolboxItem(true)]`, `Category("Fluent UI")` and `Description`

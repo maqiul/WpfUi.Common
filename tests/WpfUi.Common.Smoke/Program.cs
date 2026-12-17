@@ -5916,6 +5916,9 @@ namespace WpfUi.Common.Smoke
                 {
                     Width = 220,
                     Height = 64,
+                    // 系统关掉「窗口内动画」时出厂就是静态的（CI runner 正是这种会话），
+                    // 这条要测的是「开关 + 在树 + 可见」三门控，所以自己把开关按下
+                    Animate = true,
                     HorizontalAlignment = HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Top
                 };
@@ -5925,6 +5928,8 @@ namespace WpfUi.Common.Smoke
                 AreEqual(true, (bool)PrivateField(skeleton, "_animating"), "在树又可见时跑高光");
                 PumpDispatcher(240);
                 True(skeleton.ShimmerPhase > 0d, "高光相位确实在推进");
+                AreEqual(SystemParameters.ClientAreaAnimation, new FluentSkeleton().Animate,
+                    "新建实例的动画开关跟随系统的窗口内动画设置");
 
                 skeleton.Animate = false;
                 AreEqual(false, (bool)PrivateField(skeleton, "_animating"), "关掉开关高光立刻停");
