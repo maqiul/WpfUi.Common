@@ -155,7 +155,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wpfui-common-nupkg
-          path: src/WpfUi.Common/bin/Release/*.nupkg
+          # 符号包是 .snupkg，`*.nupkg` 这条通配并不含它（1.2.0 首跑就栽在只带上了主包）
+          path: |
+            src/WpfUi.Common/bin/Release/*.nupkg
+            src/WpfUi.Common/bin/Release/*.snupkg
           if-no-files-found: error
 
   publish:
@@ -191,8 +194,14 @@ jobs:
           set -o pipefail
           nupkg=$(ls pkg/*.nupkg | grep -v '\.snupkg$' | head -n 1)
           echo "pushing $nupkg"
-          dotnet nuget push "$nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json
+          log=$(mktemp)
+          if dotnet nuget push "$nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+               --source https://api.nuget.org/v3/index.json 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          # 重跑作业（或本地已推过）时同版本会拿 409，那是「包已在架上」而不是失败
+          grep -qiE 'already exists|409' "$log" || exit 1
+          echo "::notice::主包已存在，跳过重推"
 
       # 主包推送不会自动带上同目录的符号包（1.1.0 实测），必须单独推一次。
       - name: 推送符号包
@@ -201,6 +210,11 @@ jobs:
           set -o pipefail
           snupkg=$(ls pkg/*.snupkg | head -n 1)
           echo "pushing $snupkg"
-          dotnet nuget push "$snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json
+          log=$(mktemp)
+          if dotnet nuget push "$snupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+               --source https://api.nuget.org/v3/index.json 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          grep -qiE 'already exists|409' "$log" || exit 1
+          echo "::notice::符号包已存在，跳过重推"
 
