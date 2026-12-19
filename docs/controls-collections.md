@@ -364,13 +364,14 @@ private void OnNodeExpandedChanged(object sender, FluentTreeNodeEventArgs e)
 | Icon | IconElement | null | 节点图标。`IconElement` 带 `IconElementTypeConverter`，XAML 里可直接写图标名字符串；C# 侧有 `SymbolRegular` / `SymbolFilled` 到 `IconElement` 的隐式转换。 |
 | Tag | object | null | 随节点携带的业务数据。 |
 | IsExpanded | bool | `false` | 展开状态；`FluentTreeViewItemStyle` 里以 `IsExpanded` 双向绑定与容器同步，改值即刷新界面并触发 `NodeExpandedChanged`。 |
-| Nodes | ObservableCollection&lt;FluentTreeNode&gt; | 构造时创建的空集合 | 子节点；保留 setter 以便 XAML 里用隐式集合语法写树。集合变化由 `ObservableCollection` 自动反映。 |
+| Nodes | ObservableCollection&lt;FluentTreeNode&gt; | 构造时创建的空集合 | 子节点；保留 setter 以便 XAML 里用隐式集合语法写树。集合变化由 `ObservableCollection` 自动反映。构造时创建的是带**成环守卫**的子类：把节点装进它自己或它的后代里会抛 `ArgumentException`（蓝本同名守卫），避免层级遍历死循环；用 setter 换成外部普通集合就没有这层防护。 |
 
 构造函数只有一个无参版本 `FluentTreeNode()`（蓝本的 `FluentTreeNode(string, params FluentTreeNode[])` 重载未提供，请用对象初始化器 + `Nodes.Add`）。
 
 ### 备注
 
 - 嵌套层级靠样式自引用生效：`FluentTreeViewItemStyle` 内部又设了一次 `ItemContainerStyle`，因此第二层以下同样是 Fluent 行。
+- 悬停浅底只点亮光标所在那一行：模板里那条触发器写的是 `SourceName="Row"`（判定挂在标题行 Border 上）。条目模板内嵌了 `ItemsPresenter`，若把 `IsMouseOver` 挂在 `TreeViewItem` 自身，悬停子节点会把整条祖先链一起起底（WPF 的 `IsMouseOver` 对鼠标元素的所有祖先都为真）。
 - 无子节点的分支由模板触发器把箭头收起（`HasItems` 为 False），点箭头只展开不选中，点其余区域选中行。
 - 绑定自有数据类时用 `HierarchicalDataTemplate`，并把 `ItemsSource` 指向子集合属性；此时 `NodeExpandedChanged` 的参数 `Node` 为 null。
 - 按字段取文本（`DisplayMemberPath`）要先把手上的模板置空：`tree.ItemTemplate = null; tree.DisplayMemberPath = "Name";`。构造时预置了匹配 `FluentTreeNode` 的层级模板，而原生 `ItemsControl` 认定 `DisplayMemberPath` 与 `ItemTemplate` / `ItemTemplateSelector` 互斥，直接设路径会抛异常（原生 `ListBox` 同款语义，不是本库的限制）。
@@ -535,7 +536,7 @@ grid.IconSelector = new Func<object, SymbolRegular>(delegate (object item)
 | Columns | ObservableCollection&lt;FluentTreeGridColumn&gt; | 空集合 | 列定义（对应蓝本 `Columns`）；集合增删与列的 `Title` / `TextAlign` 变化触发 `Rebuild()`，仅 `Width` 变化时只原位同步列宽。 |
 | RootNodes | ObservableCollection&lt;FluentTreeGridNode&gt; | 空集合 | 根节点集合（对应蓝本 `RootNodes`）；增删会自动挂/摘钩子并重建可见行。 |
 | VisibleRows | ReadOnlyCollection&lt;FluentTreeGridRow&gt; | 只读快照视图 | 当前扁平化出的可见行（对应蓝本 `_visibleRows`），每次读取新建包装。 |
-| SelectedNode | FluentTreeGridNode | null（无选中行时） | 选中节点；赋值会在可见行里按引用查找，命中则 `SelectedItem` 定位并 `ScrollIntoView`，未命中静默忽略。`Browsable(false)`。 |
+| SelectedNode | FluentTreeGridNode | null（无选中行时） | 选中节点；赋值会在可见行里按引用查找，命中则 `SelectedItem` 定位并 `ScrollIntoView`，未命中静默忽略。**父级折叠把它藏起来时仍返回原节点**（折叠不等于移除，蓝本同款），重新展开后选中行自动跟上；节点被摘出树才落回 null。`Browsable(false)`。 |
 | ItemHeight | double | `30.0` | 单行高度（蓝本是常量 30，这里做成可调 DP）。 |
 | CornerRadius | CornerRadius | `4`（`AddOwner`） | 外壳圆角。 |
 | ItemsSource | IEnumerable | 内部占用 | 构造时指向扁平行集合 `_rows`，蓝本无对应物，请勿再赋值。 |
@@ -552,7 +553,7 @@ grid.IconSelector = new Func<object, SymbolRegular>(delegate (object item)
 
 | 方法 | 签名 | 说明 |
 | --- | --- | --- |
-| Rebuild | `void Rebuild()` | 重建可见行与列；重建前后按节点引用保留选中。`IsExpanded` 与节点集合变化已自动触发，原地改 `Cells` 内容后需要手工调用。 |
+| Rebuild | `void Rebuild()` | 重建可见行与列；重建前后按节点引用保留选中——原先选中的节点只是被父级折叠挡住时会被留着，重展开即还原，真正离开树才清掉并广播。`IsExpanded` 与节点集合变化已自动触发，原地改 `Cells` 内容后需要手工调用。 |
 
 ### 示例
 
@@ -596,7 +597,7 @@ grid.SelectedNodeChanged += OnProcessSelected;
 | Tag | object | null | 随节点携带的业务数据。 |
 | Cells | List&lt;string&gt; | 构造时创建的空列表 | 第一列之外的单元格文字；列 c 取 `Cells[c - 1]`，列 0 回退 `Text`，越界回空串。 |
 | IsExpanded | bool | `false` | 展开状态；变化会自动重建可见行并触发 `NodeExpandedChanged`（蓝本需手工 `Rebuild`）。 |
-| Nodes | ObservableCollection&lt;FluentTreeGridNode&gt; | 构造时创建 | 子节点集合。 |
+| Nodes | ObservableCollection&lt;FluentTreeGridNode&gt; | 构造时创建 | 子节点集合；构造时创建的是带成环守卫的子类，把节点装进它自己或它的后代里会抛 `ArgumentException`（蓝本同名守卫），否则 `AppendVisible` 拉平会沿环递归到栈溢出。 |
 
 构造函数：`FluentTreeGridNode()`、`FluentTreeGridNode(string text, params FluentTreeGridNode[] children)`。
 
@@ -609,6 +610,7 @@ grid.SelectedNodeChanged += OnProcessSelected;
 - 键盘语义对齐蓝本：上/下/Home/End 移动选中由原生 `Selector` 承担，右键（`Key.Right`）展开当前有子节点且未展开的行、左键收起已展开的行，叶子或未展开时不误消费。
 - 样式：外壳 `FluentTreeGridShellTemplate`（表头带固定，底为不透明 `SolidBackgroundFillSecondary`，横向偏移由代码同步）、行 `FluentTreeGridRowItemStyle`（选中为 `AccentFillSecondary` 底 + 左侧 3 宽强调竖条，行底部一条 `DividerStroke`）、列头 `FluentTreeGridColumnHeaderStyle`（36 高、右侧列竖分隔）。
 - 单元格内容完全由代码构造模板：树列 = 缩进 + `FluentTreeGridChevron` + `SymbolIcon` + `TextBlock`；其余列 = 带左边线的 `TextBlock`，取值走内部 `CellTextConverter`（把 `Node.Cells` 按列号换算，OneWay）。
+- 选中随折叠保留：`Rebuild()` 只在选中节点**离开树**时清 `SelectedNode` 并广播 `SelectedNodeChanged`；父级折叠只是把它从可见行里藏起来，此时属性仍返回原节点、不广播（在这里发一次空选中会让宿主丢掉筛选/详情上下文），重展开后自动把 `SelectedItem` 指回那一行。
 - 表头部件名为 `TreeGridHeaderScroll` / `TreeGridListScroll`，行对象在 `IsExpanded` 变化时整表重建，因此请通过 `RootNodes` / `Nodes` 集合与节点属性改数据，不要直接改 `ItemsSource`。
 
 ## FluentTransfer

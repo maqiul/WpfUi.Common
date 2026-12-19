@@ -882,6 +882,44 @@ namespace WpfUi.Common.Smoke
                 True(PickerPopup(calendar).Focusable, "月历浮层可聚焦");
             });
 
+            Check("多选下拉：状态没变不发声、旁改数据源后重读只剪过期项", delegate
+            {
+                var source = new List<string> { "甲", "乙", "丙" };
+                var combo = new FluentCheckComboBox { Width = 200 };
+                combo.ItemsSource = source;
+                HostShown(combo);
+                combo.UpdateLayout();
+
+                int changed = 0;
+                combo.CheckedItemsChanged += delegate { changed++; };
+
+                combo.SelectAll();
+                AreEqual(3, combo.CheckedItems.Count, "全选进勾选集合");
+                AreEqual(1, changed, "确有变化才发声");
+                combo.SelectAll();
+                AreEqual(1, changed, "已是目标状态不重复广播（宿主多半在事件里重画整页）");
+
+                combo.ClearSelection();
+                AreEqual(0, combo.CheckedItems.Count, "清空勾选");
+                AreEqual(2, changed, "清空算一次变化");
+                combo.ClearSelection();
+                AreEqual(2, changed, "空集合再清一次不发声");
+
+                combo.SetItemChecked(0, true);
+                combo.SetItemChecked(2, true);
+                combo.SetItemChecked(0, true);
+                AreEqual(4, changed, "重复勾同一项不再发声");
+
+                source.RemoveAt(2);
+                combo.RefreshItems();
+                AreEqual(1, combo.CheckedItems.Count, "重读只剪掉已不在列表的勾选");
+                AreEqual("甲", combo.CheckedItems[0], "仍在列表里的勾选留着");
+                AreEqual(5, changed, "剪掉过期勾选广播一次");
+
+                combo.RefreshItems();
+                AreEqual(5, changed, "没有剔除项时重读不额外发声");
+            });
+
             Check("候选列表接管按下：条目不可聚焦时 WPF 只吞事件不选中", delegate
             {
                 // FluentSuggestionItemStyle 刻意让条目不可聚焦（浮层不该抢走宿主控件的键盘焦点），
@@ -1451,6 +1489,12 @@ namespace WpfUi.Common.Smoke
                 root.IsExpanded = false;
                 tree.UpdateLayout();
                 True(!container.IsExpanded, "数据项收起也同步到容器");
+
+                // 悬停起底必须绑在标题行上：TreeViewItem 自身的 IsMouseOver 对每个祖先都为真
+                //（条目模板里的 ItemsHost 就嵌在同一个 Border 内），挂错位置会点亮整条祖先链。
+                Trigger rowHover = TemplateTrigger(container.Template, "IsMouseOver");
+                True(rowHover != null, "模板里有悬停起底触发器");
+                AreEqual("Row", rowHover == null ? null : rowHover.SourceName, "悬停只看标题行，不连带祖先");
             });
 
             Check("列表视图：表头样式与行高随 View 切换", delegate
@@ -1625,17 +1669,18 @@ namespace WpfUi.Common.Smoke
                 var dot = new FluentInfoBadge();
                 dot.Measure(new Size(100, 100));
                 True(dot.IsDot, "Value=0 是圆点");
-                AreEqual(16.0, dot.DesiredSize.Width);
-                AreEqual(16.0, dot.DesiredSize.Height);
+                AreEqual(FluentInfoBadge.DotSize, dot.DesiredSize.Width, "圆点按蓝本 1.8.1 定为 10");
+                AreEqual(FluentInfoBadge.DotSize, dot.DesiredSize.Height, "圆点是正方");
 
                 var one = new FluentInfoBadge { Value = 5 };
                 one.Measure(new Size(100, 100));
                 True(!one.IsDot, "有数字时不再走圆点");
-                AreEqual(18.0, one.DesiredSize.Width, "一位数字仍是最小宽 18");
+                True(one.DesiredSize.Width >= FluentInfoBadge.MinNumericWidth, "一位数字兜到最小宽 18");
+                AreEqual(FluentInfoBadge.BadgeHeight, one.DesiredSize.Height);
 
                 var many = new FluentInfoBadge { Value = 120 };
                 many.Measure(new Size(100, 100));
-                AreEqual(31.0, many.DesiredSize.Width, "按位数加宽：10 + 3x7");
+                True(many.DesiredSize.Width > one.DesiredSize.Width, "按实测文字宽度加宽，三位比一位宽");
 
                 var shown = Host(many);
                 shown.UpdateLayout();
@@ -1698,6 +1743,21 @@ namespace WpfUi.Common.Smoke
                 AreEqual("标题", popped.Title);
                 True(popped.IsOpen, "浮层已打开");
                 AreEqual(Visibility.Visible, popped.Visibility, "浮层里的内容不能留在折叠态");
+
+                // 浮层靠算偏移贴底居中，宿主改大小必须重算（蓝本 Anchor=Bottom 天然跟随，WPF 得自己贴回去）
+                Popup floatPopup = PrivateField(popped, "_popup") as Popup;
+                True(floatPopup != null, "静态 Show 建起了浮层");
+                double offsetBefore = floatPopup == null ? 0 : floatPopup.HorizontalOffset;
+                owner.Width = 860;
+                owner.UpdateLayout();
+                PumpDispatcher(60);
+                True(floatPopup != null && floatPopup.HorizontalOffset > offsetBefore, "宿主变宽后重新居中");
+                double bottomBefore = floatPopup == null ? 0 : floatPopup.VerticalOffset;
+                owner.Height = 520;
+                owner.UpdateLayout();
+                PumpDispatcher(60);
+                True(floatPopup != null && floatPopup.VerticalOffset > bottomBefore, "宿主变高后仍贴底部");
+
                 popped.HideSnackbar();
                 True(!popped.IsOpen, "隐藏后浮层拆掉");
                 AreEqual(Visibility.Collapsed, popped.Visibility);
@@ -1946,6 +2006,56 @@ namespace WpfUi.Common.Smoke
                 owner.Close();
             });
 
+            Check("内容对话框：主按钮留空时焦点不落在收起按钮上，Esc 由宿主兜住", delegate
+            {
+                var box = new TextBox();
+                Window owner = ShowOwnerWindow(box);
+                var dialog = new FluentContentDialog
+                {
+                    Title = "标题",
+                    Content = new TextBlock { Text = "正文" },
+                    PrimaryButtonText = string.Empty,
+                    SecondaryButtonText = "稍后",
+                    CloseButtonText = "关闭"
+                };
+
+                int closes = 0;
+                int closed = 0;
+                dialog.CloseButtonClick += delegate { closes++; };
+                dialog.Closed += delegate { closed++; };
+                dialog.Show(owner);
+                owner.UpdateLayout();
+                PumpDispatcher(80);
+
+                FluentButton primary = NamedButton(owner, "PART_PrimaryButton");
+                FluentButton secondary = NamedButton(owner, "PART_SecondaryButton");
+                True(primary != null && secondary != null, "按钮部件都在模板里");
+                AreEqual(Visibility.Collapsed, primary.Visibility, "留空的主按钮整块收起");
+                AreEqual(false, primary.IsKeyboardFocused, "收起的按钮拿不到键盘焦点");
+                True(secondary.IsKeyboardFocused || dialog.IsKeyboardFocusWithin, "焦点收进对话框这一层");
+
+                // 焦点未必真进得来（宿主窗口没激活时 WPF 会留在原处），所以按键兜底挂在宿主上：
+                // 蓝本是浮窗自己接键，这里等价物就是遮罩期间 Esc 一定关得掉。
+                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(owner), 0, Key.Escape)
+                {
+                    RoutedEvent = UIElement.PreviewKeyDownEvent,
+                    Source = box
+                });
+                AreEqual(1, closes, "Esc 按关闭按钮语义走");
+                AreEqual(FluentContentDialogResult.Close, dialog.Result, "结果记为关闭");
+                AreEqual(false, dialog.IsOpen, "已收起");
+                AreEqual(1, closed, "收起只广播一次");
+                True(ReferenceEquals(box, owner.Content), "窗口内容原样还原");
+
+                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(owner), 0, Key.Escape)
+                {
+                    RoutedEvent = UIElement.PreviewKeyDownEvent,
+                    Source = box
+                });
+                AreEqual(1, closes, "收起后宿主按键不再重复触发");
+                owner.Close();
+            });
+
             Check("浮出层：贴锚点浮出，主动关闭触发 Closed", delegate
             {
                 var anchor = new FluentButton { Content = "锚点" };
@@ -1963,6 +2073,21 @@ namespace WpfUi.Common.Smoke
                 PumpDispatcher(120);
                 AreEqual(1, closed, "收起后回调一次");
                 AreEqual(false, flyout.IsOpen, "已收起");
+
+                flyout.ShowAt(anchor);
+                PumpDispatcher(80);
+                Popup inner = PrivateField(flyout, "_popup") as Popup;
+                True(inner != null, "内部浮层已建起");
+                if (inner != null)
+                {
+                    inner.IsOpen = false;
+                    PumpDispatcher(120);
+                    AreEqual(2, closed, "点外部收起同样广播一次 Closed");
+                    flyout.Close();
+                    PumpDispatcher(120);
+                    AreEqual(2, closed, "拆掉之后再补 Close 不二次广播");
+                    AreEqual(false, flyout.IsOpen, "light-dismiss 后状态也回落");
+                }
             });
 
             Check("加载遮罩：整窗覆盖，纯文本内容也能还原", delegate
@@ -1980,6 +2105,17 @@ namespace WpfUi.Common.Smoke
                 screen.HideScreen();
                 True(ReferenceEquals(body, owner.Content), "还原原内容");
                 AreEqual(false, screen.IsShowing, "已揭开");
+
+                // 两次 Show 必须复用同一层（蓝本 FluentDialogs 同款）：叠两层时 HideScreen
+                // 只揭掉最外那层，宿主内容被压在剩下的遮罩下永久取不回。
+                FluentLoadingScreen again = FluentLoadingScreen.Show(owner, "第一次");
+                Grid layers2 = owner.Content as Grid;
+                FluentLoadingScreen reuse = FluentLoadingScreen.Show(owner, "第二次");
+                True(ReferenceEquals(again, reuse), "同窗口二次 Show 拿回同一个遮罩");
+                AreEqual(2, layers2.Children.Count, "没有再叠一层");
+                AreEqual("第二次", reuse.LoadingText, "文字按最后一次请求更新");
+                reuse.HideScreen();
+                True(ReferenceEquals(body, owner.Content), "一次收起即还原");
 
                 owner.Content = "纯文本";
                 FluentLoadingScreen textScreen = FluentLoadingScreen.Show(owner, "稍等");
@@ -3773,8 +3909,76 @@ namespace WpfUi.Common.Smoke
                 int selectedChanged = 0;
                 grid.SelectedNodeChanged += delegate { selectedChanged++; };
                 root.IsExpanded = false;
-                True(grid.SelectedNode == null, "选中节点被折叠掉后落空");
-                AreEqual(1, selectedChanged, "选中丢失同样广播 SelectedNodeChanged");
+                True(ReferenceEquals(child, grid.SelectedNode), "折叠挡住时保留原选中（蓝本同款判定）");
+                AreEqual(0, selectedChanged, "折叠不是选中丢失，不该广播");
+
+                root.IsExpanded = true;
+                True(ReferenceEquals(child, grid.SelectedNode), "重展开自动找回选中");
+                True((grid.SelectedItem as FluentTreeGridRow) != null && ReferenceEquals(((FluentTreeGridRow)grid.SelectedItem).Node, child), "选中行同步回到该节点");
+                AreEqual(0, selectedChanged, "折叠再展开这一路都不广播选中变化");
+
+                grid.RootNodes.Remove(root);
+                AreEqual(1, selectedChanged, "节点真离开树才广播选中丢失");
+                True(grid.SelectedNode == null, "离开树之后落空");
+            });
+
+            Check("树与树表：成环守卫拦下自我装配", delegate
+            {
+                // 拉平是沿 Nodes 递归走的，脏数据一成环就把进程带走（栈溢出），入口必须拒收
+                bool threw = false;
+                var loop = new FluentTreeGridNode("自环");
+                try
+                {
+                    loop.Nodes.Add(loop);
+                }
+                catch (ArgumentException)
+                {
+                    threw = true;
+                }
+                True(threw, "树表节点装进自己直接拒");
+                AreEqual(0, loop.Nodes.Count, "被拒的集合没被改动");
+
+                var first = new FluentTreeGridNode("甲");
+                var second = new FluentTreeGridNode("乙");
+                var third = new FluentTreeGridNode("丙");
+                first.Nodes.Add(second);
+                second.Nodes.Add(third);
+                threw = false;
+                try
+                {
+                    third.Nodes.Add(first);
+                }
+                catch (ArgumentException)
+                {
+                    threw = true;
+                }
+                True(threw, "装进后代也拒");
+
+                var treeLoop = new FluentTreeNode { Text = "自环" };
+                threw = false;
+                try
+                {
+                    treeLoop.Nodes.Add(treeLoop);
+                }
+                catch (ArgumentException)
+                {
+                    threw = true;
+                }
+                True(threw, "树视图同款守卫");
+
+                var treeFirst = new FluentTreeNode { Text = "甲" };
+                var treeSecond = new FluentTreeNode { Text = "乙" };
+                treeFirst.Nodes.Add(treeSecond);
+                threw = false;
+                try
+                {
+                    treeSecond.Nodes.Add(treeFirst);
+                }
+                catch (ArgumentException)
+                {
+                    threw = true;
+                }
+                True(threw, "树视图成环同样拦");
             });
 
             Check("数据表格：构造即套用蓝本默认交互参数", delegate
@@ -3965,6 +4169,14 @@ namespace WpfUi.Common.Smoke
                 AreEqual(200.0, popup.Height, "显式给高时按参数");
                 PumpDispatcher(120);
                 AreEqual(1, opened, "底层 Popup 打开后广播 Opened");
+
+                // WPF 的 Popup 只会换边，不会把超出屏幕的宽高收回来；比工作区还高的浮层两头都够不着
+                popup.ShowBelow(anchorButton, SystemParameters.WorkArea.Height + 4000, SystemParameters.WorkArea.Width + 4000);
+                AreEqual(SystemParameters.WorkArea.Width, popup.Width, "超宽时夹进工作区");
+                AreEqual(SystemParameters.WorkArea.Height, popup.Height, "超高时夹进工作区");
+                popup.ShowBelow(anchorButton, 200, 150);
+                AreEqual(150.0, popup.Width, "夹取不影响后续正常尺寸");
+                AreEqual(200.0, popup.Height, "夹取不影响后续正常尺寸");
 
                 popup.Close();
                 PumpDispatcher(120);
@@ -6530,6 +6742,26 @@ namespace WpfUi.Common.Smoke
         }
 
         /// <summary>按 x:Name 取单个按钮部件。</summary>
+        /// <summary>取模板里按 <c>Property</c> 匹配的第一个属性触发器（悬停起底那类）。</summary>
+        private static Trigger TemplateTrigger(ControlTemplate template, string propertyName)
+        {
+            if (template == null)
+            {
+                return null;
+            }
+
+            foreach (TriggerBase item in template.Triggers)
+            {
+                var trigger = item as Trigger;
+                if (trigger != null && trigger.Property != null && trigger.Property.Name == propertyName)
+                {
+                    return trigger;
+                }
+            }
+
+            return null;
+        }
+
         private static FluentButton NamedButton(DependencyObject root, string name)
         {
             return FindByType(root, typeof(FluentButton), delegate(DependencyObject d)

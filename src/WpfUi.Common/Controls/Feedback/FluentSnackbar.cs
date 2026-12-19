@@ -31,6 +31,7 @@ namespace WpfUi.Common.Controls
 
         private readonly DispatcherTimer _timer;
         private Popup _popup;
+        private Window _owner;
 
         static FluentSnackbar()
         {
@@ -216,8 +217,17 @@ namespace WpfUi.Common.Controls
                 Focusable = false
             };
 
+            _owner = owner;
             _popup.Opened += delegate { UpdateOffsets(); };
-            SizeChanged += delegate { UpdateOffsets(); };
+            // 浮层位置是算出来的偏移，所以本控件与宿主的尺寸变化都要重算：
+            // 蓝本靠 Anchor=Bottom 天然跟随，显示期间宿主窗口改大小我们得自己贴回底部居中
+            SizeChanged += OnOffsetTriggerChanged;
+            owner.SizeChanged += OnOffsetTriggerChanged;
+        }
+
+        private void OnOffsetTriggerChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateOffsets();
         }
 
         private void ClosePopup()
@@ -227,6 +237,15 @@ namespace WpfUi.Common.Controls
                 return;
             }
 
+            // 挂钩与摘钩对称：EnsurePopup 每重建一次浮层就会多挂一个 SizeChanged 处理器
+            SizeChanged -= OnOffsetTriggerChanged;
+            if (_owner != null)
+            {
+                _owner.SizeChanged -= OnOffsetTriggerChanged;
+                _owner = null;
+            }
+
+            _timer.Stop();
             _popup.IsOpen = false;
             _popup.Child = null;
             _popup = null;

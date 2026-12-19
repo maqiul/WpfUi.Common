@@ -46,6 +46,8 @@ namespace WpfUi.Common.Controls
         private FluentButton _primary;
         private FluentButton _secondary;
         private FluentButton _close;
+        private Window _owner;
+        private IInputElement _focusedBefore;
 
         static FluentContentDialog()
         {
@@ -207,9 +209,7 @@ namespace WpfUi.Common.Controls
 
         private void OnCloseClick(object sender, RoutedEventArgs e)
         {
-            Result = FluentContentDialogResult.Close;
-            CloseButtonClick?.Invoke(this, EventArgs.Empty);
-            Close();
+            CloseWithCancel();
         }
 
         /// <summary>在指定窗口内浮出对话框（非阻塞，用 <see cref="Closed"/> 收尾）。</summary>
@@ -222,15 +222,18 @@ namespace WpfUi.Common.Controls
 
             Result = FluentContentDialogResult.None;
             _host = new WindowOverlayHost(owner);
+            _owner = owner;
+            _focusedBefore = Keyboard.FocusedElement;
 
             _smoke = new Border();
             _smoke.SetResourceReference(Border.BackgroundProperty, "SmokeFillDefaultBrush");
-            _smoke.MouseLeftButtonUp += delegate
-            {
-                Result = FluentContentDialogResult.Close;
-                CloseButtonClick?.Invoke(this, EventArgs.Empty);
-                Close();
-            };
+            _smoke.MouseLeftButtonUp += delegate { CloseWithCancel(); };
+
+            // 遮罩只压住可视内容不够，键盘也得收进来：挂宿主窗口的 PreviewKeyDown，
+            // 与 FluentDrawer 同款拦截，焦点落在哪一节都按得到 Esc。
+            owner.PreviewKeyDown += OnOwnerPreviewKeyDown;
+            owner.Closed -= OnOwnerClosed;
+            owner.Closed += OnOwnerClosed;
 
             double width = Math.Min(MaxDialogWidth, Math.Max(240, owner.ActualWidth - 48));
             Width = width;
@@ -239,17 +242,49 @@ namespace WpfUi.Common.Controls
 
             _host.Attach(_smoke, this);
             UpdateButtonVisibility();
-            Dispatcher.BeginInvoke(new Action(delegate
+            Dispatcher.BeginInvoke(new Action(FocusFirstVisibleButton), System.Windows.Threading.DispatcherPriority.Input);
+        }
+
+        /// <summary>
+        /// 焦点交给第一个真有文字的按钮：文字为空的按钮被 <see cref="UpdateButtonVisibility"/> 整块折叠，
+        /// 而折叠元素拿不到焦点——直接点主按钮会让焦点留在宿主，对话框自己收不到按键。
+        /// 三个按钮都没文字时焦点落在对话框表面。
+        /// </summary>
+        private void FocusFirstVisibleButton()
+        {
+            if (FocusIfVisible(_primary) || FocusIfVisible(_secondary) || FocusIfVisible(_close))
             {
-                if (_primary != null)
-                {
-                    _primary.Focus();
-                }
-                else
-                {
-                    Focus();
-                }
-            }), System.Windows.Threading.DispatcherPriority.Input);
+                return;
+            }
+
+            Focus();
+        }
+
+        private static bool FocusIfVisible(FluentButton button)
+        {
+            return button != null && button.Visibility == Visibility.Visible && button.Focus();
+        }
+
+        private void OnOwnerPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && _host != null)
+            {
+                e.Handled = true;
+                CloseWithCancel();
+            }
+        }
+
+        /// <summary>宿主窗口收尾时先自行收起：遮罩是塞进宿主内容的，等宿主销毁就没人还原它了。</summary>
+        private void OnOwnerClosed(object sender, EventArgs e)
+        {
+            Close();
+        }
+
+        private void CloseWithCancel()
+        {
+            Result = FluentContentDialogResult.Close;
+            CloseButtonClick?.Invoke(this, EventArgs.Empty);
+            Close();
         }
 
         /// <summary>收起对话框并还原窗口原本的内容。</summary>
@@ -260,6 +295,17 @@ namespace WpfUi.Common.Controls
                 return;
             }
 
+            Window owner = _owner;
+            IInputElement restore = _focusedBefore;
+            _owner = null;
+            _focusedBefore = null;
+
+            if (owner != null)
+            {
+                owner.PreviewKeyDown -= OnOwnerPreviewKeyDown;
+                owner.Closed -= OnOwnerClosed;
+            }
+
             _host.Detach();
             if (_smoke != null)
             {
@@ -268,18 +314,24 @@ namespace WpfUi.Common.Controls
             }
 
             _host = null;
+
+            // 遮罩期间焦点在对话框这一层，收起后归还给宿主里原先打字的元素（蓝本 Close 的 _focusedBefore.Select）
+            UIElement element = restore as UIElement;
+            if (element != null && element.IsVisible)
+            {
+                element.Focus();
+            }
+
             Closed?.Invoke(this, EventArgs.Empty);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.Key == Key.Escape && _host != null)
+            if (!e.Handled && e.Key == Key.Escape && _host != null)
             {
                 e.Handled = true;
-                Result = FluentContentDialogResult.Close;
-                CloseButtonClick?.Invoke(this, EventArgs.Empty);
-                Close();
+                CloseWithCancel();
             }
         }
 

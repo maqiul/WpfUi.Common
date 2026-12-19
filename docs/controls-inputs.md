@@ -429,7 +429,7 @@ Fluent 下拉框:直接继承原生 `ComboBox`,外壳与文本框同款(四态�
 
 ## FluentCheckComboBox
 
-多选下拉框:一枚 Fluent 输入壳 + 箭头,展开后是可勾选的条目列表,勾选项按分隔符汇总在壳内。派生自 `ItemsControl`(多选没有「唯一选中项」语义,不走 Selector),勾选集合按条目对象保存,中间插入/删除不会串位,换数据源时自动丢弃已不在列表里的项。
+多选下拉框:一枚 Fluent 输入壳 + 箭头,展开后是可勾选的条目列表,勾选项按分隔符汇总在壳内。派生自 `ItemsControl`(多选没有「唯一选中项」语义,不走 Selector),勾选集合按条目对象保存,中间插入/删除不会串位,换数据源时自动丢弃已不在列表里的项并广播 `CheckedItemsChanged`。
 
 ### 属性
 
@@ -454,7 +454,9 @@ Fluent 下拉框:直接继承原生 `ComboBox`,外壳与文本框同款(四态�
 
 绑定用法:`ItemsSource` + `DisplayMemberPath` / `ItemTemplate`(继承自 ItemsControl)+ `ValueMemberPath`;蓝本 `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` 四个同名别名即按此映射(见属性表),其中 `ValueMember` 落在 `ValueMemberPath`,原生名仍是主用法。展平与取字口径见开头的数据绑定约定。条目容器为 `FluentCheckComboBoxItem`(继承 `FluentCheckedListBoxItem`);模板部件:`PART_Popup`。
 
-方法:`GetItemChecked(index)`、`SetItemChecked(index, value)`(走 ItemCheck 否决流程)、`SelectAll()`、`ClearSelection()`(均不走否决)、`OpenDropDown()`(禁用或空列表时忽略)、`CloseDropDown()`、`GetItemText(item)`。
+方法:`GetItemChecked(index)`、`SetItemChecked(index, value)`(走 ItemCheck 否决流程)、`SelectAll()`、`ClearSelection()`(均不走否决)、`RefreshItems()`(条目来自普通 `List` / 数组等不通知的数据源、或在别处被改过时,重读一遍把界面与勾选对齐当前内容,并剪掉已不在列表里的勾选项)、`OpenDropDown()`(禁用或空列表时忽略)、`CloseDropDown()`、`GetItemText(item)`。
+
+`SelectAll()` / `ClearSelection()` 与逐项勾选都遵循同一条口径:**状态没变就什么都不做**——已经是全选时再 `SelectAll()` 不重画容器、不广播 `CheckedItemsChanged`;`RefreshItems()` 期间换绑数据源会先经过一次「集合清空」,控件把这期间的剪除按住,只在重读完成后按最终内容剪掉真正过期的勾选项并发一次事件,不会因为重读把仍在新列表里的勾选一起丢掉。
 
 ### 事件
 

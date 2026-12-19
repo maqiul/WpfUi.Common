@@ -43,6 +43,8 @@ namespace WpfUi.Common.Controls
             PreviewMouseLeftButtonDown += OnHeaderPreviewMouseDown;
             PreviewMouseMove += OnHeaderPreviewMouseMove;
             PreviewMouseLeftButtonUp += OnHeaderPreviewMouseUp;
+            // 捕获被别处抢走时收尾事件根本不会送到（蓝本 OnCaptureLost 兜的就是这一段）
+            AddHandler(Mouse.LostMouseCaptureEvent, new MouseEventHandler(OnHeaderLostMouseCapture), true);
         }
 
         /// <summary>是否显示右上角加号并允许新增页签。默认 true。</summary>
@@ -338,8 +340,15 @@ namespace WpfUi.Common.Controls
 
         private void OnHeaderPreviewMouseMove(object sender, MouseEventArgs e)
         {
-            if (!_isDraggingTab || e.LeftButton != MouseButtonState.Pressed)
+            if (!_isDraggingTab)
             {
+                return;
+            }
+
+            if (e.LeftButton != MouseButtonState.Pressed)
+            {
+                // 抬起没送到（捕获被抢走等）时留下的旧状态，会让下一次随手横扫表头按旧索引误换序
+                EndTabDrag();
                 return;
             }
 
@@ -364,13 +373,31 @@ namespace WpfUi.Common.Controls
             }
 
             object moved = Items[_dragIndex];
+            object selected = SelectedItem;
             Items.RemoveAt(_dragIndex);
             Items.Insert(to, moved);
+
+            // 拖的正是选中页签时，移除会让 Selector 丢掉选中、内容区一片空白；按引用还原（蓝本 MoveTab 同款）
+            if (selected != null && !ReferenceEquals(selected, SelectedItem))
+            {
+                SetCurrentValue(SelectedItemProperty, selected);
+            }
+
             _dragIndex = to;
             _dragAnchor = point;
         }
 
         private void OnHeaderPreviewMouseUp(object sender, MouseButtonEventArgs e)
+        {
+            EndTabDrag();
+        }
+
+        private void OnHeaderLostMouseCapture(object sender, MouseEventArgs e)
+        {
+            EndTabDrag();
+        }
+
+        private void EndTabDrag()
         {
             _isDraggingTab = false;
             _dragIndex = -1;

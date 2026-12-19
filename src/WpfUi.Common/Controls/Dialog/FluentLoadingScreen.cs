@@ -18,6 +18,7 @@ namespace WpfUi.Common.Controls
         public const double RingSize = 48;
 
         private WindowOverlayHost _host;
+        private Window _owner;
 
         static FluentLoadingScreen()
         {
@@ -66,6 +67,7 @@ namespace WpfUi.Common.Controls
 
             _host = new WindowOverlayHost(owner);
             _host.Attach(this);
+            _owner = owner;
             return this;
         }
 
@@ -79,13 +81,52 @@ namespace WpfUi.Common.Controls
 
             _host.Detach();
             _host = null;
+            _owner = null;
         }
 
-        /// <summary>在窗口上盖一层加载遮罩，用法与 WinformUi 的静态 Show 一致。</summary>
+        /// <summary>
+        /// 在窗口上盖一层加载遮罩，用法与 WinformUi 的静态 Show 一致。
+        /// 同一窗口的第二次请求算作同一次等待：只改文字并提到最前，不再叠第二层——
+        /// 遮罩是把窗口原内容包一层 Grid 再叠上去的，叠两层后调用方只拿得到最外那层，
+        /// 收起它里面那层仍整窗盖死、谁也没法揭（蓝本 <c>FluentLoadingScreen.Show</c> 同款判定）。
+        /// </summary>
         public static FluentLoadingScreen Show(Window owner, string text)
         {
+            if (owner == null)
+            {
+                return new FluentLoadingScreen { LoadingText = text ?? string.Empty };
+            }
+
+            FluentLoadingScreen shown = FindShowing(owner);
+            if (shown != null)
+            {
+                shown.SetCurrentValue(LoadingTextProperty, text ?? string.Empty);
+                return shown;
+            }
+
             var screen = new FluentLoadingScreen { LoadingText = text ?? string.Empty };
             return screen.ShowOn(owner);
+        }
+
+        /// <summary>取该窗口上已生效的遮罩：挂载后窗口内容是我们的包装 Grid，遮罩就排在它的子元素里。</summary>
+        private static FluentLoadingScreen FindShowing(Window owner)
+        {
+            Panel root = owner.Content as Panel;
+            if (root == null)
+            {
+                return owner.Content as FluentLoadingScreen;
+            }
+
+            foreach (UIElement child in root.Children)
+            {
+                FluentLoadingScreen screen = child as FluentLoadingScreen;
+                if (screen != null && screen.IsShowing && ReferenceEquals(screen._owner, owner))
+                {
+                    return screen;
+                }
+            }
+
+            return null;
         }
     }
 }

@@ -431,7 +431,12 @@
                         <Trigger Property="HasItems" Value="False">
                             <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
                         </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
+                        <!--
+                          悬停判定只收在表头那一行（SourceName=Row）：ItemsHost 就在同一模板内，
+                          挂在 TreeViewItem 自身的 IsMouseOver 会让悬停深层节点时整条祖先链一起起底，
+                          蓝本 FluentTreeView 是按 _hoverIndex 只点亮光标所在那一行。
+                        -->
+                        <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillSecondaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">

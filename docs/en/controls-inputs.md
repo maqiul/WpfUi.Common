@@ -430,7 +430,7 @@ No custom events; use the native `SelectionChanged`, `DropDownOpened`, `DropDown
 
 ## FluentCheckComboBox
 
-A multi-select drop-down: a Fluent input shell with an arrow that opens a list of checkable items, the checked ones summarized inside the shell behind a separator. Derived from `ItemsControl` (multi-selection has no "single selected item" semantics, so Selector is not used); the checked set is stored per item object, so inserting or removing in the middle cannot shift it, and swapping the data source drops items no longer in the list automatically.
+A multi-select drop-down: a Fluent input shell with an arrow that opens a list of checkable items, the checked ones summarized inside the shell behind a separator. Derived from `ItemsControl` (multi-selection has no "single selected item" semantics, so Selector is not used); the checked set is stored per item object, so inserting or removing in the middle cannot shift it, and swapping the data source drops items no longer in the list automatically and raises `CheckedItemsChanged`.
 
 ### Properties
 
@@ -455,7 +455,9 @@ A multi-select drop-down: a Fluent input shell with an arrow that opens a list o
 
 Binding usage: `ItemsSource` + `DisplayMemberPath` / `ItemTemplate` (inherited from ItemsControl) + `ValueMemberPath`; the blueprint's `DataSource` / `DataMember` / `DisplayMember` / `ValueMember` map onto exactly this through the same-named aliases (see the property table), where `ValueMember` lands on `ValueMemberPath`, and the native names remain the primary usage. Flattening and text resolution follow the data-binding convention at the top of this document. The item container is `FluentCheckComboBoxItem` (derived from `FluentCheckedListBoxItem`); template parts: `PART_Popup`.
 
-Methods: `GetItemChecked(index)`, `SetItemChecked(index, value)` (goes through the ItemCheck veto path), `SelectAll()`, `ClearSelection()` (neither goes through the veto), `OpenDropDown()` (ignored when disabled or the list is empty), `CloseDropDown()`, `GetItemText(item)`.
+Methods: `GetItemChecked(index)`, `SetItemChecked(index, value)` (goes through the ItemCheck veto path), `SelectAll()`, `ClearSelection()` (neither goes through the veto), `RefreshItems()` (re-reads the items when they come from a source without change notifications — a plain `List` / array, or one mutated elsewhere — aligning the UI and the checked set with the current content and pruning checked entries that are no longer in the list), `OpenDropDown()` (ignored when disabled or the list is empty), `CloseDropDown()`, `GetItemText(item)`.
+
+`SelectAll()` / `ClearSelection()` and per-item checking all follow one rule: **nothing happens when nothing changed** — calling `SelectAll()` when everything is already checked neither repaints the containers nor raises `CheckedItemsChanged`. While `RefreshItems()` rebinds the data source the collection first passes through a "cleared" state; pruning is held off during that window and runs once against the final content, so a refresh never discards checks that are still valid.
 
 ### Events
 

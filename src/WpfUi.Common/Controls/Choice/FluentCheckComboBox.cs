@@ -43,6 +43,7 @@ namespace WpfUi.Common.Controls
     {
         private readonly List<object> _checked = new List<object>();
         private bool _applyingCheck;
+        private bool _refreshingItems;
 
         static FluentCheckComboBox()
         {
@@ -412,6 +413,48 @@ namespace WpfUi.Common.Controls
             SetAll(false);
         }
 
+        /// <summary>
+        /// 重读一遍条目集合，对应蓝本的 <c>RefreshItems()</c>：条目来自不支持通知的数据源
+        /// （普通 <c>List</c> / 数组，或在别处被改过）时，用它把界面与勾选对齐当前内容。
+        /// 重读后已不在列表里的勾选项会被剪掉并发出 <see cref="CheckedItemsChanged"/>（蓝本同款）。
+        /// <c>Items</c> 自有时用 <c>ItemCollection.Refresh()</c>，挂 <see cref="ItemsControl.ItemsSourceProperty"/>
+        /// 时改为摘除再挂回，与本库 <c>FluentGridView.RefreshItems</c> 同一手法。
+        /// </summary>
+        public void RefreshItems()
+        {
+            // 重读期间按住剪除：换 ItemsSource 会先经过一次「集合清空」，照原样剪就把仍然
+            // 在新列表里的勾选一起丢了（蓝本剪的是「已不在列表」，不是「重读过一遍」）。
+            _refreshingItems = true;
+            try
+            {
+                if (ItemsSource == null)
+                {
+                    if (Items.Count > 0)
+                    {
+                        Items.Refresh();
+                    }
+                }
+                else
+                {
+                    IEnumerable source = ItemsSource;
+                    ItemsSource = null;
+                    ItemsSource = source;
+                }
+            }
+            finally
+            {
+                _refreshingItems = false;
+            }
+
+            bool dropped = PruneChecked();
+            UpdateSummary();
+            SyncContainers();
+            if (dropped)
+            {
+                RaiseCheckedItemsChanged();
+            }
+        }
+
         /// <summary>展开下拉；禁用或列表为空时忽略（与蓝本同）。</summary>
         public void OpenDropDown()
         {
@@ -506,9 +549,23 @@ namespace WpfUi.Common.Controls
         protected override void OnItemsChanged(NotifyCollectionChangedEventArgs e)
         {
             base.OnItemsChanged(e);
-            PruneChecked();
+
+            // 重读期间的清空不算变化，勾留在 RefreshItems 末尾按最终内容剪
+            if (_refreshingItems)
+            {
+                UpdateSummary();
+                return;
+            }
+
+            bool dropped = PruneChecked();
             UpdateSummary();
             SyncContainers();
+
+            // 剪掉的勾选项要发声，否则监听 CheckedItemsChanged 的宿主还在按旧集合筛选（蓝本同款）
+            if (dropped)
+            {
+                RaiseCheckedItemsChanged();
+            }
         }
 
         /// <summary>键盘：F4 / 空格 / 回车切换下拉，Esc 收起（蓝本同款按键表）。</summary>
@@ -609,17 +666,37 @@ namespace WpfUi.Common.Controls
 
         private void SetAll(bool value)
         {
-            _checked.Clear();
             if (value)
             {
+                List<object> added = new List<object>();
                 for (int i = 0; i < Items.Count; i++)
                 {
                     object item = Items[i];
                     if (_checked.IndexOf(item) < 0)
                     {
-                        _checked.Add(item);
+                        added.Add(item);
                     }
                 }
+
+                // 已经全是目标状态就什么都不报：宿主多半在事件里重画整页（蓝本 SetAll 的同款判定）
+                if (added.Count == 0)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < added.Count; i++)
+                {
+                    _checked.Add(added[i]);
+                }
+            }
+            else
+            {
+                if (_checked.Count == 0)
+                {
+                    return;
+                }
+
+                _checked.Clear();
             }
 
             SyncContainers();
@@ -636,8 +713,8 @@ namespace WpfUi.Common.Controls
             }
         }
 
-        /// <summary>丢弃不再出现在列表里的勾选项，避免状态跨数据源泄漏。</summary>
-        private void PruneChecked()
+        /// <summary>丢弃不再出现在列表里的勾选项，避免状态跨数据源泄漏；有丢弃时返回 true（对应蓝本 <c>PruneChecked</c> 的返回值）。</summary>
+        private bool PruneChecked()
         {
             List<object> stale = new List<object>();
             for (int i = 0; i < _checked.Count; i++)
@@ -652,6 +729,8 @@ namespace WpfUi.Common.Controls
             {
                 _checked.Remove(stale[i]);
             }
+
+            return stale.Count > 0;
         }
 
         private void SyncContainers()

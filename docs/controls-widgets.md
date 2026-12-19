@@ -1156,7 +1156,7 @@ Fluent 系统托盘（通知区域）图标组件：tooltip、图标、主题化
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | TooltipText | string | string.Empty（字段初值） | 指针停在图标上时显示的文本；赋 null 归一为空串，写入 shell 时截断到 `TooltipMaxLength`（63）。已注册时 setter 立即做一次 `NIM_MODIFY`。 |
-| Icon | ImageSource | null（字段初值） | 托盘图标。蓝本是 `System.Drawing.Icon`，这里换成 WPF 原生的 `ImageSource`（位图、`DrawingImage` 皆可），内部按系统图标尺寸取像素自己造 HICON。 |
+| Icon | ImageSource | null（字段初值） | 托盘图标。蓝本是 `System.Drawing.Icon`，这里换成 WPF 原生的 `ImageSource`（位图、`DrawingImage` 皆可），内部按系统图标尺寸取像素自己造 HICON。换图时先造新句柄、`NIM_MODIFY` 装上，再销毁旧句柄——反过来会让托盘短暂持着已销毁的 HICON（图标闪空或画花）。 |
 | Menu | FluentContextMenu | null（字段初值） | 右键弹出的菜单；为 null 或 `MenuOnRightClick` 为假时不弹出，只发 `RightClick` 事件。 |
 | FocusOnLeftClick | bool | true（字段初值） | 左键单击时还原并激活应用的第一个可见窗口。 |
 | MenuOnRightClick | bool | true（字段初值） | 右键时是否弹出 `Menu`。 |

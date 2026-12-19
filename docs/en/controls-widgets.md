@@ -1156,7 +1156,7 @@ It derives from `System.ComponentModel.Component` (not `FrameworkElement`), so *
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | TooltipText | string | string.Empty (field initializer) | Text shown while the pointer rests on the icon; assigning null normalizes to an empty string, and the write to the shell truncates to `TooltipMaxLength` (63). When already registered the setter issues a `NIM_MODIFY` immediately. |
-| Icon | ImageSource | null (field initializer) | Tray icon. The blueprint used `System.Drawing.Icon`; here it is the WPF-native `ImageSource` (bitmaps and `DrawingImage` both work), internally pixels are read at the system icon size and the HICON is built by the control itself. |
+| Icon | ImageSource | null (field initializer) | Tray icon. The blueprint used `System.Drawing.Icon`; here it is the WPF-native `ImageSource` (bitmaps and `DrawingImage` both work), internally pixels are read at the system icon size and the HICON is built by the control itself. Changing the icon installs the new handle and pushes it with `NIM_MODIFY` before the previous one is destroyed; destroying first would leave the tray holding a dead HICON for a moment (blank or corrupted icon). |
 | Menu | FluentContextMenu | null (field initializer) | Menu popped on right click; nothing pops when it is null or `MenuOnRightClick` is false, only the `RightClick` event fires. |
 | FocusOnLeftClick | bool | true (field initializer) | Restores and activates the first visible window of the application on left click. |
 | MenuOnRightClick | bool | true (field initializer) | Whether `Menu` is popped on right click. |

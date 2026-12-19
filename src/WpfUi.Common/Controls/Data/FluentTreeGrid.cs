@@ -118,7 +118,7 @@ namespace WpfUi.Common.Controls
         public FluentTreeGridNode()
         {
             Cells = new List<string>();
-            Nodes = new ObservableCollection<FluentTreeGridNode>();
+            Nodes = new FluentTreeGridNodeCollection(this);
         }
 
         /// <summary>创建节点。</summary>
@@ -128,7 +128,7 @@ namespace WpfUi.Common.Controls
         {
             _text = text ?? string.Empty;
             Cells = new List<string>();
-            Nodes = new ObservableCollection<FluentTreeGridNode>();
+            Nodes = new FluentTreeGridNodeCollection(this);
             if (children != null)
             {
                 for (int i = 0; i < children.Length; i++)
@@ -219,6 +219,80 @@ namespace WpfUi.Common.Controls
             if (handler != null)
             {
                 handler(this, new PropertyChangedEventArgs(propertyName));
+            }
+        }
+
+        /// <summary>
+        /// 本节点或其任一后代是否是 <paramref name="node"/>。带访问集，已成环的脏数据也不会把调用方拖进死循环。
+        /// </summary>
+        internal bool Holds(FluentTreeGridNode node)
+        {
+            if (node == null)
+            {
+                return false;
+            }
+
+            var visited = new HashSet<FluentTreeGridNode>();
+            var pending = new Stack<FluentTreeGridNode>();
+            pending.Push(this);
+
+            while (pending.Count > 0)
+            {
+                FluentTreeGridNode current = pending.Pop();
+                if (ReferenceEquals(current, node))
+                {
+                    return true;
+                }
+
+                if (!visited.Add(current))
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < current.Nodes.Count; i++)
+                {
+                    FluentTreeGridNode child = current.Nodes[i];
+                    if (child != null)
+                    {
+                        pending.Push(child);
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 带成环守卫的子节点集合：把节点装进它自己或它的后代里，拉平会跟着环一直走下去，
+        /// 直接栈溢出把进程带走，所以在这里就地拒绝（蓝本 <c>FluentTreeGridNodeCollection.Guard</c> 同款）。
+        /// </summary>
+        private sealed class FluentTreeGridNodeCollection : ObservableCollection<FluentTreeGridNode>
+        {
+            private readonly FluentTreeGridNode _owner;
+
+            public FluentTreeGridNodeCollection(FluentTreeGridNode owner)
+            {
+                _owner = owner;
+            }
+
+            protected override void InsertItem(int index, FluentTreeGridNode item)
+            {
+                Guard(item);
+                base.InsertItem(index, item);
+            }
+
+            protected override void SetItem(int index, FluentTreeGridNode item)
+            {
+                Guard(item);
+                base.SetItem(index, item);
+            }
+
+            private void Guard(FluentTreeGridNode item)
+            {
+                if (item != null && (ReferenceEquals(item, _owner) || item.Holds(_owner)))
+                {
+                    throw new ArgumentException("节点不能放进自己里面。", "item");
+                }
             }
         }
     }
@@ -391,10 +465,16 @@ namespace WpfUi.Common.Controls
         private readonly ObservableCollection<FluentTreeGridColumn> _columns = new ObservableCollection<FluentTreeGridColumn>();
         private readonly ObservableCollection<FluentTreeGridNode> _rootNodes = new ObservableCollection<FluentTreeGridNode>();
         private readonly HashSet<FluentTreeGridNode> _hookedNodes = new HashSet<FluentTreeGridNode>();
+
+        /// <summary>正在拉平的那条分支：脏数据成环时用来收手，免得递归把进程带下去。</summary>
+        private readonly HashSet<FluentTreeGridNode> _appendPath = new HashSet<FluentTreeGridNode>();
         private readonly HashSet<FluentTreeGridColumn> _hookedColumns = new HashSet<FluentTreeGridColumn>();
         private readonly HashSet<FluentTreeGridNode> _liveNodes = new HashSet<FluentTreeGridNode>();
         private readonly CellTextConverter _cellConverter = new CellTextConverter();
         private bool _suppressSelectionEvent;
+
+        /// <summary>因父级折叠而暂时不在可见行里的选中节点：节点仍属于本表，展开后要还原（蓝本 Rebuild 的 Owner 判定）。</summary>
+        private FluentTreeGridNode _heldSelected;
 
         /// <summary>列集合，对应蓝本的 <c>Columns</c>；改动自动重排列。</summary>
         [Category("Appearance")]
@@ -437,15 +517,15 @@ namespace WpfUi.Common.Controls
             set { SetValue(ItemHeightProperty, value); }
         }
 
-        /// <summary>选中节点，对应蓝本的 <c>SelectedNode</c>；赋值时滚动到可见并触发选中事件。</summary>
+        /// <summary>选中节点，对应蓝本的 <c>SelectedNode</c>；赋值时滚动到可见并触发选中事件。父级折叠导致行暂时不可见时，仍返回被折叠挡住的那个节点。</summary>
         [Browsable(false)]
-        [Description("当前选中的树节点；不在可见行内时忽略。")]
+        [Description("当前选中的树节点；赋值时不在可见行内则忽略，父级折叠期间保留原选中。")]
         public FluentTreeGridNode SelectedNode
         {
             get
             {
                 FluentTreeGridRow row = SelectedItem as FluentTreeGridRow;
-                return row == null ? null : row.Node;
+                return row == null ? _heldSelected : row.Node;
             }
             set
             {
@@ -488,7 +568,7 @@ namespace WpfUi.Common.Controls
         /// <summary>重建可见行与列，对应蓝本的 <c>Rebuild</c>；重建前后按节点引用保留选中。</summary>
         public void Rebuild()
         {
-            FluentTreeGridNode previous = SelectedNode;
+            FluentTreeGridNode previous = SelectedNode ?? _heldSelected;
             _suppressSelectionEvent = true;
             try
             {
@@ -508,11 +588,15 @@ namespace WpfUi.Common.Controls
                 _suppressSelectionEvent = false;
             }
 
-            if (previous != null && !ReferenceEquals(SelectedNode, previous))
+            // 与「当前行」而不是 SelectedNode 比较：折叠挡住时 getter 会回落到保留位，
+            // 拿它判定会让重展开这条路永远进不来。
+            FluentTreeGridRow current = SelectedItem as FluentTreeGridRow;
+            if (previous != null && (current == null || !ReferenceEquals(current.Node, previous)))
             {
                 FluentTreeGridRow row = FindRow(previous);
                 if (row != null)
                 {
+                    _heldSelected = null;
                     _suppressSelectionEvent = true;
                     try
                     {
@@ -523,8 +607,15 @@ namespace WpfUi.Common.Controls
                         _suppressSelectionEvent = false;
                     }
                 }
+                else if (_hookedNodes.Contains(previous))
+                {
+                    // 节点只是被父级折叠挡住、没离开树：选中留着，等它重新出现在可见行里再还原。
+                    // 在这里发一次空选中事件会让宿主丢掉筛选/详情上下文，重展开也回不来（蓝本 Rebuild 同款判定）。
+                    _heldSelected = previous;
+                }
                 else
                 {
+                    _heldSelected = null;
                     RaiseSelectedNodeChanged();
                 }
             }
@@ -533,20 +624,33 @@ namespace WpfUi.Common.Controls
         /// <summary>蓝本的 <c>AppendVisible</c>：深度优先追加可见行，父指针随走随回填。</summary>
         private void AppendVisible(FluentTreeGridNode node, int depth)
         {
-            EnsureHooked(node);
-            _liveNodes.Add(node);
-            _rows.Add(new FluentTreeGridRow(node, depth));
-
-            if (!node.IsExpanded || node.Nodes.Count == 0)
+            // 脏数据成环时这条递归走不完（栈溢出直接带走进程），节点已在当前分支上就收手
+            if (!_appendPath.Add(node))
             {
                 return;
             }
 
-            for (int i = 0; i < node.Nodes.Count; i++)
+            try
             {
-                FluentTreeGridNode child = node.Nodes[i];
-                child.Parent = node;
-                AppendVisible(child, depth + 1);
+                EnsureHooked(node);
+                _liveNodes.Add(node);
+                _rows.Add(new FluentTreeGridRow(node, depth));
+
+                if (!node.IsExpanded || node.Nodes.Count == 0)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < node.Nodes.Count; i++)
+                {
+                    FluentTreeGridNode child = node.Nodes[i];
+                    child.Parent = node;
+                    AppendVisible(child, depth + 1);
+                }
+            }
+            finally
+            {
+                _appendPath.Remove(node);
             }
         }
 
@@ -726,6 +830,8 @@ namespace WpfUi.Common.Controls
             base.OnSelectionChanged(e);
             if (!_suppressSelectionEvent)
             {
+                // 明确换了选中，折叠保留位就作废
+                _heldSelected = null;
                 RaiseSelectedNodeChanged();
             }
         }

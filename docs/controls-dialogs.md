@@ -12,7 +12,7 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 
 - **表面取色**:本库浮层一律落在**不透明**令牌上,不用半透明的 `CardBackgroundFill*`(半透明底会透出浮层下方的桌面/窗口内容,属库内已修的缺陷,见 `FluentPopup` 与 `FluentPickerBase` 的注释)。经 `Theming\FluentPalette.ResourceProjection.cs` 核实,投影键名为 `SolidBackgroundFillQuarternaryBrush`(浅色 `#FFFFFF`、深色 `#2C2C2C`,均为不透明),浮层壳 `FluentPopup`、抽屉面板 `FluentDrawer`、通知卡片 `FluentToastHost` 的样式背景都取它;消息框 `FluentMessageBoxWindow` 与内容对话框 `FluentContentDialog` 的卡片用同为不透明令牌的 `SolidBackgroundFillBaseBrush`(浅色 `#F3F3F3`、深色 `#202020`);`FluentFlyout` 样式写的是 `AcrylicBackgroundFillDefaultBrush`,该令牌在本库调色板里同样是实色值(浅色 `#F9F9F9`、深色 `#2C2C2C`),并非真亚克力透底。半透明令牌只允许出现在**遮罩**上:`SmokeFillDefaultBrush`(`#4D000000`)用于内容对话框烟罩与抽屉遮罩。
 - **light-dismiss(点外部即收)**:凡以 WPF `Popup` 承载的浮层(`FluentFlyout`、`FluentPopup`)统一置 `StaysOpen = false`,点浮层外部或宿主窗口失焦即自动收起;以窗口内遮罩承载的(`FluentContentDialog`、`FluentDrawer`)则点遮罩收起。
-- **Esc 语义**:`FluentMessageBoxWindow` 里带 `DialogResult.Cancel` 的按钮被置 `IsCancel`,回车触发主按钮(`IsDefault`)、Esc 触发取消;`FluentContentDialog` 在自身 `OnKeyDown` 拦 Esc,记 `Result = Close` 并依次触发 `CloseButtonClick`、`Closed`;`FluentPopup` 在 `OnKeyDown` 拦 Esc(焦点需在浮层内,即 `NoActivate = false`;`NoActivate = true` 时按键留在宿主,由宿主转发);`FluentDrawer` 打开期间挂宿主窗口 `PreviewKeyDown`,受 `CloseOnEscape` 开关控制;`FluentToastHost` 为不可聚焦的提醒窗口,无 Esc 语义。
+- **Esc 语义**:`FluentMessageBoxWindow` 里带 `DialogResult.Cancel` 的按钮被置 `IsCancel`,回车触发主按钮(`IsDefault`)、Esc 触发取消;`FluentContentDialog` 遮罩期间挂宿主窗口 `PreviewKeyDown` 拦 Esc(焦点在不在对话框内都收得到),记 `Result = Close` 并依次触发 `CloseButtonClick`、`Closed`;`FluentPopup` 在 `OnKeyDown` 拦 Esc(焦点需在浮层内,即 `NoActivate = false`;`NoActivate = true` 时按键留在宿主,由宿主转发);`FluentDrawer` 打开期间挂宿主窗口 `PreviewKeyDown`,受 `CloseOnEscape` 开关控制;`FluentToastHost` 为不可聚焦的提醒窗口,无 Esc 语义。
 
 ## FluentMessageBox
 
@@ -181,7 +181,8 @@ private void OnShowContentDialog(object sender, RoutedEventArgs e)
 ### 备注
 
 - 非模态窗口级阻塞:遮罩盖在宿主窗口内容之上(`WindowOverlayHost` 把原内容与遮罩、对话框一起重排),宿主窗口本身仍可被系统层面操作;需要真模态请用 `FluentMessageBox`。
-- `Show` 后会把键盘焦点送进主按钮(无主按钮时聚焦对话框本体),回车/方向键在对话框内生效。
+- `Show` 后把键盘焦点送进**第一个可见按钮**(主→次→关闭;留空的那颗是 `Collapsed`,收起状态的按钮拿不到焦点),三颗都不可见时才聚焦对话框本体。`Show` 前宿主里正在打字的元素会被记下来,`Close` 时归还焦点。
+- Esc 兜底挂在宿主窗口的 `PreviewKeyDown` 上:即使焦点没能进对话框(宿主窗口未激活、或点了正文区),按 Esc 仍等价于点关闭按钮。宿主窗口被关闭时对话框同步 `Close`,不会留下悬空的遮罩宿主。
 - 三键点击后都自动关闭,无需在事件里再调 `Close`;要"校验失败不关闭"请自绘窗口。
 - 卡片表面用不透明 `SolidBackgroundFillBaseBrush` 加 `SurfaceStrokeFlyoutBrush` 描边;遮罩是浮层规范里允许透底的例外(它本就是烟罩)。
 
@@ -231,7 +232,8 @@ private void OnShowFlyout(object sender, RoutedEventArgs e)
 ### 备注
 
 - 样式在 `Themes\Controls\FluentDialogs.xaml`:圆角 `OverlayCornerRadius`、`SurfaceStrokeFlyoutBrush` 描边、`DropShadowEffect` 投影,背景写 `AcrylicBackgroundFillDefaultBrush`(本库为实色,见「浮层公共约定」)。
-- 浮层收起后内部 `Popup` 即被释放,再次 `ShowAt` 会重建;同一实例不要并行打开两次。
+- 浮层收起后内部 `Popup` 即被释放,再次 `ShowAt` 会重建;同一实例不要并行打开两次(`IsOpen` 为 true 时重复调用直接忽略)。
+- `Closed` 每次收起只广播一次:主动 `Close()` 会先摘掉旧 `Popup` 的回调再关它,light-dismiss 之后补调 `Close()` 也不会二次触发;旧浮层迟到的回调被识别并丢弃,不会把刚重建的新浮层误拆。
 
 ## FluentPopup
 
@@ -256,7 +258,7 @@ Fluent 无边框浮层宿主:`ContentControl`,把自身内容装进 `Popup` 贴�
 | --- | --- |
 | `void ShowBelow(FrameworkElement anchor)` | 在锚点下方浮出;宽度取 `max(anchor.ActualWidth, MinimumPopupWidth)`,高度按内容自适应。 |
 | `void ShowBelow(FrameworkElement anchor, double popupHeight)` | 同上并指定高度;`popupHeight` 为 NaN 或 ≤0 表示按内容自适应。 |
-| `void ShowBelow(FrameworkElement anchor, double popupHeight, double popupWidth)` | 蓝本同名三参重载;`popupWidth` 为 NaN 或 ≤0 时回退锚点宽度算法。anchor 为 null 时忽略。 |
+| `void ShowBelow(FrameworkElement anchor, double popupHeight, double popupWidth)` | 蓝本同名三参重载;`popupWidth` 为 NaN 或 ≤0 时回退锚点宽度算法。宽高都夹进主屏工作区(`SystemParameters.WorkArea`),超出部分被收回来;anchor 为 null 时忽略。 |
 | `void Close()` | 收起浮层,对应蓝本 `Close()`。 |
 
 ### 事件

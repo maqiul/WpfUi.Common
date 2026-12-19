@@ -23,7 +23,7 @@ namespace WpfUi.Common.Controls
     /// <item><description><c>OnDeactivate → Close</c> → <c>Popup.StaysOpen=false</c> 的 light-dismiss：点浮层外部或窗口失焦即收起。</description></item>
     /// <item><description><c>OnKeyDown(Escape) → Close</c> → <see cref="OnKeyDown"/> 里同款（焦点在浮层内时生效；<see cref="NoActivate"/> 为 true 时按键留在宿主，由宿主转发，语义与蓝本一致）。</description></item>
     /// <item><description><c>NoActivate</c> + <c>WM_MOUSEACTIVATE/MA_NOACTIVATE</c> → 同名属性：<c>false</c>（默认）打开时把键盘焦点收进浮层（Esc / 方向键直接可用，等价于蓝本激活浮窗）；<c>true</c> 时焦点留在宿主（供边打字边选建议的场景）。</description></item>
-    /// <item><description><c>ShowBelow(anchor, popupHeight, popupWidth = 0)</c>（手工定位 + WorkingArea 夹取/上下翻转）→ 同名方法重载；上下翻转与贴边夹取交给 <c>Popup</c> 的 <see cref="PlacementMode.Bottom"/> 优先 + 自动回落，无需手写。</description></item>
+    /// <item><description><c>ShowBelow(anchor, popupHeight, popupWidth = 0)</c>（手工定位 + WorkingArea 夹取/上下翻转）→ 同名方法重载；上下翻转交给 <c>Popup</c> 的 <see cref="PlacementMode.Bottom"/> 优先 + 自动回落，尺寸夹取留在本地做（WPF 只换边、不收超出工作区的宽高）。</description></item>
     /// <item><description><c>Width = Max(anchor.Width, 120)</c> 的缺省宽度 → <see cref="MinimumPopupWidth"/> + 同名算法（按锚点 <see cref="FrameworkElement.ActualWidth"/> 计）。</description></item>
     /// </list>
     /// 蓝本没有而新增：<see cref="IsOpen"/> 依赖属性（可双向绑定，替代 Show/Close 的过程式接口）、
@@ -130,7 +130,9 @@ namespace WpfUi.Common.Controls
 
         /// <summary>
         /// 在锚点下方浮出并指定尺寸，对应蓝本的 <c>ShowBelow(anchor, popupHeight, popupWidth)</c>。
-        /// 蓝本的手工「越界翻到上方 / 贴右收缩」交给 Popup 的优先下方 + 自动回落完成。
+        /// 蓝本的手工「越界翻到上方」交给 Popup 的优先下方 + 自动回落完成；
+        /// 尺寸钳制留在本地做（蓝本 <c>PlacePopup</c> 同款）：WPF 只会换边，不会把超出屏幕的宽高收回来，
+        /// 而比工作区还高的浮层两头都够不着。多屏取主屏工作区，与本库浮层既有口径一致。
         /// </summary>
         /// <param name="anchor">定位锚点。</param>
         /// <param name="popupHeight">浮层高度（DIP）；NaN 或 &lt;=0 表示按内容自适应。</param>
@@ -143,19 +145,21 @@ namespace WpfUi.Common.Controls
             }
 
             _anchor = anchor;
+            Rect area = SystemParameters.WorkArea;
 
-            if (!double.IsNaN(popupWidth) && popupWidth > 0)
+            if (FluentPainting.IsFinite(popupWidth) && popupWidth > 0)
             {
-                Width = popupWidth;
+                Width = Math.Min(popupWidth, area.Width);
             }
             else
             {
-                Width = Math.Max(anchor.ActualWidth, MinimumPopupWidth);
+                double anchorWidth = FluentPainting.IsFinite(anchor.ActualWidth) ? anchor.ActualWidth : 0;
+                Width = Math.Min(Math.Max(anchorWidth, MinimumPopupWidth), area.Width);
             }
 
-            if (!double.IsNaN(popupHeight) && popupHeight > 0)
+            if (FluentPainting.IsFinite(popupHeight) && popupHeight > 0)
             {
-                Height = popupHeight;
+                Height = Math.Min(popupHeight, area.Height);
             }
             else
             {

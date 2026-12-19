@@ -449,17 +449,17 @@ row.Children.Add(badge);
 
 ## FluentInfoBadge
 
-Fluent 信息徽标：`Value` ≤ 0 时是 16×16 的严重级别圆点，`Value` > 0 时自动加宽成数字胶囊，常用作导航项角标。类继承 `Control`，与 `FluentBadge` 同文件定义，样式在 `FluentFeedback.xaml`。
+Fluent 信息徽标：`Value` ≤ 0 时是 10×10 的严重级别圆点，`Value` > 0 时自动加宽成数字胶囊，常用作导航项角标。类继承 `Control`，与 `FluentBadge` 同文件定义，样式在 `FluentFeedback.xaml`。
 
 ### 属性
 
 | 属性 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| Value | int | 0 | 显示的数字。≤ 0 只画圆点；正数画数字并按位数加宽胶囊。元数据带 `AffectsMeasure`（回调里同时更新 `IsDot`）。 |
+| Value | int | 0 | 显示的数字。≤ 0 只画圆点；正数画数字并按实测文字宽加宽胶囊。元数据带 `AffectsMeasure`（回调里同时更新 `IsDot`）。 |
 | Severity | `InfoBadgeSeverity` | Attention | 严重级别，决定底色，见枚举表。 |
 | IsDot | bool | true | `Value` 是否 ≤ 0 的派生状态，模板据此在圆点与数字胶囊之间切换。标注 `[Browsable(false)]`，CLR 包装器只有 getter。 |
 
-公开常量：`BadgeHeight` = 16（圆点直径与胶囊高度）、`MinNumericWidth` = 18、`NumericPadding` = 10（左右内边距之和）、`DigitWidth` = 7。
+公开常量：`BadgeHeight` = 16（数字胶囊高度）、`DotSize` = 10（圆点直径）、`MinNumericWidth` = 18、`NumericPadding` = 8（左右内边距之和）、`DigitWidth` = 7（量不了文字时的每字估算宽）。
 
 `InfoBadgeSeverity` 枚举（定义于 `WpfUi.Common.Controls`，底色令牌）：
 
@@ -498,7 +498,7 @@ FluentInfoBadge done = new FluentInfoBadge { Value = 8, Severity = InfoBadgeSeve
 
 ### 备注
 
-- 尺寸由 `MeasureOverride` 给出：圆点固定 16×16；数字胶囊宽 `max(18, 10 + 位数 × 7)`、高 16。不要手动固定 `Width` / `Height`。
+- 尺寸由 `MeasureOverride` 给出：圆点固定 10×10（蓝本 1.8.1 起定为 10）；数字胶囊高 16、宽 `max(18, 8 + 数字实测宽)`，宽度按本控件实际生效的字体量取，量不了时才退回每位 `DigitWidth` = 7 的估算。不要手动固定 `Width` / `Height`。
 - 数字用 `TextBlock` 居中绘制，`FontSize` 11、SemiBold、前景 `TextFillInverseBrush`；`Value` 是 int，模板里必须走 `Binding`（`TemplateBinding` 不做类型转换），因此对 `Value` 的绑定可正常生效。
 - 圆点态由 `IsDot` 触发器把数字文本折叠，而不是把 `Value` 显示成 "0"。
 - 禁用时模板 `Opacity` 降到 0.45；控件 `Focusable` = False，不进 Tab 顺序。
@@ -563,8 +563,8 @@ SaveNotice.ShowSnackbar();
 
 ### 备注
 
-- 显示/隐藏机制有两态：放进布局时只切控件自身 `Visibility`（样式初始 `Collapsed`）；调用 `ShowSnackbar(Window)` 或静态 `Show` 时内部建一个 `Popup`（`Placement="Relative"`、`AllowsTransparency=true`、`StaysOpen=true`、不可聚焦），并把 `Child` 设为自身——此时控件从布局里"搬"进浮层，位置在每次 `Opened` / `SizeChanged` 时按宿主窗口当前尺寸重算：水平居中 `max(0, (窗口宽 - 自身宽) / 2)`、垂直 `max(0, 窗口高 - 自身高 - 16)`。
-- 换绑新窗口时先关闭并丢弃旧 `Popup` 再重建；静态 `Show` 的实例在 `Hidden` 后拆掉浮层（`Child` 置 null），控件本身不 `Dispose`，可继续复用。
+- 显示/隐藏机制有两态：放进布局时只切控件自身 `Visibility`（样式初始 `Collapsed`）；调用 `ShowSnackbar(Window)` 或静态 `Show` 时内部建一个 `Popup`（`Placement="Relative"`、`AllowsTransparency=true`、`StaysOpen=true`、不可聚焦），并把 `Child` 设为自身——此时控件从布局里"搬"进浮层，位置在本控件与宿主窗口任一方 `SizeChanged`（以及每次 `Opened`）时按宿主窗口当前尺寸重算：水平居中 `max(0, (窗口宽 - 自身宽) / 2)`、垂直 `max(0, 窗口高 - 自身高 - 16)`。
+- 换绑新窗口时先关闭并丢弃旧 `Popup` 再重建；静态 `Show` 的实例在 `Hidden` 后拆掉浮层（`Child` 置 null），控件本身不 `Dispose`，可继续复用。尺寸重算的处理器在建浮层时挂、拆浮层时摘（含宿主窗口那一份），反复弹出不会把宿主窗口的 `SizeChanged` 堆满。
 - 样式预设 `Width` 420、`MinHeight` 56、`Padding` 16,12，底色 `AcrylicBackgroundFillDefault`、描边 `SurfaceStrokeFlyout`、圆角取 `OverlayCornerRadius`（8）。标题与正文都用省略号截断，不换行。
 - 操作按钮是透明的原生 `Button`：悬停 `SubtleFillSecondary`、按下 `SubtleFillTertiary`，文字色 `AccentTextFillPrimary`。
 - 构造时设 `Focusable = false`，弹出不会抢焦点。
@@ -684,7 +684,7 @@ Fluent 加载遮罩：整块盖住宿主窗口，中间是 48 像素进度环加
 | --- | --- |
 | `FluentLoadingScreen ShowOn(Window owner)` | 盖到指定窗口上并返回自身。`owner` 为 null 或已经在显示时直接返回、不做二次挂载。 |
 | `void HideScreen()` | 移除遮罩并还原窗口原本的内容；未挂载时直接返回。 |
-| `static FluentLoadingScreen Show(Window owner, string text)` | 新建实例、设 `LoadingText`（null 归一为空串）并 `ShowOn(owner)`。 |
+| `static FluentLoadingScreen Show(Window owner, string text)` | 新建实例、设 `LoadingText`（null 归一为空串）并 `ShowOn(owner)`；该窗口已有遮罩在显示时**复用那一层**，只把文字改成最后一次请求的值并返回同一个实例。 |
 
 ### 示例
 
@@ -720,6 +720,7 @@ timer.Start();
 - 因此遮罩是**窗口内**覆盖，不是全屏置顶窗口，也不拦截其他窗口。它会盖住宿主内容并接管交互，加载结束后必须调用 `HideScreen()`。
 - 样式：底色 `SolidBackgroundFillBaseBrush`（不透明），`IsTabStop` False、构造时 `Focusable = false`；内容是一个居中的 `StackPanel`（`PART_Ring` 进度环 + `LoadingText` 文字，间距 12）。环的 `IsActive` 默认 true，所以遮罩一挂上就在转。
 - 同一实例重复 `ShowOn` 不同窗口不会自动搬迁：`IsShowing` 为 true 时直接返回，需先 `HideScreen()`。
+- 静态 `Show` 可以在同一窗口上反复调用（复用那一层、只更新文字），业务代码因此不必自己记住遮罩实例。绕开它用 `new` + `ShowOn` 叠两层时，`HideScreen()` 只揭掉自己那一层，宿主内容会一直压在剩下的遮罩下取不回来。
 
 ## FluentChatBubble
 

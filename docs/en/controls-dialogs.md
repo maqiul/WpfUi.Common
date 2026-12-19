@@ -11,8 +11,8 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 ## Shared popup conventions
 
 - **Surface colors**: overlay surfaces in this library always sit on **opaque** tokens, never the translucent `CardBackgroundFill*` (a translucent background would show through to the desktop/window content beneath the popup — a defect already fixed within the library; see the comments on `FluentPopup` and `FluentPickerBase`). Verified against `Theming\FluentPalette.ResourceProjection.cs`, the projected key is `SolidBackgroundFillQuarternaryBrush` (light `#FFFFFF`, dark `#2C2C2C`, both opaque), and the popup shell `FluentPopup`, the drawer panel `FluentDrawer`, and the notification card `FluentToastHost` all take it as their style background; the message box `FluentMessageBoxWindow` and the content dialog `FluentContentDialog` use `SolidBackgroundFillBaseBrush`, also an opaque token (light `#F3F3F3`, dark `#202020`), for their cards; the `FluentFlyout` style names `AcrylicBackgroundFillDefaultBrush`, which in this library's palette is likewise a solid value (light `#F9F9F9`, dark `#2C2C2C`), not real acrylic transparency. Translucent tokens are only allowed on the **scrim**: `SmokeFillDefaultBrush` (`#4D000000`) is used for the content-dialog smoke cover and the drawer scrim.
-- **Light-dismiss (click outside closes)**: overlays carried by a WPF `Popup` (`FluentFlyout`, `FluentPopup`) set `StaysOpen = false`, so a click outside the overlay or the host window losing focus closes them automatically; those carried by an in-window scrim (`FluentContentDialog`, `FluentDrawer`) close when the scrim is clicked.
-- **Esc semantics**: in `FluentMessageBoxWindow` the button carrying `DialogResult.Cancel` is set `IsCancel`, Enter triggers the primary button (`IsDefault`) and Esc triggers cancel; `FluentContentDialog` intercepts Esc in its own `OnKeyDown`, records `Result = Close`, then fires `CloseButtonClick` and `Closed` in order; `FluentPopup` intercepts Esc in `OnKeyDown` (focus must be inside the overlay, i.e. `NoActivate = false`; with `NoActivate = true` the keystroke stays with the host, which forwards it); `FluentDrawer` hooks the host window's `PreviewKeyDown` while open, gated by `CloseOnEscape`; `FluentToastHost` is a non-focusable attention window with no Esc semantics.
+- **Light-dismiss (click outside closes)**: overlays carried by a WPF `Popup` (`FluentFlyout`, `FluentPopup`) set `StaysOpen = false`, so a click outside the overlay or the host window losing focus closes them automatically; those carried by an in-window scrim (`FluentContentDialog`, `FluentDrawer`) close when the scrim is clicked. A dismissed overlay also rewinds its own open state, so an external `IsOpen` binding never reads a stale true after the layer has vanished. On a control that can be opened repeatedly, the late `Popup.Closed` of an already-discarded layer must not tear down a newly built one, and `Closed` is broadcast exactly once per dismissal — the active-close path unhooks the old callback first, and a light-dismiss followed by an extra `Close()` must not fire a second time.
+- **Esc semantics**: in `FluentMessageBoxWindow` the button carrying `DialogResult.Cancel` is set `IsCancel`, Enter triggers the primary button (`IsDefault`) and Esc triggers cancel; while its scrim is up, `FluentContentDialog` hooks the host window's `PreviewKeyDown`, so Esc takes the close-button path (`Result = Close`, then `CloseButtonClick` and `Closed`) even when keyboard focus never entered the dialog; `FluentPopup` intercepts Esc in `OnKeyDown` (focus must be inside the overlay, i.e. `NoActivate = false`; with `NoActivate = true` the keystroke stays with the host, which forwards it); `FluentDrawer` hooks the host window's `PreviewKeyDown` while open, gated by `CloseOnEscape`; `FluentToastHost` is a non-focusable attention window with no Esc semantics.
 
 ## FluentMessageBox
 
@@ -181,7 +181,8 @@ private void OnShowContentDialog(object sender, RoutedEventArgs e)
 ### Notes
 
 - Not a window-level modal block: the scrim sits over the host window's content (`WindowOverlayHost` re-lays the original content, the scrim, and the dialog together), while the host window itself can still be operated at the system level; use `FluentMessageBox` for true modality.
-- After `Show`, keyboard focus moves into the primary button (or the dialog itself when there is no primary button), so Enter/arrow keys act inside the dialog.
+- After `Show`, keyboard focus goes to the **first visible button** (primary → secondary → close; a button left empty is `Collapsed`, and a collapsed button cannot take focus, which previously left focus in the host so the dialog never saw a keystroke). Only when no button is visible does the dialog itself take focus. The element that held focus in the host before `Show` is remembered and given focus back on `Close`.
+- The Esc fallback hangs on the host window's `PreviewKeyDown`: even when focus never made it into the dialog (an inactive host window, or a click on the body), pressing Esc behaves exactly like the close button. When the host window itself closes, the dialog `Close`s along with it instead of leaving an orphaned overlay host.
 - All three footer buttons close the dialog automatically; no need to call `Close` from the handlers. For "validation failed, keep it open", draw your own window.
 - The card surface uses opaque `SolidBackgroundFillBaseBrush` plus a `SurfaceStrokeFlyoutBrush` stroke; the scrim is the exception where the popup conventions allow show-through (it is a smoke cover by nature).
 
@@ -231,7 +232,8 @@ private void OnShowFlyout(object sender, RoutedEventArgs e)
 ### Notes
 
 - The style lives in `Themes\Controls\FluentDialogs.xaml`: corner radius `OverlayCornerRadius`, a `SurfaceStrokeFlyoutBrush` stroke, a `DropShadowEffect`, and a background naming `AcrylicBackgroundFillDefaultBrush` (solid in this library; see "Shared popup conventions").
-- Once the flyout collapses, the internal `Popup` is released, and the next `ShowAt` rebuilds it; do not open one instance twice in parallel.
+- Once the flyout collapses, the internal `Popup` is released, and the next `ShowAt` rebuilds it; opening the same instance twice in parallel is ignored (`ShowAt` returns while `IsOpen` is true).
+- `Closed` fires once per dismissal: the active `Close()` unhooks the old `Popup`'s callback before closing it, so a light-dismiss followed by an extra `Close()` — or a late callback from an already-discarded layer — never produces a second broadcast or tears down a freshly rebuilt overlay.
 
 ## FluentPopup
 
@@ -256,7 +258,7 @@ Constants: `MinimumPopupWidth = 120` — the overlay's minimum width (DIP) when 
 | --- | --- |
 | `void ShowBelow(FrameworkElement anchor)` | Floats below the anchor; width is `max(anchor.ActualWidth, MinimumPopupWidth)`, height adapts to content. |
 | `void ShowBelow(FrameworkElement anchor, double popupHeight)` | As above with an explicit height; a `popupHeight` of NaN or ≤0 means adapt to content. |
-| `void ShowBelow(FrameworkElement anchor, double popupHeight, double popupWidth)` | The blueprint's same-named three-parameter overload; a NaN or ≤0 `popupWidth` falls back to the anchor-width algorithm. Ignored when anchor is null. |
+| `void ShowBelow(FrameworkElement anchor, double popupHeight, double popupWidth)` | The blueprint's same-named three-parameter overload; a NaN or ≤0 `popupWidth` falls back to the anchor-width algorithm. Both dimensions are clamped into the primary screen's working area (`SystemParameters.WorkArea`) — WPF's `Popup` only flips sides, it never shrinks an oversized layer. Ignored when anchor is null. |
 | `void Close()` | Collapses the overlay, matching the blueprint `Close()`. |
 
 ### Events

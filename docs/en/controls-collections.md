@@ -364,13 +364,14 @@ private void OnNodeExpandedChanged(object sender, FluentTreeNodeEventArgs e)
 | Icon | IconElement | null | Node icon. `IconElement` carries an `IconElementTypeConverter`, so an icon-name string can be written directly in XAML; on the C# side there are implicit conversions from `SymbolRegular` / `SymbolFilled` to `IconElement`. |
 | Tag | object | null | Business data carried along with the node. |
 | IsExpanded | bool | `false` | Expansion state; `FluentTreeViewItemStyle` synchronizes it with the container through a two-way `IsExpanded` binding, so changing the value refreshes the UI and raises `NodeExpandedChanged`. |
-| Nodes | ObservableCollection&lt;FluentTreeNode&gt; | empty collection created in the constructor | Child nodes; the setter is kept so a tree can be written in XAML with implicit-collection syntax. Collection changes propagate automatically through the `ObservableCollection`. |
+| Nodes | ObservableCollection&lt;FluentTreeNode&gt; | empty collection created in the constructor | Child nodes; the setter is kept so a tree can be written in XAML with implicit-collection syntax. Collection changes propagate automatically through the `ObservableCollection`. The instance created by the constructor is a guarded subclass: putting a node into itself or into one of its descendants throws `ArgumentException` (the blueprint's same-named guard) so hierarchical walks cannot loop; assigning an ordinary external collection through the setter gives up that protection. |
 
 There is a single parameterless constructor `FluentTreeNode()` (the blueprint's `FluentTreeNode(string, params FluentTreeNode[])` overload is not provided; use an object initializer plus `Nodes.Add`).
 
 ### Notes
 
 - Nested levels work through style self-reference: `FluentTreeViewItemStyle` sets an `ItemContainerStyle` again inside itself, so the second level down is a Fluent row as well.
+- The hover wash lights only the row under the cursor: that trigger in the template carries `SourceName="Row"` so it watches the header border. The item template embeds its own `ItemsPresenter`, and WPF reports `IsMouseOver` as true for every ancestor of the element under the mouse, so binding the trigger to the `TreeViewItem` itself would light the whole ancestor chain when a deep node is hovered.
 - Branches without children have their arrow collapsed by a template trigger (`HasItems` false); clicking the arrow only expands without selecting, clicking anywhere else in the row selects it.
 - When binding your own data classes, use a `HierarchicalDataTemplate` and point its `ItemsSource` at the child collection property; in that case the `Node` argument of `NodeExpandedChanged` is null.
 - To caption rows by field (`DisplayMemberPath`), clear the template you are holding first: `tree.ItemTemplate = null; tree.DisplayMemberPath = "Name";`. The constructor pre-installs the hierarchical template matching `FluentTreeNode`, and the native `ItemsControl` treats `DisplayMemberPath` as mutually exclusive with `ItemTemplate` / `ItemTemplateSelector`, so setting the path directly throws (the same semantics as a native `ListBox`, not a restriction of this library).
@@ -535,7 +536,7 @@ A tree-shaped multi-column grid: derived from `ListView` and rendered with `List
 | Columns | ObservableCollection&lt;FluentTreeGridColumn&gt; | empty collection | Column definitions (matches the blueprint `Columns`); adding or removing columns and changes to a column's `Title` / `TextAlign` trigger `Rebuild()`; a change of `Width` alone only syncs column widths in place. |
 | RootNodes | ObservableCollection&lt;FluentTreeGridNode&gt; | empty collection | Root node collection (matches the blueprint `RootNodes`); adding and removing attach/detach hooks automatically and rebuild the visible rows. |
 | VisibleRows | ReadOnlyCollection&lt;FluentTreeGridRow&gt; | read-only snapshot view | The currently flattened visible rows (matches the blueprint's `_visibleRows`); a new wrapper is built on every read. |
-| SelectedNode | FluentTreeGridNode | null (when no row is selected) | Selected node; assignment looks the node up by reference among the visible rows and, on a hit, positions `SelectedItem` and calls `ScrollIntoView`; a miss is silently ignored. `Browsable(false)`. |
+| SelectedNode | FluentTreeGridNode | null (when no row is selected) | Selected node; assignment looks the node up by reference among the visible rows and, on a hit, positions `SelectedItem` and calls `ScrollIntoView`; a miss is silently ignored. **It still returns the original node while a collapsed parent hides it** (folding is not removal — same rule as the blueprint), and the selected row is restored when the branch opens again; only taking the node out of the tree clears it. `Browsable(false)`. |
 | ItemHeight | double | `30.0` | Single-row height (a constant 30 in the blueprint, here a tunable DP). |
 | CornerRadius | CornerRadius | `4` (`AddOwner`) | Shell corner radius. |
 | ItemsSource | IEnumerable | used internally | Points at the internal flat row collection `_rows` from the constructor; the blueprint has no counterpart, do not assign it. |
@@ -552,7 +553,7 @@ A tree-shaped multi-column grid: derived from `ListView` and rendered with `List
 
 | Method | Signature | Description |
 | --- | --- | --- |
-| Rebuild | `void Rebuild()` | Rebuilds the visible rows and the columns; the selection is preserved by node reference across the rebuild. `IsExpanded` and node-collection changes already trigger it; after an in-place change to `Cells` content you must call it yourself. |
+| Rebuild | `void Rebuild()` | Rebuilds the visible rows and the columns; the selection is preserved by node reference across the rebuild — a node merely hidden by a collapsed parent is kept and reselected when it reappears, and only a node that left the tree is cleared (with the change broadcast). `IsExpanded` and node-collection changes already trigger it; after an in-place change to `Cells` content you must call it yourself. |
 
 ### Examples
 
@@ -596,7 +597,7 @@ Constructors: `FluentTreeGridColumn()`, `FluentTreeGridColumn(string title, doub
 | Tag | object | null | Business data carried along with the node. |
 | Cells | List&lt;string&gt; | empty list created in the constructor | Cell text for the columns after the first; column c reads `Cells[c - 1]`, column 0 falls back to `Text`, out of range yields an empty string. |
 | IsExpanded | bool | `false` | Expansion state; a change rebuilds the visible rows automatically and raises `NodeExpandedChanged` (the blueprint needed a manual `Rebuild`). |
-| Nodes | ObservableCollection&lt;FluentTreeGridNode&gt; | created in the constructor | Child node collection. |
+| Nodes | ObservableCollection&lt;FluentTreeGridNode&gt; | created in the constructor | Child node collection. The instance created by the constructor is a guarded subclass: putting a node into itself or into one of its descendants throws `ArgumentException` (the blueprint's same-named guard), otherwise flattening in `AppendVisible` would recurse around the cycle until the stack overflows. |
 
 Constructors: `FluentTreeGridNode()`, `FluentTreeGridNode(string text, params FluentTreeGridNode[] children)`.
 
@@ -609,6 +610,7 @@ Constructors: `FluentTreeGridNode()`, `FluentTreeGridNode(string text, params Fl
 - Keyboard semantics follow the blueprint: Up/Down/Home/End move the selection through the native `Selector`; Right (`Key.Right`) expands the current row when it has collapsed children, Left collapses an expanded row, and neither is swallowed for a leaf or an unexpandable row.
 - Styles: shell `FluentTreeGridShellTemplate` (fixed header band, opaque `SolidBackgroundFillSecondary` underneath, horizontal offset synchronized in code), row `FluentTreeGridRowItemStyle` (selection is an `AccentFillSecondary` background plus a 3-wide accent bar on the left, one `DividerStroke` at the row bottom), column header `FluentTreeGridColumnHeaderStyle` (36 tall, vertical separators between the remaining columns).
 - Cell content is built entirely in code: the tree column = indent + `FluentTreeGridChevron` + `SymbolIcon` + `TextBlock`; the other columns = a `TextBlock` with a left border line, values resolved by an internal `CellTextConverter` (mapping `Node.Cells` by column number, OneWay).
+- The selection survives folding: `Rebuild()` clears `SelectedNode` and raises `SelectedNodeChanged` only when the selected node **leaves the tree**. A node hidden by a collapsed parent is kept, with no broadcast (firing an empty selection here would make hosts drop their filter/detail context and never recover on re-expand); once the node reappears, `SelectedItem` is pointed back at its row.
 - The header parts are named `TreeGridHeaderScroll` / `TreeGridListScroll`, and the whole table is rebuilt when a row object's `IsExpanded` changes, so change data through the `RootNodes` / `Nodes` collections and node properties, never by touching `ItemsSource` directly.
 
 ## FluentTransfer

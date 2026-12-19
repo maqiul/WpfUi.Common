@@ -78,11 +78,7 @@ namespace WpfUi.Common.Controls
                 Focusable = false
             };
 
-            _popup.Closed += delegate
-            {
-                _popup = null;
-                Closed?.Invoke(this, EventArgs.Empty);
-            };
+            _popup.Closed += OnPopupClosed;
 
             _popup.IsOpen = true;
         }
@@ -90,11 +86,33 @@ namespace WpfUi.Common.Controls
         /// <summary>主动收起浮层。</summary>
         public void Close()
         {
-            if (_popup != null)
+            Popup popup = _popup;
+            if (popup == null)
             {
-                _popup.IsOpen = false;
-                _popup.Child = null;
+                return;
             }
+
+            // 先摘钩再关：Popup.Closed 可能延到下一轮派发，届时 _popup 已经是新浮层了
+            popup.Closed -= OnPopupClosed;
+            _popup = null;
+            popup.IsOpen = false;
+            popup.Child = null;
+            Closed?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>点浮层外部等自动收起的收尾；只认当前那一个浮层，旧浮层迟到的回调不许拆新浮层。</summary>
+        private void OnPopupClosed(object sender, EventArgs e)
+        {
+            Popup popup = sender as Popup;
+            if (!ReferenceEquals(popup, _popup))
+            {
+                return;
+            }
+
+            popup.Closed -= OnPopupClosed;
+            popup.Child = null;
+            _popup = null;
+            Closed?.Invoke(this, EventArgs.Empty);
         }
     }
 }

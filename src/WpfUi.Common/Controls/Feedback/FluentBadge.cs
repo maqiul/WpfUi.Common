@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using WpfUi.Common.Theming;
 
 namespace WpfUi.Common.Controls
@@ -66,21 +67,24 @@ namespace WpfUi.Common.Controls
     }
 
     /// <summary>
-    /// 信息徽标：<c>Value</c> 为 0 时是 16x16 圆点，大于 0 时自动加宽成数字胶囊。
+    /// 信息徽标：<c>Value</c> 为 0 时是 10x10 圆点，大于 0 时自动按实测文字宽度加宽成数字胶囊。
     /// 对应 WinformUi 的 <c>FluentInfoBadge</c>。
     /// </summary>
     [ToolboxItem(true)]
-    [Description("Fluent 信息徽标，Value=0 为圆点，>0 显示数字并自动加宽。")]
+    [Description("Fluent 信息徽标，Value=0 为圆点，>0 显示数字并按实测宽度自动加宽。")]
     public class FluentInfoBadge : Control
     {
-        /// <summary>圆点直径 / 胶囊高度（WinformUi 同款 16）。</summary>
+        /// <summary>胶囊高度（蓝本 FitSize 的 16）。</summary>
         public const double BadgeHeight = 16;
+
+        /// <summary>圆点直径（蓝本 1.8.1 起定为 10，与文档口径一致）。</summary>
+        public const double DotSize = 10;
 
         /// <summary>数字胶囊最小宽度。</summary>
         public const double MinNumericWidth = 18;
 
-        /// <summary>数字胶囊左右内边距之和。</summary>
-        public const double NumericPadding = 10;
+        /// <summary>数字胶囊左右内边距之和（蓝本 FitSize 的 Scale(8)）。</summary>
+        public const double NumericPadding = 8;
 
         /// <summary>单个数字占宽。</summary>
         public const double DigitWidth = 7;
@@ -147,17 +151,47 @@ namespace WpfUi.Common.Controls
             get { return (bool)GetValue(IsDotProperty); }
         }
 
-        /// <summary>数字位数决定的期望宽度；圆点固定 16x16。</summary>
+        /// <summary>数字位数决定的期望宽度；圆点固定 <see cref="DotSize"/> 方形。</summary>
         protected override Size MeasureOverride(Size availableSize)
         {
             if (Value <= 0)
             {
-                return new Size(BadgeHeight, BadgeHeight);
+                return new Size(DotSize, DotSize);
             }
 
-            int digits = Value.ToString().Length;
-            double width = Math.Max(MinNumericWidth, NumericPadding + digits * DigitWidth);
-            return new Size(width, BadgeHeight);
+            return new Size(Math.Max(MinNumericWidth, NumericPadding + MeasureCaptionWidth()), BadgeHeight);
+        }
+
+        /// <summary>
+        /// 用本控件实际生效的字体量一次数字宽度（蓝本 1.8.1 起改成实测，不再按位数估算）；
+        /// 量不了（字体没定、测量异常）才退回 <see cref="DigitWidth"/> 的每字估算。
+        /// </summary>
+        private double MeasureCaptionWidth()
+        {
+            try
+            {
+                FontFamily family = FontFamily;
+                if (family == null)
+                {
+                    return DigitWidth * Value.ToString().Length;
+                }
+
+                FormattedText text = FluentPainting.Text(
+                    Value.ToString(),
+                    Brushes.Black,
+                    family,
+                    FontSize,
+                    FontWeights.SemiBold,
+                    double.MaxValue,
+                    TextAlignment.Left,
+                    this);
+                double width = text.WidthIncludingTrailingWhitespace;
+                return width > 0 ? width : DigitWidth * Value.ToString().Length;
+            }
+            catch (InvalidOperationException)
+            {
+                return DigitWidth * Value.ToString().Length;
+            }
         }
     }
 }

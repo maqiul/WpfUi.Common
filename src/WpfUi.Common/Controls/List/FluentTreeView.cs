@@ -304,10 +304,16 @@ namespace WpfUi.Common.Controls
 
         private static bool TryFindPath(System.Collections.IEnumerable items, FluentTreeNode node, System.Collections.Generic.List<object> path)
         {
+            return TryFindPath(items, node, path, new System.Collections.Generic.HashSet<FluentTreeNode>());
+        }
+
+        /// <summary>带访问集下潜：外部集合绕开 <see cref="FluentTreeNode"/> 的成环守卫时，这里也不能把进程走下去。</summary>
+        private static bool TryFindPath(System.Collections.IEnumerable items, FluentTreeNode node, System.Collections.Generic.List<object> path, System.Collections.Generic.HashSet<FluentTreeNode> seen)
+        {
             foreach (object item in items)
             {
                 var data = item as FluentTreeNode;
-                if (data == null)
+                if (data == null || !seen.Add(data))
                 {
                     continue;
                 }
@@ -318,7 +324,7 @@ namespace WpfUi.Common.Controls
                     return true;
                 }
 
-                if (TryFindPath(data.Nodes, node, path))
+                if (TryFindPath(data.Nodes, node, path, seen))
                 {
                     return true;
                 }
@@ -398,7 +404,7 @@ namespace WpfUi.Common.Controls
     {
         public FluentTreeNode()
         {
-            Nodes = new ObservableCollection<FluentTreeNode>();
+            Nodes = new FluentTreeNodeCollection(this);
         }
 
         private string _text = string.Empty;
@@ -458,8 +464,52 @@ namespace WpfUi.Common.Controls
             }
         }
 
-        /// <summary>子节点集合，构造时即创建；保留 setter 是为了能在 XAML 里用隐式集合语法写树。</summary>
+        /// <summary>
+        /// 子节点集合，构造时即创建（默认实例带「不能把自己装进自己」的守卫，见 <see cref="FluentTreeNodeCollection"/>）；
+        /// 保留 setter 是为了能在 XAML 里用隐式集合语法写树，但换上的外部集合不再受该守卫保护。
+        /// </summary>
         public ObservableCollection<FluentTreeNode> Nodes { get; set; }
+
+        /// <summary>
+        /// 本节点或其任一后代是否是 <paramref name="node"/>。带访问集，
+        /// 已经成环的脏数据也不会把调用方一起拖进死循环。
+        /// </summary>
+        internal bool Holds(FluentTreeNode node)
+        {
+            if (node == null)
+            {
+                return false;
+            }
+
+            var visited = new System.Collections.Generic.HashSet<FluentTreeNode>();
+            var pending = new System.Collections.Generic.Stack<FluentTreeNode>();
+            pending.Push(this);
+
+            while (pending.Count > 0)
+            {
+                FluentTreeNode current = pending.Pop();
+                if (ReferenceEquals(current, node))
+                {
+                    return true;
+                }
+
+                if (!visited.Add(current))
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < current.Nodes.Count; i++)
+                {
+                    FluentTreeNode child = current.Nodes[i];
+                    if (child != null)
+                    {
+                        pending.Push(child);
+                    }
+                }
+            }
+
+            return false;
+        }
 
         private void Raise(string propertyName)
         {
@@ -467,6 +517,40 @@ namespace WpfUi.Common.Controls
             if (handler != null)
             {
                 handler(this, new PropertyChangedEventArgs(propertyName));
+            }
+        }
+
+        /// <summary>
+        /// 带成环守卫的子节点集合：把节点装进它自己或它的后代里，拉平与查找会跟着环一直走下去，
+        /// 直接栈溢出把进程带走，所以在这里就地拒绝（蓝本 <c>FluentTreeNodeCollection.Guard</c> 同款）。
+        /// </summary>
+        private sealed class FluentTreeNodeCollection : ObservableCollection<FluentTreeNode>
+        {
+            private readonly FluentTreeNode _owner;
+
+            public FluentTreeNodeCollection(FluentTreeNode owner)
+            {
+                _owner = owner;
+            }
+
+            protected override void InsertItem(int index, FluentTreeNode item)
+            {
+                Guard(item);
+                base.InsertItem(index, item);
+            }
+
+            protected override void SetItem(int index, FluentTreeNode item)
+            {
+                Guard(item);
+                base.SetItem(index, item);
+            }
+
+            private void Guard(FluentTreeNode item)
+            {
+                if (item != null && (ReferenceEquals(item, _owner) || item.Holds(_owner)))
+                {
+                    throw new ArgumentException("节点不能放进自己里面。", "item");
+                }
             }
         }
     }

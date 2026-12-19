@@ -882,12 +882,19 @@ namespace WpfUi.Common.Controls
                 created = IntPtr.Zero;
             }
 
-            ReleaseIconHandle();
+            // 新句柄先顶上、推给 shell，再弃旧句柄：反过来的话中间那一下 shell 手里是已销毁的 HICON，
+            // 托盘会闪过空白或默认图标（蓝本 SetIcon 的同一顺序判定）。
+            IntPtr previous = _iconHandle;
             _iconHandle = created;
 
             if (_registered)
             {
                 Modify(ShellNotifyIcon.NIF_ICON | ShellNotifyIcon.NIF_TIP);
+            }
+
+            if (previous != IntPtr.Zero)
+            {
+                ShellNotifyIcon.DestroyIcon(previous);
             }
         }
 

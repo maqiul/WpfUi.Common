@@ -449,13 +449,13 @@ row.Children.Add(badge);
 
 ## FluentInfoBadge
 
-Fluent info badge: a 16×16 severity-colored dot when `Value` ≤ 0, automatically widened into a numeric capsule when `Value` > 0; commonly used as a corner mark on navigation items. The class derives from `Control`, is defined in the same file as `FluentBadge`, and its style lives in `FluentFeedback.xaml`.
+Fluent info badge: a 10×10 severity-colored dot when `Value` ≤ 0, automatically widened into a numeric capsule when `Value` > 0; commonly used as a corner mark on navigation items. The class derives from `Control`, is defined in the same file as `FluentBadge`, and its style lives in `FluentFeedback.xaml`.
 
 ### Properties
 
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
-| Value | int | 0 | The number shown. ≤ 0 draws only the dot; a positive number draws digits and widens the capsule by digit count. Metadata carries `AffectsMeasure` (the callback also updates `IsDot`). |
+| Value | int | 0 | The number shown. ≤ 0 draws only the dot; a positive number draws digits and widens the capsule by the measured text width. Metadata carries `AffectsMeasure` (the callback also updates `IsDot`). |
 | Severity | `InfoBadgeSeverity` | Attention | Severity level, deciding the fill color; see the enum table. |
 | IsDot | bool | true | Derived state of whether `Value` ≤ 0; the template switches between the dot and the numeric capsule based on it. Marked `[Browsable(false)]`; the CLR wrapper is getter-only. |
 
@@ -498,7 +498,7 @@ FluentInfoBadge done = new FluentInfoBadge { Value = 8, Severity = InfoBadgeSeve
 
 ### Notes
 
-- Sizes come from `MeasureOverride`: the dot is fixed at 16×16; the numeric capsule is `max(18, 10 + digits × 7)` wide and 16 tall. Do not pin `Width` / `Height` manually.
+- Sizes come from `MeasureOverride`: the dot is a fixed 10×10 (set to 10 from blueprint 1.8.1 onward); the numeric capsule is 16 tall and `max(18, 8 + measured digit width)` wide — the width is measured with the font this control actually renders in, and only falls back to the `DigitWidth` = 7 per-character estimate when measurement is impossible. Do not pin `Width` / `Height` manually.
 - The number is drawn centered in a `TextBlock`, `FontSize` 11, SemiBold, foreground `TextFillInverseBrush`; `Value` is an int, so the template must go through `Binding` (`TemplateBinding` performs no type conversion), and bindings on `Value` therefore work normally.
 - The dot state collapses the numeric text via an `IsDot` trigger, rather than displaying `Value` as "0".
 - When disabled the template `Opacity` drops to 0.45; the control sets `Focusable` = False and stays out of the Tab order.
@@ -563,8 +563,8 @@ SaveNotice.ShowSnackbar();
 
 ### Notes
 
-- The show/hide mechanism has two modes: placed in the layout, it only toggles the control's own `Visibility` (the style starts `Collapsed`); when `ShowSnackbar(Window)` or the static `Show` is called, an internal `Popup` is built (`Placement="Relative"`, `AllowsTransparency=true`, `StaysOpen=true`, not focusable) with `Child` set to itself — the control is then "moved" from the layout into the popup, and its position is recomputed on every `Opened` / `SizeChanged` against the host window's current size: horizontally centered at `max(0, (window width - own width) / 2)`, vertically at `max(0, window height - own height - 16)`.
-- Rebinding to a new window closes and discards the old `Popup` before rebuilding it; instances from the static `Show` tear down the popup after `Hidden` (`Child` set to null). The control itself is not `Dispose`d and can be reused.
+- The show/hide mechanism has two modes: placed in the layout, it only toggles the control's own `Visibility` (the style starts `Collapsed`); when `ShowSnackbar(Window)` or the static `Show` is called, an internal `Popup` is built (`Placement="Relative"`, `AllowsTransparency=true`, `StaysOpen=true`, not focusable) with `Child` set to itself — the control is then "moved" from the layout into the popup, and its position is recomputed whenever this control or the host window raises `SizeChanged` (and on every `Opened`) against the host window's current size: horizontally centered at `max(0, (window width - own width) / 2)`, vertically at `max(0, window height - own height - 16)`.
+- Rebinding to a new window closes and discards the old `Popup` before rebuilding it; instances from the static `Show` tear down the popup after `Hidden` (`Child` set to null). The control itself is not `Dispose`d and can be reused. The handlers that recompute the position are attached when the popup is built and removed when it is torn down (including the host window's `SizeChanged`), so repeated popups never pile handlers onto the host.
 - The style presets `Width` 420, `MinHeight` 56, `Padding` 16,12, background `AcrylicBackgroundFillDefault`, stroke `SurfaceStrokeFlyout`, corner radius from `OverlayCornerRadius` (8). Title and body both truncate with an ellipsis instead of wrapping.
 - The action button is a transparent native `Button`: hover `SubtleFillSecondary`, pressed `SubtleFillTertiary`, text color `AccentTextFillPrimary`.
 - The constructor sets `Focusable = false`, so showing the snackbar steals no focus.
@@ -720,6 +720,7 @@ timer.Start();
 - The overlay therefore covers **inside the window**: it is not a full-screen topmost window and does not intercept other windows. It covers the host content and takes over interaction, so `HideScreen()` must be called when loading ends.
 - Style: background `SolidBackgroundFillBaseBrush` (opaque), `IsTabStop` False, `Focusable = false` in the constructor; the content is a centered `StackPanel` (`PART_Ring` progress ring + `LoadingText` text, 12 apart). The ring's `IsActive` defaults to true, so the overlay starts spinning the moment it mounts.
 - Re-calling `ShowOn` with the same instance on a different window does not move it automatically: when `IsShowing` is true it returns immediately — call `HideScreen()` first.
+- The static `Show` can be called repeatedly for the same window (it reuses that layer and only updates the text), so application code does not have to remember the overlay instance. If you bypass it and stack two layers with `new` + `ShowOn`, `HideScreen()` only removes its own layer and the window content stays trapped under the remaining overlay.
 
 ## FluentChatBubble
 

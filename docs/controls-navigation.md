@@ -362,6 +362,8 @@ private void UpdateTabViewHint()
 ### 备注
 
 - 拖动换序的前置条件：`CanReorderTabs` 为 true、按左键、且**没有使用 `ItemsSource` 绑定**（`ItemsSource != null` 时直接不接管拖动，避免改动只读视图）。按下点与移动量超过 4 DIP 才算拖动，落点按命中到的页签索引插入。
+- 换序按**对象引用**保住选中：拖的正是当前页签时，`RemoveAt` 会让 `Selector` 丢掉选中、内容区一片空白，所以插入后按引用把 `SelectedItem` 还原回去（蓝本 `MoveTab` 同款）。
+- 拖拽状态有三条收尾路径：正常抬起、鼠标捕获被别处抢走（`LostMouseCapture`，蓝本 `OnCaptureLost` 兜的就是这一段）、以及移动事件里读到按键已松开。任何一条都必须复位 `_isDraggingTab` / `_dragIndex`，否则残留的旧索引会让下一次随手横扫表头误换序。
 - 页签外观与普通选项卡不同：浏览器式样式用 `ControlFillDefault` 作选中底色、顶部 2px 强调条（左右各缩进 8）、上圆角 8；内容区只描一根发丝线、下方两角圆角 4。
 - 标题优先 `Title`：样式里 `Header` 为 null 时显示 `TitleSite`（`TextBlock`，`TextTrimming=CharacterEllipsis`），设了 `Header` 则改用 `HeaderSite` 呈现 `Header`。
 - `IsClosable` 的"显式"判定包含"在 XAML 里写了但等于默认值"这种情况——实现会读本地值快照，因此 `IsClosable="False"` 一定生效。
