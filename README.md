@@ -286,6 +286,41 @@ Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
+### 1.2.2
+
+- 蓝本复查的第二轮，只修不扩：这一轮挑的是浮层族、树/表族、瞬时反馈族，按「模板与注释承诺过什么」和「蓝本 12-15 之后又改了什么」两条线逐条核。
+- 修 `FluentLoadingScreen.Show(owner, text)` 叠层：同一窗口二次 `Show` 会再包一层遮罩，而 `HideScreen()` 只揭自己那一层，
+  宿主内容永久压在剩下的遮罩下取不回来。现在按蓝本 `FluentDialogs` 的做法复用那一层，只把文字改成最后一次请求的值并返回同一实例。
+- 修 `FluentContentDialog` 的按键与焦点：留空的按钮是 `Collapsed`，而收起状态的元素在 WPF 里拿不到焦点，
+  于是「焦点送进主按钮」把键盘留在了宿主，对话框自己的 `OnKeyDown` 永远收不到 Esc——本库文档承诺的 Esc 根本没实现。
+  现在焦点给第一颗**可见**按钮（主→次→关闭），Esc 兜底挂在宿主窗口的 `PreviewKeyDown`，宿主窗口关闭时对话框同步收起，
+  `Show` 前宿主里打字的元素在 `Close` 时归还焦点。
+- 修 `FluentTreeView` 的悬停起底：条目模板里嵌着 `ItemsPresenter`，而 WPF 对鼠标元素的所有祖先都报 `IsMouseOver = true`，
+  触发器挂在 `TreeViewItem` 自身会让悬停深层节点时整条祖先链一起亮。改成 `SourceName="Row"` 只判标题行，与蓝本按 `_hoverIndex`
+  只点亮光标那一行一致。
+- 修 `FluentTreeGrid` 的选中随折叠丢失：`Rebuild()` 以前把「被父级折叠挡住」当成「选中没了」，清掉 `SelectedNode` 还广播一次空选中，
+  宿主在事件里丢掉的筛选/详情上下文重展开也回不来。现在按蓝本 `Rebuild` 的判定：只有节点真离开树才清并广播，折叠期间保留、重展开自动指回那一行。
+- 补成环守卫：`FluentTreeNode.Nodes` 与 `FluentTreeGridNode.Nodes` 现在构造时创建带守卫的集合子类，把节点装进自己或自己的后代直接抛
+  `ArgumentException`（蓝本 12-15 轮同名 `Guard`）。此前脏数据会让拉平递归沿环走下去，栈溢出直接带走进程。
+- 修 `FluentSnackbar` 的贴底位置：偏移是算出来的，蓝本靠 `Anchor=Bottom` 天然跟随，而本库只听了自身 `SizeChanged`——
+  显示期间宿主窗口改大小，消息条就留在旧位置。现在宿主窗口的尺寸变化同样重算，且处理器在建/拆浮层时对称挂摘，反复弹出不堆处理器。
+- 修 `FluentCheckComboBox` 的广播口径并补 `RefreshItems()`：`SelectAll()` / `ClearSelection()` 在状态没变时不再重画容器、不再发
+  `CheckedItemsChanged`（宿主多半在事件里重画整页）；条目从列表里被剪掉时现在会广播，此前监听方一直按旧集合筛选；
+  新增蓝本同名的 `RefreshItems()` 用于条目来自不通知的数据源时重读，重读换绑会先经过一次「集合清空」，剪除被按住到重读完成后按最终内容执行，
+  不会把仍在新列表里的勾选一起丢掉。
+- 跟上蓝本 1.8.1 的 `FluentInfoBadge`：圆点从 16×16 改为 10×10（新增同名常量 `DotSize`），数字胶囊的内缩从 10 改 8、宽度改为按本控件实际生效字体
+  **实测**（量不了才退回每位 7 的估算），此前按位数估算会把三位数裁进胶囊外。
+- 修 `FluentPopup.ShowBelow(anchor, height, width)` 不夹尺寸：WPF 的 `Popup` 放不下只会换边，不会把超出工作区的宽高收回来，
+  比工作区还高的浮层两头都够不着。现在宽高都夹进 `SystemParameters.WorkArea`（多屏取主屏，与本库浮层既有口径一致），顺带挡住锚点宽度为 NaN 的情况。
+- 修 `FluentFlyout` 的收尾：主动 `Close()` 先摘旧 `Popup` 的回调再关它，light-dismiss 之后补一次 `Close()` 不再二次广播 `Closed`；
+  旧浮层迟到的回调被识别并丢弃，不会把刚重建的新浮层误拆。
+- 修 `FluentNotifyIcon` 换图标的顺序：先销毁旧 HICON 再装新的，托盘会短暂持着已释放的句柄（图标闪空或画花）。现在先造先装、旧的后销毁。
+- 修 `FluentTabView` 拖拽换序的两处收尾：拖的正是选中页签时，`RemoveAt` 会让 `Selector` 丢掉选中、内容区一片空白，现在插入后按对象引用把
+  `SelectedItem` 还原（蓝本 `MoveTab` 同款）；捕获被别处抢走（切窗、系统弹窗）时抬起事件根本送不到，拖拽状态会留在原地，
+  下一次随手横扫表头就按旧索引误换序——现在补 `LostMouseCapture` 与「按键已松」两条兜底收尾（蓝本 `OnCaptureLost` 同一段）。
+- 冒烟 194 → 197 项：新增遮罩复用、对话框按键兜底与可见按钮取焦、成环守卫、多选下拉广播口径、浮层尺寸夹取、light-dismiss 单次回调、
+  悬停触发器限定行、消息条跟随宿主尺寸等断言，七个目标框架全绿，`-warnaserror` 零警告。中英手册同步。
+
 ### 1.2.1
 
 - 修 `FluentToast` 卡片没垫底：宿主窗是全透明分层窗，模板里 `Surface` 却从没设过 Background，只有严重级那层色在铺。
