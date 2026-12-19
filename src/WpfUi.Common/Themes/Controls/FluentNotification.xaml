@@ -9,8 +9,9 @@
     <!--
       通知卡片宿主窗口（WinformUi FluentToastHost 的 WPF 版）。
       尺寸 / 版式沿用蓝本：340 宽、双行 74 / 单行 50、圆角 8、左 12 起 24 圆底严重级图标、
-      文字区 48 起、右侧 22×22 关闭钮。表面底色必须不透明（SolidBackgroundFillQuarternary），
-      严重级半透明背景叠在其上，等效蓝本的 BlendOverParent，且不会透出窗口下方内容。
+      文字区 48 起、右侧 22×22 关闭钮。宿主窗是全透明分层窗，所以垫底必须落在这块 Surface 上
+      （不透明 SolidBackgroundFillQuarternary），严重级半透明背景叠其上方可等效蓝本的
+      BlendOverParent；缺了这层，Informational 档（亮 50% / 暗 3%）就直接透出桌面。
     -->
     <Style TargetType="{x:Type ui:FluentToastHost}">
         <Setter Property="FontFamily" Value="{DynamicResource UiTextFontFamily}" />
@@ -21,6 +22,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ui:FluentToastHost}">
                     <Border x:Name="Surface"
+                            Background="{DynamicResource SolidBackgroundFillQuarternaryBrush}"
                             CornerRadius="{DynamicResource CardCornerRadius}"
                             BorderBrush="{DynamicResource CardStrokeDefaultSolidBrush}"
                             BorderThickness="1">

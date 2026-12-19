@@ -357,14 +357,14 @@ private void OnCityPicked(object sender, EventArgs e)
 
 ## FluentToast(含 FluentToastHost)
 
-应用内 Fluent 通知:`FluentToast` 是纯数据类(标题 / 正文 / 级别 / 时长),`Show()` 弹出一张右上角滑入的无边框卡片并返回承载它的 `FluentToastHost : Window`;多条自动按 12 DIP 间距自上而下堆叠,悬停暂停计时、移开后按整段时长重新计时,到时淡出关闭。对应蓝本同名 `FluentToast`(纯数据类 + `Show()`)与内部 `FluentToastHost : Form`、`FluentToastManager`,静态重载签名一致。排布原点有两种(见 `ToastAnchor`):默认钉在**主屏工作区**右上角(蓝本行为),也可锚定到某个**应用窗口**右上角并跟随它移动 / 缩放 / 最大化 / 跨屏——锚定按窗口分组,各窗各成一叠。
+应用内 Fluent 通知:`FluentToast` 是纯数据类(标题 / 正文 / 级别 / 时长),`Show()` 弹出一张右上角滑入的无边框卡片并返回承载它的 `FluentToastHost : Window`;多条自动按 12 DIP 间距自上而下堆叠,一组排到放不下时收起最旧一条(最新那条永远保位),悬停暂停计时、移开后按剩余时间续计,到时淡出关闭。对应蓝本同名 `FluentToast`(纯数据类 + `Show()`)与内部 `FluentToastHost : Form`、`FluentToastManager`,静态重载签名一致。排布原点有两种(见 `ToastAnchor`):默认钉在**主屏工作区**右上角,也可锚定到某个**应用窗口**右上角并跟随它移动 / 缩放 / 最大化 / 跨屏——锚定按窗口分组,各窗各成一叠。蓝本后来把未锚定的一叠挪成「新条钉右下角、整叠向上生长」,本库刻意保持右上角,让两种排布共用同一个角。
 
 ### ToastAnchor
 
 | 成员 | 说明 |
 | --- | --- |
-| `WorkArea` | 按 `SystemParameters.WorkArea`(主屏工作区)右上角排布。蓝本与 1.0.5 及以前的唯一行为,也是不传 `owner` 时的默认值。 |
-| `OwnerWindow` | 按 `Window.Owner` 的右上角排布,随其移动 / 缩放 / 最大化 / 跨屏实时重排。该模式下宿主不再全局置顶(`Topmost = false`):从属关系已保证它压在 owner 之上,置顶反而会盖住无关应用。 |
+| `WorkArea` | 按 `SystemParameters.WorkArea`(主屏工作区)右上角排布。1.0.5 及以前的唯一行为,也是不传 `owner` 时的默认值;蓝本现已改成右下角起向上生长,本库保持右上角。 |
+| `OwnerWindow` | 按 `Window.Owner` 的右上角排布,随其移动 / 缩放 / 最大化 / 跨屏实时重排。该模式下宿主不再全局置顶(`Topmost = false`):从属关系已保证它压在 owner 之上,置顶反而会盖住无关应用。没给出锚定窗口时退回 `WorkArea` 排布,置顶也照样留着。 |
 
 ### FluentToast 属性
 
@@ -442,7 +442,8 @@ pinned.Show();
 
 - 卡片视觉在 `Themes\Controls\FluentNotification.xaml`:表面底色取不透明 `SolidBackgroundFillQuarternaryBrush`,严重级别半透明背景(`SystemFillSuccessBackgroundBrush` / `SystemFillCautionBackgroundBrush` / `SystemFillCriticalBackgroundBrush`,信息级 `SystemFillAttentionBackgroundBrush`)叠在其上,等效蓝本 BlendOverParent 且不透出窗口下方内容;描边 `CardStrokeDefaultSolidBrush`、圆角 `CardCornerRadius`;24 圆底严重级图标(字形恒用反色文字令牌,仅浅色主题 Warning 改用 `TextFillPrimaryBrush`,与蓝本特例一致)、右侧 22×22 关闭钮(`PART_Dismiss`,悬停 `SubtleFillSecondaryBrush`)。
 - 淡入约 `FluentMetrics.MediumAnimationDuration`、淡出约 `SlowAnimationDuration`(`DoubleAnimation` 替代蓝本逐帧定时器)。
-- 内部静态 `FluentToastManager` 按锚点分组排布:未锚定的沿用蓝本「`SystemParameters.WorkArea` 右上角、自上而下 12 DIP 间距」;锚定的以该窗口右上角为原点各成一叠(同一窗口的多条互相堆叠,不同窗口互不影响)。应用主窗口关闭或调度器开始关闭时立刻收起全部在屏通知,避免残留窗口拖住进程退出。
+- 悬停只**暂停**倒计时并冻结剩余毫秒(蓝本同名 `_deadline` / `_remaining`),移开按剩余时间续计;反复擦过卡片不会把它永久留在屏上。退场一旦开始,再悬停也改不写回来。
+- 内部静态 `FluentToastManager` 按锚点分组排布:未锚定的按「`SystemParameters.WorkArea` 右上角、自上而下 12 DIP 间距」;锚定的以该窗口右上角为原点各成一叠(同一窗口的多条互相堆叠,不同窗口互不影响)。一组排到超出底界时收起最旧一条而不是停到屏外继续计时(新来的那条永远保位)。应用主窗口关闭或调度器开始关闭时立刻收起全部在屏通知,避免残留窗口拖住进程退出。
 - 锚定全程只用 DIP 窗口坐标,不做 `PointToScreen` 物理像素换算:WPF 的 `Window.Left/Top` 与 `SystemParameters.WorkArea` 同为设备无关坐标,多屏 / 非 100% DPI 下天然一致。唯一的例外是**最大化**——此时 WPF 报的窗口矩形含越出工作区的那圈外框(`Left/Top` 常为负),改用 DWM 实际绘制的外框(`DwmGetWindowAttribute` + `DWMWA_EXTENDED_FRAME_BOUNDS`,再经 `CompositionTarget.TransformFromDevice` 换回 DIP),通知才贴得到真正的屏幕边而不越界。
 - 锚定窗口尚未建立 HWND 时(如窗口还没 `Show()`),从属关系挂 `SourceInitialized` 补建,本轮先按屏幕角排布,等它显示或移动后自会重排;owner 是 `FluentWindow` 且 `ExtendsContentIntoTitleBar = true` 时整叠自动下移 `TitleBarHeight`(默认 48 DIP)让开自定义标题栏,`OwnerTopInset` 给显式值可覆盖。
 - 跟随订阅按窗口引用计数共用一组(`LocationChanged` / `SizeChanged` / `StateChanged` 触发重排,`Closed` 收起整叠),同窗口最后一条通知收起时对称退订,不留事件泄漏。owner 最小化时从属窗口随之隐藏(WPF 原生行为),恢复后自动回到原位。

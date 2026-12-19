@@ -4177,6 +4177,124 @@ namespace WpfUi.Common.Smoke
                 }
             });
 
+            Check("通知：卡片 Surface 铺不透明底，半透明的严重级色不再透出桌面", delegate
+            {
+                var owner = ToastOwnerWindow(-31000, -31000, 520, 300);
+                FluentToastHost host = FluentToast.Show("垫底", "信息级只有 50%（亮）/ 3%（暗）不透明",
+                    InfoBarSeverity.Informational, TimeSpan.FromSeconds(30), owner);
+                PumpDispatcher(160);
+
+                try
+                {
+                    Border surface = FindByType(host, typeof(Border), delegate(DependencyObject node)
+                    {
+                        return ((Border)node).Name == "Surface";
+                    }) as Border;
+                    True(surface != null, "模板里有 Surface 这块垫底");
+                    SolidColorBrush plate = surface == null ? null : surface.Background as SolidColorBrush;
+                    True(plate != null && plate.Color.A == 255, "垫底是不透明画刷（宿主窗全透明，缺它就透出桌面）");
+
+                    Border tint = FindByType(host, typeof(Border), delegate(DependencyObject node)
+                    {
+                        return ((Border)node).Name == "Tint";
+                    }) as Border;
+                    True(tint != null, "模板里有 Tint 这层严重级色");
+                    SolidColorBrush tintBrush = tint == null ? null : tint.Background as SolidColorBrush;
+                    True(tintBrush != null && tintBrush.Color.A < 255, "严重级色本身半透明，卡片可见性确实来自垫底");
+                }
+                finally
+                {
+                    host.Close();
+                    owner.Close();
+                }
+            });
+
+            Check("通知：悬停只暂停计时，移开按剩余时间续计而不是整段重来", delegate
+            {
+                var owner = ToastOwnerWindow(-31000, -31000, 520, 300);
+                FluentToastHost host = FluentToast.Show("暂停", "按剩余时间续计", InfoBarSeverity.Success,
+                    TimeSpan.FromSeconds(8), owner);
+                PumpDispatcher(160);
+
+                try
+                {
+                    DispatcherTimer timer = (DispatcherTimer)PrivateField(host, "_autoClose");
+                    AreEqual(8000, (int)timer.Interval.TotalMilliseconds, "Loaded 后按整段时长上表");
+                    True(timer.IsEnabled, "计时确实在跑");
+
+                    InvokeToastHost(host, "PauseAutoDismiss");
+                    True(!timer.IsEnabled, "悬停停表");
+                    PumpDispatcher(500);
+                    InvokeToastHost(host, "ResumeAutoDismiss");
+
+                    int resumed = (int)timer.Interval.TotalMilliseconds;
+                    True(resumed > 5000 && resumed < 8000, "移开按剩余时间上表：" + resumed + "ms");
+                    True(timer.IsEnabled, "续计后计时器重新在跑");
+
+                    // 到点自己退场（顺带证明上表确实在倒计时），且退场已经开始就救不回来
+                    FluentToastHost brief = FluentToast.Show("短时长", "500ms 到点自己收", InfoBarSeverity.Informational,
+                        TimeSpan.FromMilliseconds(500), owner);
+                    PumpDispatcher(120);
+                    True(((DispatcherTimer)PrivateField(brief, "_autoClose")).IsEnabled, "短时长也照常上表");
+                    PumpDispatcher(700);
+                    True((bool)PrivateField(brief, "_fadingOut"), "到点自动开始退场");
+                    InvokeToastHost(brief, "PauseAutoDismiss");
+                    InvokeToastHost(brief, "ResumeAutoDismiss");
+                    True((bool)PrivateField(brief, "_fadingOut"), "已在退场时再悬停也改不写退场");
+
+                    // 蓝本同款兜底：剩余被算成非正数时退回原时长上表，而不是直接收起
+                    FluentToastHost stale = FluentToast.Show("兜底", "剩余为负也不续整段", InfoBarSeverity.Warning,
+                        TimeSpan.FromSeconds(6), owner);
+                    PumpDispatcher(120);
+                    typeof(FluentToastHost).GetField("_remaining", PrivateInstance).SetValue(stale, -100);
+                    InvokeToastHost(stale, "ResumeAutoDismiss");
+                    AreEqual(6000, (int)((DispatcherTimer)PrivateField(stale, "_autoClose")).Interval.TotalMilliseconds,
+                        "剩余非正时退回原时长");
+                    stale.Close();
+                    try
+                    {
+                        brief.Close();
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // 淡出收尾时已经自己关掉了
+                    }
+                }
+                finally
+                {
+                    host.Close();
+                    owner.Close();
+                }
+            });
+
+            Check("通知：一组排不下时最旧一条让位，卡片不停到屏外继续计时", delegate
+            {
+                double gap = FluentToastHost.ScreenMargin;
+                var owner = ToastOwnerWindow(-31000, -31000, 520, 200);
+                FluentToastHost oldest = FluentToast.Show("最早", "该让位了", InfoBarSeverity.Informational,
+                    TimeSpan.FromSeconds(30), owner);
+                FluentToastHost middle = FluentToast.Show("中间", "接在最新一条下面", InfoBarSeverity.Informational,
+                    TimeSpan.FromSeconds(30), owner);
+                FluentToastHost newest = FluentToast.Show("最新", "钉在组首", InfoBarSeverity.Informational,
+                    TimeSpan.FromSeconds(30), owner);
+                PumpDispatcher(160);
+
+                try
+                {
+                    AreEqual(false, oldest.IsVisible, "排不下的最旧一条被收起");
+                    True(middle.IsVisible && newest.IsVisible, "新来的两条保位");
+                    NearHost(owner.Top + gap, newest.Top, "最新一条钉在组首");
+                    NearHost(owner.Top + gap + FluentToastHost.CardHeightFull + gap, middle.Top, "第二条接在其下");
+                    True(middle.Top + FluentToastHost.CardHeightFull <= owner.Top + 200, "留下的卡片都在锚定窗口范围内");
+                }
+                finally
+                {
+                    newest.Close();
+                    middle.Close();
+                    owner.Close();
+                }
+            });
+
             Check("抽屉：Placement 与厚度钳位、开关事件与动画收敛（时长归零免等）", delegate
             {
                 FluentDrawer drawer = new FluentDrawer();
@@ -7284,6 +7402,14 @@ namespace WpfUi.Common.Smoke
             _roots.Add(owner);
             PumpDispatcher(80);
             return owner;
+        }
+
+        /// <summary>调通知宿主的私有方法（悬停暂停 / 续计没有公开入口，只能反射）。</summary>
+        private static void InvokeToastHost(FluentToastHost host, string name)
+        {
+            System.Reflection.MethodInfo method = typeof(FluentToastHost).GetMethod(name, PrivateInstance);
+            True(method != null, "找到私有方法 " + name);
+            method.Invoke(host, null);
         }
 
         /// <summary>窗口位置断言：HWND 最终落在整数设备像素上，回读值与 DIP 计算值可差不到 1 DIP。</summary>

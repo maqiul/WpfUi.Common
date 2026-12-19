@@ -28,14 +28,15 @@ namespace WpfUi.Common.Controls
         /// <summary>
         /// 按 <see cref="Window.Owner"/> 的右上角排布，随其移动 / 缩放 / 最大化 / 跨屏实时重排。
         /// 该模式下宿主窗口不再是全局置顶（<see cref="Window.Topmost"/> 置 false）：
-        /// 从属关系已保证它压在 owner 之上，置顶反而会盖住无关应用。
+        /// 从属关系已保证它压在 owner 之上，置顶反而会盖住无关应用。没给出锚定窗口时行为退回
+        /// <see cref="WorkArea"/>，<see cref="Window.Topmost"/> 也照样留着。
         /// </summary>
         OwnerWindow
     }
 
     /// <summary>
     /// 应用内 Fluent 通知：在主屏右上角滑入的无边框卡片，多条自动堆叠，
-    /// 悬停暂停计时、移开后重新计时，到时淡出关闭。对应 WinformUi 的 <c>FluentToast</c>。
+    /// 悬停暂停计时、移开后按剩余时间续计，到时淡出关闭。对应 WinformUi 的 <c>FluentToast</c>。
     /// <para>
     /// 蓝本 → WPF 的逐条映射：
     /// <list type="bullet">
@@ -48,16 +49,21 @@ namespace WpfUi.Common.Controls
     /// <c>ShowWithoutActivation</c> → WPF 的 <c>Show()</c> 本就不抢激活，另置 <c>ShowActivated=false</c>、<c>Focusable=false</c>。
     /// 蓝本逐帧 <c>Opacity += 0.15</c> 的定时淡入淡出 → <c>DoubleAnimation</c>（时长取
     /// <see cref="FluentMetrics.MediumAnimationDuration"/> / <see cref="FluentMetrics.SlowAnimationDuration"/>）。</description></item>
-    /// <item><description><c>FluentToastManager</c>（内部静态：右上角堆叠、间距 12）→ 同名内部静态类；
+    /// <item><description><c>FluentToastManager</c>（内部静态：堆叠、间距 12）→ 同名内部静态类；
     /// <c>Screen.PrimaryScreen.WorkingArea</c> → <see cref="SystemParameters.WorkArea"/>（主屏工作区，DIP）。
     /// 蓝本按 DPI 缩放像素值 → WPF 布局天然按 DIP，尺寸 340×74/50 直接用蓝本的 96DPI 设计值。
     /// 蓝本只有屏幕角一种排布，<see cref="ToastAnchor.OwnerWindow"/>（锚定到某个应用窗口并跟随其移动 /
-    /// 缩放 / 最大化 / 跨屏，按窗口分组各成一叠）是本库在蓝本之外补的能力。</description></item>
+    /// 缩放 / 最大化 / 跨屏，按窗口分组各成一叠）是本库在蓝本之外补的能力。
+    /// 排布角是两处刻意偏离之一：蓝本后来把新条钉到工作区<b>右下</b>角、整叠向上生长，本库保持
+    /// <b>右上</b>角，因为锚定模式（蓝本没有）同样按窗口右上角排布，两处一致才对得上；
+    /// 「排不下就让最旧一条让位」则照抄蓝本，免得卡片停到看不见的屏外继续计时。</description></item>
     /// <item><description>卡片自绘（圆角 8、严重级淡背景 BlendOverParent、24 圆底严重级图标、右侧 22×22 关闭钮）
-    /// → 模板化：底色用不透明 <c>SolidBackgroundFillQuarternaryBrush</c> 垫底、严重级半透明背景叠在上面，
-    /// 等效蓝本「与父色混合」且不透出窗口下方内容；其余全部走调色板令牌（见 FluentNotification.xaml）。</description></item>
+    /// → 模板化：底色用不透明 <c>SolidBackgroundFillQuarternaryBrush</c> 垫在模板的 <c>Surface</c> 上、
+    /// 严重级半透明背景叠在上面，等效蓝本「与父色混合」（蓝本的父色对顶层窗回落成主题背景色），
+    /// 且不透出窗口下方内容；其余全部走调色板令牌（见 FluentNotification.xaml）。</description></item>
     /// <item><description><c>_autoClose</c>（WinForms Timer，最小 500ms）→ <c>DispatcherTimer</c>，下限同为 500ms；
-    /// <c>_fade</c> 定时器的职责并入动画，卸载 / 关闭时统一停表退订。</description></item>
+    /// 蓝本的 <c>_deadline</c> / <c>_remaining</c>（悬停只暂停、移开按<b>剩余</b>时间续计，免得反复擦过卡片
+    /// 把它永久留在屏上）→ 同名字段与同一算法；<c>_fade</c> 定时器的职责并入动画，卸载 / 关闭时统一停表退订。</description></item>
     /// </list>
     /// </para>
     /// </summary>
@@ -184,6 +190,13 @@ namespace WpfUi.Common.Controls
         private readonly DispatcherTimer _autoClose;
         private ButtonBase _dismiss;
         private TimeSpan _duration = TimeSpan.FromSeconds(4);
+
+        /// <summary>本轮自动消失的到期时刻（<see cref="Environment.TickCount"/> 口径），对应蓝本同名字段。</summary>
+        private int _deadline;
+
+        /// <summary>悬停时冻结下来的剩余毫秒数，对应蓝本同名字段。</summary>
+        private int _remaining;
+
         private bool _fadingOut;
         private bool _hovered;
         private bool _ownerAttached;
@@ -192,6 +205,10 @@ namespace WpfUi.Common.Controls
         static FluentToastHost()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentToastHost), new FrameworkPropertyMetadata(typeof(FluentToastHost)));
+
+            // 标题沿用基类 Title（无边框 + 不进任务栏，不会有副作用），但单 / 双行版式得跟着它重算，
+            // 所以补一个与 Message 同路的回调，省掉「显示后改标题不生效」这条隐坑
+            TitleProperty.OverrideMetadata(typeof(FluentToastHost), new FrameworkPropertyMetadata(OnTextPropertyChanged));
         }
 
         /// <summary>创建通知宿主窗口：无边框、半透明合成、置顶、不进任务栏、不抢激活。</summary>
@@ -375,6 +392,9 @@ namespace WpfUi.Common.Controls
             {
                 _dismiss.Click += OnDismissClick;
             }
+
+            // 图标字形色是只读状态，不经 ApplyFrom（直接 new 宿主窗用）时会是 null，模板一就位就先算一次
+            UpdateSeverityGlyphForeground();
         }
 
         private void OnDismissClick(object sender, RoutedEventArgs e)
@@ -402,8 +422,10 @@ namespace WpfUi.Common.Controls
             Message = toast.Message;
             Severity = toast.Severity;
             OwnerTopInset = toast.OwnerTopInset;
-            Anchor = toast.Anchor;
+
+            // 锚定窗口要先落，Anchor 的回调要靠它判断「是否真的有了跟随对象」
             FollowOwner = toast.Owner;
+            Anchor = toast.Anchor;
             UpdateTextLayout();
             UpdateSeverityGlyphForeground();
         }
@@ -444,6 +466,9 @@ namespace WpfUi.Common.Controls
             _ownerAttached = true;
             _ownerPending = false;
             Owner = owner;
+
+            // 补挂成功才算真的锚定上了，此时才摘全局置顶
+            ApplyAnchorTopmost();
         }
 
         private void OnOwnerSourceInitialized(object sender, EventArgs e)
@@ -459,6 +484,7 @@ namespace WpfUi.Common.Controls
         {
             Window owner = (Window)sender;
             owner.SourceInitialized -= OnOwnerSourceInitialized;
+            owner.Closed -= OnOwnerClosedBeforeAttach;
             _ownerPending = false;
         }
 
@@ -484,7 +510,16 @@ namespace WpfUi.Common.Controls
             DoubleAnimation fadeIn = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(FluentMetrics.MediumAnimationDuration));
             BeginAnimation(OpacityProperty, fadeIn);
 
-            _autoClose.Interval = TimeSpan.FromMilliseconds(Math.Max(MinAutoDismissMs, _duration.TotalMilliseconds));
+            ArmAutoDismiss();
+        }
+
+        /// <summary>按完整时长上表，并记下到期时刻（蓝本 OnHandleCreated 的 <c>_deadline</c> 赋值）。</summary>
+        private void ArmAutoDismiss()
+        {
+            int ms = Math.Max(MinAutoDismissMs, (int)Math.Min(_duration.TotalMilliseconds, int.MaxValue - 1));
+            _autoClose.Interval = TimeSpan.FromMilliseconds(ms);
+            _remaining = ms;
+            _deadline = Environment.TickCount + ms;
             _autoClose.Stop();
             _autoClose.Start();
         }
@@ -516,24 +551,42 @@ namespace WpfUi.Common.Controls
             BeginAnimation(OpacityProperty, fadeOut);
         }
 
-        /// <summary>悬停暂停自动消失计时（蓝本 <c>OnMouseEnter</c>）。</summary>
+        /// <summary>悬停暂停自动消失计时，并冻结剩余时间（蓝本 <c>OnMouseEnter</c>）。</summary>
         protected override void OnMouseEnter(MouseEventArgs e)
         {
             base.OnMouseEnter(e);
             _hovered = true;
-            _autoClose.Stop();
+            PauseAutoDismiss();
         }
 
-        /// <summary>移开后重新计时（蓝本用整段时长重启计时器，这里保持一致）。</summary>
+        /// <summary>移开后按<b>剩余</b>时间续计（蓝本同款：若整段重来，反复擦过卡片就永远收不掉）。</summary>
         protected override void OnMouseLeave(MouseEventArgs e)
         {
             base.OnMouseLeave(e);
             _hovered = false;
-            if (!_fadingOut)
+            ResumeAutoDismiss();
+        }
+
+        /// <summary>停表并记下还剩多少毫秒（蓝本 <c>_remaining = _deadline - TickCount</c>）。</summary>
+        internal void PauseAutoDismiss()
+        {
+            _remaining = _deadline - Environment.TickCount;
+            _autoClose.Stop();
+        }
+
+        /// <summary>用冻结的剩余时间重新上表；剩余已被耗尽（蓝本同款兜底）就退回原时长，不额外续命。</summary>
+        internal void ResumeAutoDismiss()
+        {
+            if (_fadingOut)
             {
-                _autoClose.Stop();
-                _autoClose.Start();
+                return;
             }
+
+            int ms = Math.Max(1, _remaining > 0 ? _remaining : (int)_autoClose.Interval.TotalMilliseconds);
+            _autoClose.Interval = TimeSpan.FromMilliseconds(ms);
+            _deadline = Environment.TickCount + ms;
+            _autoClose.Stop();
+            _autoClose.Start();
         }
 
         private static void OnTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -559,10 +612,13 @@ namespace WpfUi.Common.Controls
             FluentToastManager.Layout();
         }
 
-        /// <summary>锚定到窗口时摘掉全局置顶：从属关系已经保证压在 owner 之上，置顶会盖住无关应用。</summary>
+        /// <summary>
+        /// 锚定到窗口且确实有跟随对象时才摘掉全局置顶：从属关系已经保证压在 owner 之上，置顶会盖住无关应用。
+        /// 只写了 <see cref="AnchorProperty"/> 却没给 owner 时排布退回屏幕工作区角，置顶也就得留着，否则通知会躲在别的窗口后面。
+        /// </summary>
         private void ApplyAnchorTopmost()
         {
-            Topmost = Anchor != ToastAnchor.OwnerWindow;
+            Topmost = !(Anchor == ToastAnchor.OwnerWindow && FollowOwner != null);
         }
 
         /// <summary>按标题 / 正文的有无切换单双行版式，并同步蓝本的 74 / 50 高度。</summary>
@@ -588,7 +644,7 @@ namespace WpfUi.Common.Controls
 
     /// <summary>
     /// 通知堆叠管理器：按锚点分组排布，未锚定的沿用蓝本「主屏工作区右上角、自上而下 12 DIP 间距」，
-    /// 锚定到窗口的按该窗口右上角排布并随其移动 / 缩放 / 最大化 / 跨屏重排。
+    /// 锚定到窗口的按该窗口右上角排布并随其移动 / 缩放 / 最大化 / 跨屏重排；一组排到放不下时收起最旧一条。
     /// 另负责兜底清理：应用主窗口关闭或调度器开始关闭时立刻收起所有在屏通知。
     /// </summary>
     internal static class FluentToastManager
@@ -653,32 +709,64 @@ namespace WpfUi.Common.Controls
             host.WatchedOwner = target;
         }
 
-        /// <summary>重排在屏卡片：按锚点各自成叠，组内自上而下间距 12（蓝本 <c>Layout</c> 的 DIP 版）。</summary>
+        /// <summary>重入守卫：挤除旧卡片会触发它的 Closed → Remove → Layout，不挡住就是无限递归。</summary>
+        private static bool _layingOut;
+
+        /// <summary>
+        /// 重排在屏卡片：按锚点各自成叠，组内自上而下间距 12（蓝本 <c>Layout</c> 的 DIP 版，
+        /// 只是排布角按右上角而非蓝本现在的右下角——与锚定模式对齐）。排到组底放不下时让最旧一条
+        /// 先收起（蓝本同款），不然卡片会停在看不见的屏外继续占列表、继续计时。
+        /// </summary>
         public static void Layout()
         {
-            if (_open.Count == 0)
+            if (_layingOut || _open.Count == 0)
             {
                 return;
             }
 
-            double gap = FluentToastHost.ScreenMargin;
-            Dictionary<object, double> tops = new Dictionary<object, double>();
-            foreach (FluentToastHost host in _open)
+            _layingOut = true;
+            try
             {
-                bool anchored = host.Anchor == ToastAnchor.OwnerWindow && host.FollowOwner != null;
-                Rect area = anchored ? AnchorRect(host) : SystemParameters.WorkArea;
-                object key = anchored ? (object)host.FollowOwner : ScreenKey;
-                double width = host.Width > 0 ? host.Width : FluentToastHost.CardWidth;
-                double height = host.Height > 0 ? host.Height : FluentToastHost.CardHeightCompact;
-                double top;
-                if (!tops.TryGetValue(key, out top))
+                double gap = FluentToastHost.ScreenMargin;
+                Dictionary<object, double> tops = new Dictionary<object, double>();
+                foreach (FluentToastHost host in _open.ToArray())
                 {
-                    top = area.Top + gap;
-                }
+                    bool anchored = host.Anchor == ToastAnchor.OwnerWindow && host.FollowOwner != null;
+                    Rect area = anchored ? AnchorRect(host) : SystemParameters.WorkArea;
+                    object key = anchored ? (object)host.FollowOwner : ScreenKey;
+                    double width = host.Width > 0 ? host.Width : FluentToastHost.CardWidth;
+                    double height = host.Height > 0 ? host.Height : FluentToastHost.CardHeightCompact;
+                    double top;
+                    bool stacked = tops.TryGetValue(key, out top);
+                    if (!stacked)
+                    {
+                        top = area.Top + gap;
+                    }
 
-                host.Left = Math.Max(area.Left, area.Right - width - gap);
-                host.Top = top;
-                tops[key] = top + height + gap;
+                    // 组里已有卡片且这一张压过底界：让位的是它（越往后越旧），新来的那条永远保位
+                    if (stacked && top + height > area.Bottom - gap)
+                    {
+                        Remove(host);
+                        try
+                        {
+                            host.Close();
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // 已在关闭流程中：忽略
+                        }
+
+                        continue;
+                    }
+
+                    host.Left = Math.Max(area.Left, area.Right - width - gap);
+                    host.Top = top;
+                    tops[key] = top + height + gap;
+                }
+            }
+            finally
+            {
+                _layingOut = false;
             }
         }
 

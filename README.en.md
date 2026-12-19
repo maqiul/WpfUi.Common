@@ -292,6 +292,31 @@ verified separately after a release goes live.
 
 ## Version notes
 
+### 1.2.1
+
+- Fixed `FluentToast` cards having no base layer: the host window is a fully transparent layered window, yet the template's
+  `Surface` never set a Background — only the severity tint painted. Success / Warning / Error use opaque pastel tokens and
+  looked fine, but `Informational` is 50% opaque in the light theme and 3% in the dark one, and it happens to be the default
+  severity of `FluentToast.Show(title, message)` — so an ordinary notification left only an icon, a border and text floating
+  over the desktop. `Surface` now carries `SolidBackgroundFillQuarternaryBrush`, the very plate the blueprint's
+  `BlendOverParent` falls back to for a top-level window, so the template finally matches its own comment.
+- Caught up with three changes from the blueprint's 2026-12-15 self-audit round: hovering freezes the countdown (the same
+  `_deadline` / `_remaining` fields) and leaving resumes with the **remaining** time, so brushing past a card no longer keeps
+  it on screen forever (a non-positive remainder falls back to the original duration, as in the blueprint); when a stack grows
+  past the bottom of its anchor rectangle the oldest card is dismissed instead of parking off-screen still occupying space and
+  still ticking (with removal-triggered reentrancy guarded), and the newest card always keeps its place; `OwnerWindow` now only
+  drops `Topmost` when an anchor window was actually given, otherwise it falls back to the screen corner and stays topmost.
+- Three smaller fixes: `Title` recomputes the single- / two-line layout like `Message` does; when the host window is used
+  directly instead of through `FluentToast.Show`, the icon glyph's foreground is computed as soon as the template is applied
+  instead of staying invisible; and the temporary handler is unsubscribed when the anchor window closes before its handle
+  exists.
+- The stacking corner **stays top-right**: the same blueprint round moved unanchored stacks to the bottom-right, but this
+  library's own anchored mode stacks from the anchor window's top-right corner, and both use the same corner so the two agree.
+  Both manuals now describe this as a deliberate deviation instead of blueprint behaviour.
+- Smoke checks 191 → 194: new assertions for the opaque card surface, for resuming with the remaining time and for "a dismissal
+  that already started cannot be rewritten", and for the oldest card yielding inside a short anchor window. All seven target
+  frameworks are green with zero warnings under `-warnaserror`.
+
 ### 1.2.0
 
 - A control-expansion round: five controls the WinForms blueprint has no counterpart for but that everyday screens
