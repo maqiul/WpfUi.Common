@@ -15,7 +15,7 @@ Name mapping (the blueprint is the identically named WinformUi control):
 
 | Control in this library | Blueprint control | Form |
 | --- | --- | --- |
-| FluentCalendar | FluentCalendar | Inline month calendar panel |
+| FluentCalendar | FluentCalendar | Inline calendar panel (Day / Month / Year views) |
 | FluentCalendarDatePicker | FluentCalendarDatePicker | Shell + pop-up month calendar |
 | FluentDatePicker | FluentDatePicker | Day / month / year segments + pop-up candidates |
 | FluentTimePicker | FluentTimePicker | Shell + pop-up hour / minute columns |
@@ -29,7 +29,7 @@ The four pick-on-click controls `FluentCalendarDatePicker`, `FluentDatePicker`, 
 
 ## FluentCalendar
 
-A custom-drawn month calendar: month title + previous/next buttons + weekday row + a 6×7 grid of day cells, matching the blueprint `FluentCalendar`. It does not wrap WPF's own `System.Windows.Controls.Calendar`; it is a pure `OnRender`-drawn read-only display plus point-to-select control.
+A custom-drawn month calendar: month title + previous/next buttons + weekday row + a 6×7 grid of day cells, matching the blueprint `FluentCalendar`. It does not wrap WPF's own `System.Windows.Controls.Calendar`; it is a pure `OnRender`-drawn read-only display plus point-to-select control. The title is clickable and cycles through **Day → Year → Month → Day**, which is how a far-future year stays reachable.
 
 ### Properties
 
@@ -37,13 +37,20 @@ A custom-drawn month calendar: month title + previous/next buttons + weekday row
 | --- | --- | --- | --- |
 | DisplayMonth | DateTime | `DateTime.Today` (normalized to the first day of the month by `CoerceMonth`) | The month currently displayed. Assigning any date collapses to the first of that month; a change raises `DisplayMonthChanged`. Identifier `DisplayMonthProperty`. |
 | SelectedDate | DateTime? | null | The selected date; null means nothing is selected. Assigning a non-null value flips `DisplayMonth` to that date's month and raises `DateSelected`. Identifier `SelectedDateProperty`. |
+| View | FluentCalendarView | `FluentCalendarView.Day` | Which grid is shown: day, month or year. Clicking the header title cycles Day → Year → Month → Day, and code may assign it directly; switching only clears the hover state and leaves `SelectedDate` alone. Identifier `ViewProperty`. |
 | FirstDayOfWeek | DayOfWeek? | null | First day of the week. When null, `CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek` is used; the weekday row is ordered accordingly. Identifier `FirstDayOfWeekProperty`. |
+
+### Enums
+
+| Enum | Members |
+| --- | --- |
+| FluentCalendarView | `Day` (6×7 day grid, single arrows page one month), `Month` (4×3 month grid, single arrows page one year), `Year` (4×3 year grid, 12 years per page, single arrows page one screen). Structurally the same three modes as WPF's `Calendar.CalendarMode` and WinUI's `CalendarViewMode`. |
 
 ### Events
 
 | Event | Signature | Description |
 | --- | --- | --- |
-| DateSelected | `EventHandler` | Raised after `SelectedDate` changes (clicking a day cell, clicking an overflow day from another month, or assignment in code all count). |
+| DateSelected | `EventHandler` | Raised after `SelectedDate` changes (clicking a day cell in Day view, clicking an overflow day from another month, or assignment in code all count). Picking a year or a month only switches views and does not raise it. |
 | DisplayMonthChanged | `EventHandler` | Raised after `DisplayMonth` changes (page buttons, the `GoTo*` methods, assignment in code, or a month flip caused by selecting a date in another month). |
 
 ### Methods
@@ -52,7 +59,9 @@ A custom-drawn month calendar: month title + previous/next buttons + weekday row
 | --- | --- | --- |
 | GoToPreviousMonth | `public void GoToPreviousMonth()` | Pages one month back. |
 | GoToNextMonth | `public void GoToNextMonth()` | Pages one month forward. |
-| GoToToday | `public void GoToToday()` | Returns to the month containing today (`SelectedDate` is unchanged). |
+| GoToPreviousYear | `public void GoToPreviousYear()` | Pages one year back, month untouched; this is exactly what the `«` double arrow in the Day-view header does. |
+| GoToNextYear | `public void GoToNextYear()` | Pages one year forward, month untouched. |
+| GoToToday | `public void GoToToday()` | Returns to the month containing today and resets the view to Day (`SelectedDate` is unchanged). |
 
 ### Examples
 
@@ -90,8 +99,13 @@ private void OnCalendarDisplayMonthChanged(object sender, EventArgs e)
 
 - With an infinite constraint from the parent the desired size is 280×276; `Focusable = false` and `IsTabStop = false`, so the control stays out of the Tab focus cycle.
 - The background fills with `AcrylicBackgroundFillDefaultBrush`; today is drawn as a solid circle in `SystemAccentColorPrimary`, the selection as a rounded block in the same color, and both use `TextOnAccentPrimaryBrush` for their text; dates outside the current month use `TextFillDisabledBrush` and clicking one selects that day and pages to its month.
-- The weekday row uses the current culture's `ShortestDayNames`; the month title uses the current culture's "Y" format.
+- The weekday row uses the current culture's `ShortestDayNames`; the month title uses the current culture's "Y" format. The Year view titles the page range (e.g. `2016 - 2027`) and the Month view titles the year; month names come from the current culture's `AbbreviatedMonthNames`.
 - Cell width/height are capped at 44×40 DIP; a wider container only centers the grid instead of stretching the cells into giant blocks.
+- All three views share one canvas: Day is 6×7, Year and Month are 4×3, and the compact views still reserve the weekday row so the grid does not move up when the view changes — the pointer never slides from a cell into the header.
+- Header hit zones depend on the view: Day offers `«` (previous year) `‹` (previous month) `›` (next month) `»` (next year) plus the title, while Month and Year keep only `‹` `›` plus the title. Steps are ±1 month in Day, ±1 year in Month, ±12 years in Year. A Year page starts on a multiple of 12, so paging neither repeats nor skips a year.
+- Today / this month / this year reuse the same accent painting: a circle in Day view, likewise in the compact views, with the selection taking priority over today. Cells whose year would fall outside `DateTime.MinValue` / `MaxValue` are neither drawn nor hit-tested.
+- The blueprint `FluentCalendar` only has the Day view (and only that one pair of month arrows); the three views are a deliberate addition in this library for far-future dates, in the same family as the top-right `FluentToast` stacking. Without them, going from 2026 to 2130 meant 104 arrow presses; now it is: click the title, page 9 times, click 2130, click the month, click the day.
+- Because the Year and Month views never raise `DateSelected`, the three hosts (`FluentCalendarDatePicker`, `FluentDateTimePicker`, `FluentCalendarWithClock`) keep their existing semantics: the dropdown closes or writes back only once a day is picked, and stays open while a year or month is chosen.
 
 ## FluentCalendarDatePicker
 
@@ -141,7 +155,7 @@ private void OnPickerDateSelected(object sender, EventArgs e)
 ### Notes
 
 - Size is 200×32 without constraints (`PreferredShellWidth` / `PreferredShellHeight` come from the base class).
-- The popup content is a `FluentCalendar`; the current `SelectedDate` is passed in when it opens, and a click inside writes the value straight back and calls `CloseDropDown()`.
+- The popup content is a `FluentCalendar`; the current `SelectedDate` is passed in when it opens (a fresh instance each time, so the view starts at `Day`). Only a Day-view cell click writes the value straight back and calls `CloseDropDown()` — clicking the title, a year or a month inside the popup only switches views and leaves it open.
 - The popup width follows the content size (`GetDropDownWidth()` returns NaN); it does not match the shell width.
 
 ## FluentDatePicker

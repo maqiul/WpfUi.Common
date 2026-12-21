@@ -3065,6 +3065,137 @@ namespace WpfUi.Common.Smoke
                 AreEqual(-1, blank, "居中留出来的左侧留白不再命中日期");
             });
 
+            Check("月历：点标题按日→年→月→日循环，箭头步长按档位取", delegate
+            {
+                var calendar = LaidOutCalendar();
+                calendar.DisplayMonth = new DateTime(2026, 12, 1);
+                AreEqual(FluentCalendarView.Day, calendar.View, "默认落在日态");
+
+                int titleHit = (int)typeof(FluentCalendar).GetMethod("HeaderHitAt", PrivateInstance)
+                    .Invoke(calendar, new object[] { CalendarTitleCenter(calendar) });
+                AreEqual(3, titleHit, "标题自己有命中区（表头第 3 档）");
+
+                ClickCalendar(calendar, CalendarTitleCenter(calendar));
+                AreEqual(FluentCalendarView.Year, calendar.View, "日态点标题进年态");
+                ClickCalendar(calendar, CalendarTitleCenter(calendar));
+                AreEqual(FluentCalendarView.Month, calendar.View, "年态点标题进月态");
+                ClickCalendar(calendar, CalendarTitleCenter(calendar));
+                AreEqual(FluentCalendarView.Day, calendar.View, "月态点标题回日态，一圈闭合");
+
+                ClickCalendar(calendar, CalendarArrowCenter(calendar, 1, false));
+                AreEqual(new DateTime(2027, 1, 1), calendar.DisplayMonth, "日态单箭头从 12 月翻到次年 1 月");
+
+                calendar.View = FluentCalendarView.Month;
+                ClickCalendar(calendar, CalendarArrowCenter(calendar, 1, false));
+                AreEqual(new DateTime(2028, 1, 1), calendar.DisplayMonth, "月态单箭头翻一年");
+
+                calendar.View = FluentCalendarView.Year;
+                ClickCalendar(calendar, CalendarArrowCenter(calendar, -1, false));
+                AreEqual(new DateTime(2016, 1, 1), calendar.DisplayMonth, "年态单箭头往回翻一页（12 年）");
+            });
+
+            Check("月历：日态那对双箭头翻年，与 GoToPreviousYear / GoToNextYear 同一步", delegate
+            {
+                var calendar = LaidOutCalendar();
+                calendar.DisplayMonth = new DateTime(2026, 12, 1);
+                ClickCalendar(calendar, CalendarArrowCenter(calendar, -1, true));
+                AreEqual(new DateTime(2025, 12, 1), calendar.DisplayMonth, "« 退一年且月份不动");
+                ClickCalendar(calendar, CalendarArrowCenter(calendar, 1, true));
+                AreEqual(new DateTime(2026, 12, 1), calendar.DisplayMonth, "» 进一年");
+
+                calendar.GoToPreviousYear();
+                AreEqual(new DateTime(2025, 12, 1), calendar.DisplayMonth, "GoToPreviousYear 与箭头同一步");
+                calendar.GoToNextYear();
+                AreEqual(new DateTime(2026, 12, 1), calendar.DisplayMonth, "GoToNextYear 与箭头同一步");
+                calendar.GoToToday();
+                AreEqual(FluentCalendarView.Day, calendar.View, "回到今天顺带回日态");
+
+                calendar.View = FluentCalendarView.Year;
+                AreEqual(Rect.Empty, CalendarHeaderRect(calendar, "PrevYearRect"), "年态不铺双箭头，命中区即空");
+                AreEqual(Rect.Empty, CalendarHeaderRect(calendar, "NextYearRect"), "月态同理，右箭头也不铺");
+            });
+
+            Check("月历：年态一屏 12 年铺在 280×276 内，页起始按 12 对齐", delegate
+            {
+                var calendar = LaidOutCalendar();
+                calendar.DisplayMonth = new DateTime(2026, 5, 1);
+                calendar.View = FluentCalendarView.Year;
+
+                AreEqual(4, (int)typeof(FluentCalendar).GetProperty("GridColumns", PrivateInstance).GetValue(calendar, null), "年态四列");
+                AreEqual(3, (int)typeof(FluentCalendar).GetProperty("GridRowCount", PrivateInstance).GetValue(calendar, null), "年态三行");
+                int cells = (int)typeof(FluentCalendar).GetProperty("CellCount", PrivateInstance).GetValue(calendar, null);
+                AreEqual(12, cells, "年态一屏 12 格");
+
+                System.Reflection.PropertyInfo pageStart = typeof(FluentCalendar).GetProperty("YearPageStart", PrivateInstance);
+                AreEqual(2016, (int)pageStart.GetValue(calendar, null), "2026 所在那页从 12 的整倍数起");
+
+                for (int i = 0; i < cells; i++)
+                {
+                    Rect cell = (Rect)typeof(FluentCalendar).GetMethod("CellRect", PrivateInstance).Invoke(calendar, new object[] { i });
+                    True(cell.X >= 8 && cell.Right <= 272 && cell.Y >= 8 && cell.Bottom <= 268, "第 " + i + " 格不越框：" + cell);
+                }
+
+                int center = (int)typeof(FluentCalendar).GetMethod("CellIndexAt", PrivateInstance)
+                    .Invoke(calendar, new object[] { new Point(140, 138) });
+                True(center >= 0 && center < cells, "画面正中仍落在某个年份格里：" + center);
+
+                ClickCalendar(calendar, CalendarArrowCenter(calendar, 1, false));
+                AreEqual(2028, (int)pageStart.GetValue(calendar, null), "翻一页正好推进 12 年，不重不漏");
+            });
+
+            Check("月历：选年选月只翻视图，点到日格才广播 DateSelected", delegate
+            {
+                var calendar = LaidOutCalendar();
+                calendar.FirstDayOfWeek = DayOfWeek.Monday;
+                calendar.DisplayMonth = new DateTime(2026, 12, 1);
+                int raised = 0;
+                calendar.DateSelected += delegate { raised++; };
+
+                calendar.View = FluentCalendarView.Year;
+                ClickCalendar(calendar, CalendarCellCenter(calendar, 0));
+                AreEqual(FluentCalendarView.Month, calendar.View, "点年份格进月态");
+                AreEqual(new DateTime(2016, 12, 1), calendar.DisplayMonth, "选年保留原月份");
+                AreEqual(0, raised, "选年不算选中日期");
+
+                ClickCalendar(calendar, CalendarCellCenter(calendar, 9));
+                AreEqual(FluentCalendarView.Day, calendar.View, "点月份格回日态");
+                AreEqual(new DateTime(2016, 10, 1), calendar.DisplayMonth, "月份按格子序号落位");
+                AreEqual(0, raised, "选月也不算选中日期");
+
+                ClickCalendar(calendar, CalendarCellCenter(calendar, 14));
+                AreEqual(new DateTime(2016, 10, 10), calendar.SelectedDate, "日态第 14 格即 10 月 10 日");
+                AreEqual(1, raised, "点到日格才广播一次");
+            });
+
+            Check("日历框：年态月态不收浮层，选到日才回填并收起", delegate
+            {
+                var pick = new FluentCalendarDatePicker { Width = 200, Height = 32 };
+                HostShown(pick);
+                RaiseKey(pick, Key.Space);
+                Popup flyout = PickerPopup(pick);
+                var inner = (FluentCalendar)FindByType(flyout.Child, typeof(FluentCalendar), delegate { return true; });
+                inner.FirstDayOfWeek = DayOfWeek.Monday;
+                inner.UpdateLayout();
+                PumpLoaded();
+                True(inner.ActualWidth >= 280, "浮层里的月历已排版：" + inner.ActualWidth);
+
+                int picked = 0;
+                pick.DateSelected += delegate { picked++; };
+
+                ClickCalendar(inner, CalendarTitleCenter(inner));
+                AreEqual(FluentCalendarView.Year, inner.View, "浮层里点标题进年态");
+                ClickCalendar(inner, CalendarCellCenter(inner, 0));
+                True(pick.IsDropDownOpen, "选完年浮层不收");
+                ClickCalendar(inner, CalendarCellCenter(inner, 9));
+                True(pick.IsDropDownOpen, "选完月浮层仍不收");
+                AreEqual(0, picked, "年与月都不回写壳子");
+
+                ClickCalendar(inner, CalendarCellCenter(inner, 14));
+                AreEqual(new DateTime(2016, 10, 10), pick.SelectedDate, "选到日才回写");
+                AreEqual(1, picked, "回写广播一次");
+                True(!pick.IsDropDownOpen, "选完日自动收起");
+            });
+
             Check("日期时间一体面板：默认今天、时分文本两位补零", delegate
             {
                 var pick = new FluentCalendarWithClock();
@@ -7733,6 +7864,55 @@ namespace WpfUi.Common.Smoke
             System.Reflection.FieldInfo field = target.GetType().GetField(fieldName, PrivateInstance);
             True(field != null, "找到私有字段 " + fieldName);
             return field.GetValue(target);
+        }
+
+        /// <summary>量一张 280×276 的月历：几何命中全看 ActualWidth / ActualHeight，不必进可视树。</summary>
+        private static FluentCalendar LaidOutCalendar()
+        {
+            var calendar = new FluentCalendar();
+            calendar.Measure(new Size(280, 276));
+            calendar.Arrange(new Rect(0, 0, 280, 276));
+            return calendar;
+        }
+
+        /// <summary>走一遍月历的点击命中链（自绘控件没有可视化子元素，只能按坐标投递）。</summary>
+        private static void ClickCalendar(FluentCalendar calendar, Point point)
+        {
+            System.Reflection.MethodInfo handle = typeof(FluentCalendar).GetMethod("HandleClick", PrivateInstance);
+            True(handle != null, "找到月历的私有点击处理 HandleClick");
+            handle.Invoke(calendar, new object[] { point });
+        }
+
+        /// <summary>读月历表头的某个私有命中矩形（Rect.Empty 表示该档没有这一处）。</summary>
+        private static Rect CalendarHeaderRect(FluentCalendar calendar, string name)
+        {
+            return (Rect)typeof(FluentCalendar).GetProperty(name, PrivateInstance).GetValue(calendar, null);
+        }
+
+        private static Point CenterOf(Rect rect)
+        {
+            return new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+        }
+
+        /// <summary>表头标题中心：点它切档位。</summary>
+        private static Point CalendarTitleCenter(FluentCalendar calendar)
+        {
+            return CenterOf(CalendarHeaderRect(calendar, "TitleRect"));
+        }
+
+        /// <summary>表头箭头中心：side 取 -1 / +1，doubleArrow 为真时是日态那对翻年箭头。</summary>
+        private static Point CalendarArrowCenter(FluentCalendar calendar, int side, bool doubleArrow)
+        {
+            string name = doubleArrow ? (side < 0 ? "PrevYearRect" : "NextYearRect") : (side < 0 ? "PrevRect" : "NextRect");
+            return CenterOf(CalendarHeaderRect(calendar, name));
+        }
+
+        /// <summary>当前档位下第 index 格的中心点。</summary>
+        private static Point CalendarCellCenter(FluentCalendar calendar, int index)
+        {
+            System.Reflection.MethodInfo cellRect = typeof(FluentCalendar).GetMethod("CellRect", PrivateInstance);
+            True(cellRect != null, "找到月历的私有几何 CellRect");
+            return CenterOf((Rect)cellRect.Invoke(calendar, new object[] { index }));
         }
 
         /// <summary>读属性网格的私有行表（RowCount 只给条数，行内容要自己取）。</summary>

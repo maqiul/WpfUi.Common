@@ -43,7 +43,7 @@
             <ui:FluentCard Padding="16" Margin="0,0,0,14">
                 <StackPanel>
                     <ui:FluentLabel Text="FluentCalendar（内嵌日历）" FontSize="14" UseSecondaryColor="False" />
-                    <ui:FluentLabel Text="点选日期，月份可切换" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentLabel Text="点选日期；点标题按 日 → 年 → 月 → 日 切档，远期年份翻几页就到" UseSecondaryColor="True" Margin="0,3,0,0" />
                     <WrapPanel Margin="0,10,0,0">
                         <ui:FluentCalendar x:Name="InlineCalendar"
                                            Width="300"

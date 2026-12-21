@@ -864,6 +864,11 @@ namespace WpfUi.Common.Gallery
             StandaloneCalendar.FirstDayOfWeek = SundayFirst.IsChecked == true ? DayOfWeek.Sunday : DayOfWeek.Monday;
         }
 
+        private void OnGoToYearView(object sender, RoutedEventArgs e)
+        {
+            StandaloneCalendar.View = FluentCalendarView.Year;
+        }
+
         private void OnAppointmentChanged(object sender, EventArgs e)
         {
             AppointmentHint.Text = "一体面板：" + AppointmentPick.SelectedDateTime.ToString("yyyy-MM-dd HH:mm");

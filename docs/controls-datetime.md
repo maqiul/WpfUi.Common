@@ -15,7 +15,7 @@
 
 | 本库控件 | 蓝本控件 | 形态 |
 | --- | --- | --- |
-| FluentCalendar | FluentCalendar | 内嵌式月历面板 |
+| FluentCalendar | FluentCalendar | 内嵌式日历面板（日 / 月 / 年三态） |
 | FluentCalendarDatePicker | FluentCalendarDatePicker | 壳子 + 弹出月历 |
 | FluentDatePicker | FluentDatePicker | 日 / 月 / 年分段 + 弹出候选 |
 | FluentTimePicker | FluentTimePicker | 壳子 + 弹出时 / 分两列 |
@@ -29,7 +29,7 @@
 
 ## FluentCalendar
 
-自绘月历：月份标题 + 左右翻页按钮 + 星期行 + 6×7 日期格，对应蓝本 `FluentCalendar`；没有套用 WPF 自带的 `System.Windows.Controls.Calendar`，是纯 `OnRender` 绘制的只读展示 + 点选控件。
+自绘月历：月份标题 + 左右翻页按钮 + 星期行 + 6×7 日期格，对应蓝本 `FluentCalendar`；没有套用 WPF 自带的 `System.Windows.Controls.Calendar`，是纯 `OnRender` 绘制的只读展示 + 点选控件。表头标题可点，在 **日 → 年 → 月 → 日** 三态之间循环，用来把远期年份够到手里。
 
 ### 属性
 
@@ -37,13 +37,20 @@
 | --- | --- | --- | --- |
 | DisplayMonth | DateTime | `DateTime.Today`（经 `CoerceMonth` 归一到当月 1 日） | 当前显示的月份。赋任意日期自动收敛为该月 1 日；变化时触发 `DisplayMonthChanged`。标识符 `DisplayMonthProperty`。 |
 | SelectedDate | DateTime? | null | 选中的日期，null 表示无选中。赋非空值时把 `DisplayMonth` 翻到该日期所在月份，并触发 `DateSelected`。标识符 `SelectedDateProperty`。 |
+| View | FluentCalendarView | `FluentCalendarView.Day` | 显示档位：日网格、月份网格或年份网格。点表头标题按 日 → 年 → 月 → 日 循环，代码也可直接赋值；换档只清悬停态，不动 `SelectedDate`。标识符 `ViewProperty`。 |
 | FirstDayOfWeek | DayOfWeek? | null | 每周第一天。null 时取 `CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek`；星期行按此顺序排。标识符 `FirstDayOfWeekProperty`。 |
+
+### 枚举
+
+| 枚举 | 成员 |
+| --- | --- |
+| FluentCalendarView | `Day`（6×7 日期网格，单箭头翻一月）、`Month`（4×3 月份网格，单箭头翻一年）、`Year`（4×3 年份网格、每页 12 年，单箭头翻一页）。与原生 WPF `Calendar.CalendarMode`、WinUI `CalendarViewMode` 的三态同构。 |
 
 ### 事件
 
 | 事件 | 签名 | 说明 |
 | --- | --- | --- |
-| DateSelected | `EventHandler` | `SelectedDate` 变化后触发（点日期格、点跨月溢出日、代码赋值都算）。 |
+| DateSelected | `EventHandler` | `SelectedDate` 变化后触发（日态点日期格、点跨月溢出日、代码赋值都算）。年态选年、月态选月只翻档位，不触发本事件。 |
 | DisplayMonthChanged | `EventHandler` | `DisplayMonth` 变化后触发（翻页按钮、`GoTo*` 方法、代码赋值、选中跨月日期引起的翻月）。 |
 
 ### 方法
@@ -52,7 +59,9 @@
 | --- | --- | --- |
 | GoToPreviousMonth | `public void GoToPreviousMonth()` | 往回翻一个月。 |
 | GoToNextMonth | `public void GoToNextMonth()` | 往前翻一个月。 |
-| GoToToday | `public void GoToToday()` | 回到今天所在月份（不改 `SelectedDate`）。 |
+| GoToPreviousYear | `public void GoToPreviousYear()` | 往回翻一年，月份不动；日态表头那对 `«` `»` 双箭头走的就是这一步。 |
+| GoToNextYear | `public void GoToNextYear()` | 往前翻一年，月份不动。 |
+| GoToToday | `public void GoToToday()` | 回到今天所在月份并复位成日态（不改 `SelectedDate`）。 |
 
 ### 示例
 
@@ -90,8 +99,13 @@ private void OnCalendarDisplayMonthChanged(object sender, EventArgs e)
 
 - 父级给无限约束时建议尺寸 280×276；`Focusable = false`、`IsTabStop = false`，不参与 Tab 焦点循环。
 - 背景铺 `AcrylicBackgroundFillDefaultBrush`；今天画成 `SystemAccentColorPrimary` 实心圆，选中画成同色圆角块，两者文字取 `TextOnAccentPrimaryBrush`；非本月日期用 `TextFillDisabledBrush`，点它会选中该日并翻到那个月。
-- 星期行用当前区域的 `ShortestDayNames`；月份标题用当前区域的 "Y" 格式。
+- 星期行用当前区域的 `ShortestDayNames`；月份标题用当前区域的 "Y" 格式。年态标题显示该页起止年（如 `2016 - 2027`），月态标题显示年份；月名取当前区域的 `AbbreviatedMonthNames`。
 - 单元格宽/高上限 44×40 DIP，容器再宽也只是把网格居中，不会拉成巨型格子。
+- 三态复用同一块画布：日态 6×7、年/月态 4×3，且年/月态仍给星期行留位，切档时网格不上移，指针不会从格子滑进表头。
+- 表头命中区按档位取：日态是 `«`（上一年）`‹`（上月）`›`（下月）`»`（下一年）四处加标题，月/年态只剩 `‹` `›` 两处加标题；步长分别是日态 ±1 月、月态 ±1 年、年态 ±12 年。年态页起始对齐 12 的整倍数，跨年翻页不重不漏。
+- 今天 / 本月 / 本年的高亮沿用同一套强调色画法：日态是圆，年/月态同理；选中态优先于今天态。越过 `DateTime.MinValue` / `MaxValue` 的格子既不绘制也不响应命中。
+- 蓝本 `FluentCalendar` 只有日态（同样只有一对翻月箭头），三态是本库为「远期日期」有意加的偏离，与 `FluentToast` 右上角堆叠同类。加之前只有翻月箭头，从 2026 走到 2130 要按 104 次；现在点标题进年态、翻 9 页、点 2130、点月、点日即可。
+- 因为年/月态不广播 `DateSelected`，三个宿主（`FluentCalendarDatePicker`、`FluentDateTimePicker`、`FluentCalendarWithClock`）的既有语义不变：浮层只在选到日时收起或回写，选年选月期间浮层保持打开。
 
 ## FluentCalendarDatePicker
 
@@ -141,7 +155,7 @@ private void OnPickerDateSelected(object sender, EventArgs e)
 ### 备注
 
 - 无约束时尺寸 200×32（`PreferredShellWidth` / `PreferredShellHeight` 取自基类）。
-- 浮层内容是 `FluentCalendar`，打开时把当前 `SelectedDate` 传进去；里面一点就写回并 `CloseDropDown()`。
+- 浮层内容是 `FluentCalendar`，打开时把当前 `SelectedDate` 传进去（每次新建，档位从 `Day` 起）；日态点一格才写回并 `CloseDropDown()`，浮层里点标题、选年、选月只翻视图，浮层不收。
 - 浮层宽度按内容尺寸（`GetDropDownWidth()` 返回 NaN），不跟壳子等宽。
 
 ## FluentDatePicker

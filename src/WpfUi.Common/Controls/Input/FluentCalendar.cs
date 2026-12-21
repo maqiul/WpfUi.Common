@@ -10,24 +10,54 @@ using WpfUi.Common.Theming;
 namespace WpfUi.Common.Controls
 {
     /// <summary>
-    /// 自绘月历（对应 WinformUi 的 <c>FluentCalendar</c>）：月份标题 + 左右翻页 + 星期行 + 6×7 日期格。
+    /// <see cref="FluentCalendar"/> 的显示档位：日网格、月份网格、年份网格。
+    /// <para>
+    /// 与原生 WPF <c>Calendar.CalendarMode</c> 及 WinUI <c>CalendarViewMode</c> 的三态同构。蓝本
+    /// <c>FluentCalendar</c> 只有 <see cref="FluentCalendarView.Day"/> 一档（同样只有一对翻月箭头），
+    /// 另两档是本库为「远期日期」场景自加的能力，属有意偏离，不是蓝本行为。
+    /// </para>
+    /// </summary>
+    public enum FluentCalendarView
+    {
+        /// <summary>6×7 日期网格，左右箭头翻一月。</summary>
+        Day,
+
+        /// <summary>4×3 月份网格，左右箭头翻一年。</summary>
+        Month,
+
+        /// <summary>4×3 年份网格（每页 12 年），左右箭头翻一页。</summary>
+        Year
+    }
+
+    /// <summary>
+    /// 自绘日历（对应 WinformUi 的 <c>FluentCalendar</c>）：可点标题在日 / 年 / 月三态之间循环，
+    /// 日态是月份标题 + 翻页 + 星期行 + 6×7 日期格。
     /// <para>
     /// 没有套用 WPF 自带的 <see cref="System.Windows.Controls.Calendar"/>：后者要连 <c>CalendarItem</c> / <c>CalendarButton</c> /
     /// <c>CalendarDayButton</c> 三套模板一起换，还要拆掉它自带的年/月决策视图；而 WinformUi 的月历只有
     /// 一个网格，自绘反而更短也更可控。取色全部来自主题调色板，切主题即时重绘。
     /// </para>
     /// <para>今天画成强调色实心圆，选中画成强调色圆角块，跨月日期灰色可见、点它会翻到那个月。</para>
+    /// <para>
+    /// 年 / 月两态是为了让远期日期够得着：只有翻月箭头时，从 2026 走到 2130 要按 104 次下箭头。
+    /// 现在点标题进年态、每页 12 年，九次翻页即可抵达。
+    /// </para>
     /// </summary>
     [ToolboxItem(true)]
     [DefaultProperty("SelectedDate")]
-    [Description("Fluent 月历控件，6×7 日期网格，支持翻页与选中。")]
+    [Description("Fluent 日历控件，日 / 月 / 年三态网格，支持翻月翻年与选中。")]
     public class FluentCalendar : Control
     {
         private const double Pad = 8;
         private const double HeaderHeight = 36;
         private const double WeekdayHeight = 24;
         private const int GridRows = 6;
+        private const int CompactRows = 3;
+        private const int CompactColumns = 4;
         private const double CellButtonSize = 28;
+
+        /// <summary>年态每页年份数，正好铺满 4×3。</summary>
+        private const int YearPageSize = 12;
 
         /// <summary>无约束时的建议尺寸：单元格正好 30 DIP，与 WinformUi 的月历观感一致。</summary>
         private const double PreferredWidth = 280;
@@ -36,11 +66,13 @@ namespace WpfUi.Common.Controls
 
         private static readonly int PrevGlyph = (int)SymbolRegular.ChevronLeft24;
         private static readonly int NextGlyph = (int)SymbolRegular.ChevronRight24;
+        private static readonly int PrevYearGlyph = (int)SymbolRegular.ChevronDoubleLeft20;
+        private static readonly int NextYearGlyph = (int)SymbolRegular.ChevronDoubleRight20;
 
-        private int _hoverDay;
+        private int _hoverCell = -1;
         private int _hoverHeader;
 
-        /// <summary>创建月历，定位到本月。</summary>
+        /// <summary>创建日历，定位到本月、日态。</summary>
         public FluentCalendar()
         {
             ApplicationThemeManager.EnsureInstalled(this);
@@ -50,7 +82,7 @@ namespace WpfUi.Common.Controls
             Unloaded += delegate { ApplicationThemeManager.ThemeChanged -= OnThemeChanged; };
         }
 
-        /// <summary>选中某个日期后触发。</summary>
+        /// <summary>选中某个日期后触发。年态、月态只翻视图，不会触发本事件。</summary>
         public event EventHandler DateSelected;
 
         /// <summary>显示的月份变化后触发。</summary>
@@ -125,6 +157,27 @@ namespace WpfUi.Common.Controls
             }
         }
 
+        /// <summary>显示档位。点表头标题按 日 → 年 → 月 → 日 循环。</summary>
+        [Category("Fluent UI")]
+        [Description("显示档位：日网格、月份网格或年份网格。")]
+        public static readonly DependencyProperty ViewProperty = DependencyProperty.Register(
+            "View",
+            typeof(FluentCalendarView),
+            typeof(FluentCalendar),
+            new FrameworkPropertyMetadata(FluentCalendarView.Day, FrameworkPropertyMetadataOptions.AffectsRender, OnViewChanged));
+
+        public FluentCalendarView View
+        {
+            get { return (FluentCalendarView)GetValue(ViewProperty); }
+            set { SetValue(ViewProperty, value); }
+        }
+
+        private static void OnViewChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            // 换档后旧格子的悬停索引没有意义，留着会给新档的第一格画上底色
+            ((FluentCalendar)d)._hoverCell = -1;
+        }
+
         private FluentPalette Palette
         {
             get { return ApplicationThemeManager.Palette; }
@@ -135,14 +188,34 @@ namespace WpfUi.Common.Controls
 
         private const double MaxCellHeight = 40;
 
+        private bool IsDayView
+        {
+            get { return View == FluentCalendarView.Day; }
+        }
+
+        private int GridColumns
+        {
+            get { return IsDayView ? 7 : CompactColumns; }
+        }
+
+        private int GridRowCount
+        {
+            get { return IsDayView ? GridRows : CompactRows; }
+        }
+
+        private int CellCount
+        {
+            get { return GridColumns * GridRowCount; }
+        }
+
         private double CellWidth
         {
-            get { return Math.Max(1, Math.Min(MaxCellWidth, (ActualWidth - Pad * 2) / 7)); }
+            get { return Math.Max(1, Math.Min(MaxCellWidth, (ActualWidth - Pad * 2) / GridColumns)); }
         }
 
         private double CellHeight
         {
-            get { return Math.Max(1, Math.Min(MaxCellHeight, GridAreaHeight / GridRows)); }
+            get { return Math.Max(1, Math.Min(MaxCellHeight, GridAreaHeight / GridRowCount)); }
         }
 
         private double GridAreaHeight
@@ -152,22 +225,54 @@ namespace WpfUi.Common.Controls
 
         private double GridLeft
         {
-            get { return Pad + Math.Max(0, (ActualWidth - Pad * 2 - CellWidth * 7) / 2); }
+            get { return Pad + Math.Max(0, (ActualWidth - Pad * 2 - CellWidth * GridColumns) / 2); }
         }
 
+        // 年 / 月态不画星期行，但仍给那一行留位：切档时网格不上移，指针不会从格子滑到表头
         private double GridTop
         {
-            get { return Pad + HeaderHeight + WeekdayHeight + Math.Max(0, (GridAreaHeight - CellHeight * GridRows) / 2); }
+            get { return Pad + HeaderHeight + WeekdayHeight + Math.Max(0, (GridAreaHeight - CellHeight * GridRowCount) / 2); }
         }
 
         private Rect PrevRect
         {
-            get { return new Rect(ActualWidth - Pad - 60, Pad + (HeaderHeight - CellButtonSize) / 2, CellButtonSize, CellButtonSize); }
+            get { return ArrowRect(ActualWidth - Pad - (IsDayView ? 92 : 60)); }
         }
 
         private Rect NextRect
         {
-            get { return new Rect(ActualWidth - Pad - 28, Pad + (HeaderHeight - CellButtonSize) / 2, CellButtonSize, CellButtonSize); }
+            get { return ArrowRect(ActualWidth - Pad - (IsDayView ? 60 : 28)); }
+        }
+
+        private Rect PrevYearRect
+        {
+            get { return IsDayView ? ArrowRect(ActualWidth - Pad - 124) : Rect.Empty; }
+        }
+
+        private Rect NextYearRect
+        {
+            get { return IsDayView ? ArrowRect(ActualWidth - Pad - 28) : Rect.Empty; }
+        }
+
+        private static Rect ArrowRect(double left)
+        {
+            return new Rect(left, Pad + (HeaderHeight - CellButtonSize) / 2, CellButtonSize, CellButtonSize);
+        }
+
+        private Rect TitleRect
+        {
+            get
+            {
+                double left = Pad + 4;
+                double right = ActualWidth - Pad - (IsDayView ? 124 : 60) - 4;
+                return new Rect(left, Pad, Math.Max(1, right - left), HeaderHeight);
+            }
+        }
+
+        /// <summary>年态这一页的第一年，对齐到 12 的整倍数，保证跨年翻页不重不漏。</summary>
+        private int YearPageStart
+        {
+            get { return DisplayMonth.Year - ((DisplayMonth.Year % YearPageSize) + YearPageSize) % YearPageSize; }
         }
 
         /// <summary>网格起始日：本月 1 号往前退到本周第一天。</summary>
@@ -207,38 +312,93 @@ namespace WpfUi.Common.Controls
 
         private Rect CellRect(int index)
         {
-            int row = index / 7;
-            int column = index % 7;
+            int row = index / GridColumns;
+            int column = index % GridColumns;
             return new Rect(GridLeft + column * CellWidth, GridTop + row * CellHeight, CellWidth, CellHeight);
         }
 
         private int CellIndexAt(Point point)
         {
-            if (point.Y < GridTop || point.Y > GridTop + GridRows * CellHeight)
+            if (point.Y < GridTop || point.Y > GridTop + GridRowCount * CellHeight)
             {
                 return -1;
             }
 
             int column = (int)((point.X - GridLeft) / CellWidth);
             int row = (int)((point.Y - GridTop) / CellHeight);
-            if (column < 0 || column > 6 || row < 0 || row >= GridRows)
+            if (column < 0 || column >= GridColumns || row < 0 || row >= GridRowCount)
             {
                 return -1;
             }
 
-            return row * 7 + column;
+            int index = row * GridColumns + column;
+            return index < CellCount && IsCellVisible(index) ? index : -1;
         }
 
-        private int HoverDayAt(Point point)
+        private bool IsCellVisible(int index)
+        {
+            int year = CellYear(index);
+            return year >= DateTime.MinValue.Year && year <= DateTime.MaxValue.Year;
+        }
+
+        /// <summary>该格代表的年份；越过 <c>DateTime</c> 能表达的边界时给 0，命中与绘制都按此跳过。</summary>
+        private int CellYear(int index)
+        {
+            FluentCalendarView view = View;
+            if (view == FluentCalendarView.Day)
+            {
+                DateTime start = GridStart;
+                return index > (DateTime.MaxValue - start).Days ? 0 : start.AddDays(index).Year;
+            }
+
+            if (view == FluentCalendarView.Month)
+            {
+                return DisplayMonth.Year;
+            }
+
+            return YearPageStart + index;
+        }
+
+        private int HoverCellAt(Point point)
         {
             int index = CellIndexAt(point);
             if (index < 0)
             {
-                return 0;
+                return -1;
             }
 
-            DateTime date = GridStart.AddDays(index);
-            return date.Month == DisplayMonth.Month ? date.Day : 0;
+            if (IsDayView)
+            {
+                // 跨月日格保持「可见但不给悬停反馈」，与蓝本一致
+                return GridStart.AddDays(index).Month == DisplayMonth.Month ? index : -1;
+            }
+
+            return index;
+        }
+
+        private int HeaderHitAt(Point point)
+        {
+            if (PrevRect.Contains(point))
+            {
+                return 1;
+            }
+
+            if (NextRect.Contains(point))
+            {
+                return 2;
+            }
+
+            if (TitleRect.Contains(point))
+            {
+                return 3;
+            }
+
+            if (PrevYearRect.Contains(point))
+            {
+                return 4;
+            }
+
+            return NextYearRect.Contains(point) ? 5 : 0;
         }
 
         protected override Size MeasureOverride(Size availableSize)
@@ -252,12 +412,12 @@ namespace WpfUi.Common.Controls
         {
             base.OnMouseMove(e);
             Point point = e.GetPosition(this);
-            int header = PrevRect.Contains(point) ? 1 : (NextRect.Contains(point) ? 2 : 0);
-            int day = HoverDayAt(point);
-            if (_hoverHeader != header || _hoverDay != day)
+            int header = HeaderHitAt(point);
+            int cell = HoverCellAt(point);
+            if (_hoverHeader != header || _hoverCell != cell)
             {
                 _hoverHeader = header;
-                _hoverDay = day;
+                _hoverCell = cell;
                 InvalidateVisual();
             }
         }
@@ -265,10 +425,10 @@ namespace WpfUi.Common.Controls
         protected override void OnMouseLeave(MouseEventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hoverHeader != 0 || _hoverDay != 0)
+            if (_hoverHeader != 0 || _hoverCell >= 0)
             {
                 _hoverHeader = 0;
-                _hoverDay = 0;
+                _hoverCell = -1;
                 InvalidateVisual();
             }
         }
@@ -276,25 +436,130 @@ namespace WpfUi.Common.Controls
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
-            Point point = e.GetPosition(this);
+            e.Handled = HandleClick(e.GetPosition(this));
+        }
+
+        /// <summary>
+        /// 按表头命中区、再按网格的顺序消化一次点击，返回该点是否落在需要拦下的区域（箭头不拦，留给宿主照常收到冒泡）。
+        /// </summary>
+        private bool HandleClick(Point point)
+        {
+            if (PrevYearRect.Contains(point))
+            {
+                GoToPreviousYear();
+                return false;
+            }
+
+            if (NextYearRect.Contains(point))
+            {
+                GoToNextYear();
+                return false;
+            }
+
             if (PrevRect.Contains(point))
             {
-                SetCurrentValue(DisplayMonthProperty, DisplayMonth.AddMonths(-1));
-                return;
+                Step(-1);
+                return false;
             }
 
             if (NextRect.Contains(point))
             {
-                SetCurrentValue(DisplayMonthProperty, DisplayMonth.AddMonths(1));
-                return;
+                Step(1);
+                return false;
+            }
+
+            if (TitleRect.Contains(point))
+            {
+                SetCurrentValue(ViewProperty, NextView());
+                return true;
             }
 
             int index = CellIndexAt(point);
-            if (index >= 0)
+            if (index < 0)
             {
-                SetCurrentValue(SelectedDateProperty, GridStart.AddDays(index).Date);
-                e.Handled = true;
+                return false;
             }
+
+            switch (View)
+            {
+                case FluentCalendarView.Year:
+                    SetYear(YearPageStart + index);
+                    SetCurrentValue(ViewProperty, FluentCalendarView.Month);
+                    break;
+
+                case FluentCalendarView.Month:
+                    SetMonth(index + 1);
+                    SetCurrentValue(ViewProperty, FluentCalendarView.Day);
+                    break;
+
+                default:
+                    SetCurrentValue(SelectedDateProperty, GridStart.AddDays(index).Date);
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>点标题后的下一档：日 → 年 → 月 → 日。</summary>
+        private FluentCalendarView NextView()
+        {
+            switch (View)
+            {
+                case FluentCalendarView.Day:
+                    return FluentCalendarView.Year;
+
+                case FluentCalendarView.Year:
+                    return FluentCalendarView.Month;
+
+                default:
+                    return FluentCalendarView.Day;
+            }
+        }
+
+        /// <summary>表头左右箭头的步长按档位取：日态翻月、月态翻年、年态翻一页。</summary>
+        private void Step(int direction)
+        {
+            switch (View)
+            {
+                case FluentCalendarView.Year:
+                    AddYears(direction * YearPageSize);
+                    break;
+
+                case FluentCalendarView.Month:
+                    AddYears(direction);
+                    break;
+
+                default:
+                    SetCurrentValue(DisplayMonthProperty, DisplayMonth.AddMonths(direction));
+                    break;
+            }
+        }
+
+        private void AddYears(int delta)
+        {
+            int year = DisplayMonth.Year + delta;
+            if (year < DateTime.MinValue.Year || year > DateTime.MaxValue.Year)
+            {
+                return;
+            }
+
+            SetCurrentValue(DisplayMonthProperty, new DateTime(year, DisplayMonth.Month, 1));
+        }
+
+        private void SetYear(int year)
+        {
+            if (year < DateTime.MinValue.Year || year > DateTime.MaxValue.Year)
+            {
+                return;
+            }
+
+            // 保留当前月份，选完年直接进月态时月份列还停在原位
+            SetCurrentValue(DisplayMonthProperty, new DateTime(year, DisplayMonth.Month, 1));
+        }
+
+        private void SetMonth(int month)
+        {
+            SetCurrentValue(DisplayMonthProperty, new DateTime(DisplayMonth.Year, month, 1));
         }
 
         /// <summary>上翻一月。</summary>
@@ -309,9 +574,22 @@ namespace WpfUi.Common.Controls
             SetCurrentValue(DisplayMonthProperty, DisplayMonth.AddMonths(1));
         }
 
-        /// <summary>回到今天所在的月份。</summary>
+        /// <summary>上翻一年：日态与月态的表头按钮走的就是这一步。</summary>
+        public void GoToPreviousYear()
+        {
+            AddYears(-1);
+        }
+
+        /// <summary>下翻一年。</summary>
+        public void GoToNextYear()
+        {
+            AddYears(1);
+        }
+
+        /// <summary>回到今天所在的月份与日态。</summary>
         public void GoToToday()
         {
+            SetCurrentValue(ViewProperty, FluentCalendarView.Day);
             SetCurrentValue(DisplayMonthProperty, DateTime.Today);
         }
 
@@ -333,40 +611,28 @@ namespace WpfUi.Common.Controls
 
             drawingContext.DrawRectangle(palette.AcrylicBackgroundFillDefaultBrush, null, new Rect(0, 0, width, height));
 
-            // 月份标题 + 翻页按钮
-            DrawText(drawingContext,
-                DisplayMonth.ToString("Y", CultureInfo.CurrentCulture),
-                palette.TextFillPrimaryBrush,
-                new Rect(Pad + 4, Pad, Math.Max(1, width - 8 - 64), HeaderHeight),
-                FluentTypography.BodySize,
-                FontWeights.SemiBold,
-                TextAlignment.Left);
-            DrawHeaderButton(drawingContext, PrevRect, PrevGlyph, _hoverHeader == 1);
-            DrawHeaderButton(drawingContext, NextRect, NextGlyph, _hoverHeader == 2);
+            DrawHeader(drawingContext, palette);
 
-            // 星期行
-            string[] shortNames = CultureInfo.CurrentCulture.DateTimeFormat.ShortestDayNames;
-            int first = (int)EffectiveFirstDayOfWeek;
-            for (int i = 0; i < 7; i++)
+            if (IsDayView)
             {
-                string name = shortNames[(first + i) % 7];
-                var rect = new Rect(GridLeft + i * CellWidth, Pad + HeaderHeight, CellWidth, WeekdayHeight);
-                DrawText(drawingContext, name, palette.TextFillSecondaryBrush, rect, FluentTypography.BodySize, FontWeights.Normal, TextAlignment.Center);
+                DrawWeekdays(drawingContext, palette);
             }
 
-            // 日期网格
             DateTime today = DateTime.Today;
-            DateTime gridStart = GridStart;
             DateTime? selected = SelectedDate;
-            for (int i = 0; i < GridRows * 7; i++)
+            for (int i = 0; i < CellCount; i++)
             {
-                DateTime date = gridStart.AddDays(i);
+                if (!IsCellVisible(i))
+                {
+                    continue;
+                }
+
                 Rect cell = CellRect(i);
                 Rect inner = new Rect(cell.X + 3, cell.Y + 2, Math.Max(0, cell.Width - 6), Math.Max(0, cell.Height - 4));
-                bool inMonth = date.Month == DisplayMonth.Month;
-                bool isToday = date == today;
-                bool isSelected = selected.HasValue && date == selected.Value.Date;
-                bool isHover = inMonth && date.Day == _hoverDay;
+                bool inMonth = IsCellInMonth(i);
+                bool isToday = IsCellToday(i, today);
+                bool isSelected = IsCellSelected(i, selected);
+                bool isHover = i == _hoverCell;
 
                 if (isSelected)
                 {
@@ -397,8 +663,122 @@ namespace WpfUi.Common.Controls
                     textBrush = palette.TextFillPrimaryBrush;
                 }
 
-                DrawText(drawingContext, date.Day.ToString(CultureInfo.CurrentCulture), textBrush, cell,
+                DrawText(drawingContext, CellLabel(i), textBrush, cell,
                     FluentTypography.BodySize, isSelected ? FontWeights.SemiBold : FontWeights.Normal, TextAlignment.Center);
+            }
+        }
+
+        private void DrawHeader(DrawingContext drawingContext, FluentPalette palette)
+        {
+            if (_hoverHeader == 3)
+            {
+                FluentPainting.FillRoundedRect(drawingContext, palette.SubtleFillSecondaryBrush,
+                    new Rect(TitleRect.X - 2, TitleRect.Y + (TitleRect.Height - CellButtonSize) / 2, TitleRect.Width + 4, CellButtonSize),
+                    FluentMetrics.ControlCornerRadius);
+            }
+
+            DrawText(drawingContext, TitleText(), palette.TextFillPrimaryBrush, TitleRect,
+                FluentTypography.BodySize, FontWeights.SemiBold, TextAlignment.Left);
+
+            if (IsDayView)
+            {
+                DrawHeaderButton(drawingContext, PrevYearRect, PrevYearGlyph, _hoverHeader == 4);
+            }
+
+            DrawHeaderButton(drawingContext, PrevRect, PrevGlyph, _hoverHeader == 1);
+            DrawHeaderButton(drawingContext, NextRect, NextGlyph, _hoverHeader == 2);
+
+            if (IsDayView)
+            {
+                DrawHeaderButton(drawingContext, NextYearRect, NextYearGlyph, _hoverHeader == 5);
+            }
+        }
+
+        private string TitleText()
+        {
+            CultureInfo culture = CultureInfo.CurrentCulture;
+            switch (View)
+            {
+                case FluentCalendarView.Year:
+                    return YearPageStart.ToString(culture) + " - " + (YearPageStart + YearPageSize - 1).ToString(culture);
+
+                case FluentCalendarView.Month:
+                    return DisplayMonth.Year.ToString(culture);
+
+                default:
+                    return DisplayMonth.ToString("Y", culture);
+            }
+        }
+
+        private void DrawWeekdays(DrawingContext drawingContext, FluentPalette palette)
+        {
+            string[] shortNames = CultureInfo.CurrentCulture.DateTimeFormat.ShortestDayNames;
+            int first = (int)EffectiveFirstDayOfWeek;
+            for (int i = 0; i < 7; i++)
+            {
+                string name = shortNames[(first + i) % 7];
+                var rect = new Rect(GridLeft + i * CellWidth, Pad + HeaderHeight, CellWidth, WeekdayHeight);
+                DrawText(drawingContext, name, palette.TextFillSecondaryBrush, rect, FluentTypography.BodySize, FontWeights.Normal, TextAlignment.Center);
+            }
+        }
+
+        private string CellLabel(int index)
+        {
+            switch (View)
+            {
+                case FluentCalendarView.Year:
+                    return (YearPageStart + index).ToString(CultureInfo.CurrentCulture);
+
+                case FluentCalendarView.Month:
+                    return CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedMonthNames[index];
+
+                default:
+                    return GridStart.AddDays(index).Day.ToString(CultureInfo.CurrentCulture);
+            }
+        }
+
+        private bool IsCellInMonth(int index)
+        {
+            if (View != FluentCalendarView.Day)
+            {
+                return true;
+            }
+
+            return GridStart.AddDays(index).Month == DisplayMonth.Month;
+        }
+
+        private bool IsCellToday(int index, DateTime today)
+        {
+            switch (View)
+            {
+                case FluentCalendarView.Year:
+                    return YearPageStart + index == today.Year;
+
+                case FluentCalendarView.Month:
+                    return DisplayMonth.Year == today.Year && index + 1 == today.Month;
+
+                default:
+                    return GridStart.AddDays(index).Date == today;
+            }
+        }
+
+        private bool IsCellSelected(int index, DateTime? selected)
+        {
+            if (!selected.HasValue)
+            {
+                return false;
+            }
+
+            switch (View)
+            {
+                case FluentCalendarView.Year:
+                    return YearPageStart + index == selected.Value.Year;
+
+                case FluentCalendarView.Month:
+                    return DisplayMonth.Year == selected.Value.Year && index + 1 == selected.Value.Month;
+
+                default:
+                    return GridStart.AddDays(index).Date == selected.Value.Date;
             }
         }
 
