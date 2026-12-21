@@ -292,6 +292,16 @@ verified separately after a release goes live.
 
 ## Version notes
 
+### 1.2.3
+
+- `FluentCalendar` gained the year navigation that makes far-future dates reachable. The header only had a pair of month arrows and the title was pure paint, so going from 2026 to 2130 meant 104 presses of the next arrow and a contract-expiry field simply could not be filled in.
+- New public enum `FluentCalendarView` (`Day` / `Month` / `Year`) plus the `View` dependency property (default `Day`): Day stays the 6×7 grid, Year is a 4×3 grid of 12 years per page, Month a 4×3 grid of months. Clicking the header title cycles **Day → Year → Month → Day**, the same three modes as WPF's `Calendar.CalendarMode` and WinUI's `CalendarViewMode`.
+- The single arrows step per view: ±1 month in Day, ±1 year in Month, ±12 years in Year. The Day view adds a `«` / `»` double chevron on each side (±1 year), published as the `GoToPreviousYear()` / `GoToNextYear()` methods, and `GoToToday()` now resets to the Day view as well as to the current month.
+- The three views share one canvas: the compact views still reserve the weekday row so the grid does not shift when the view changes and the pointer never slides from a cell into the header; a Year page starts on a multiple of 12 so paging neither repeats nor skips a year; today / this month / this year keep the existing accent painting (selection wins over today); and cells beyond the `DateTime` range are neither drawn nor hit-tested.
+- Picking a year or a month deliberately does **not** raise `DateSelected` — only a Day-view cell click completes a date — so all three hosts (`FluentCalendarDatePicker`, `FluentDateTimePicker`, `FluentCalendarWithClock`) keep their semantics: the overlay stays open through the year and month picks and only closes or writes back once a day is chosen.
+- The three views are where this library goes beyond the blueprint, whose `FluentCalendar` has the Day view and one pair of month arrows only; both manual languages record that as an intentional deviation. The Gallery gained the cycle caption and a button that drops the standalone calendar straight into the year view, and the Demo46 inline-calendar subtitle now names the cycle.
+- Smoke grew from 197 to 202 checks, adding the title hit zone and the Day → Year → Month → Day cycle, the per-view arrow steps, the double arrows matching `GoTo*Year`, the 12 year cells staying inside 280×276, year and month picks not raising `DateSelected`, and the date-picker overlay staying open until a day is picked — green on each of the seven target frameworks with `-warnaserror` reporting zero warnings.
+
 ### 1.2.2
 
 - The second blueprint re-audit: fixes only, no new controls. This pass covered the overlay family, the tree/table family and the transient-feedback family, checking each control against what its template and comments promise and against what the blueprint changed after 2026-12-15.
