@@ -352,7 +352,7 @@ namespace WpfUi.Common.Demo46.Pages
         /// <summary>双击日志条目：Toast 显示消息。</summary>
         private void OnLogViewActivated(object sender, FluentLogEntryEventArgs e)
         {
-            FluentToast.Show("日志条目", e.Entry.Level.ToString() + ": " + e.Entry.Message, InfoBarSeverity.Information);
+            FluentToast.Show("日志条目", e.Entry.Level.ToString() + ": " + e.Entry.Message, InfoBarSeverity.Informational);
         }
 
         /// <summary>终端进度条：回车覆写同一行，结束后换行。</summary>
