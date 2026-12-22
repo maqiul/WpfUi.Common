@@ -22,6 +22,46 @@ namespace WpfUi.Common.Theming
             return source != null && source.CompositionTarget != null ? source.CompositionTarget.TransformToDevice.M11 : 1.0;
         }
 
+        private static readonly string[] PreferredMonoFamilies = { "Fira Code", "Cascadia Code", "JetBrains Mono", "Consolas" };
+
+        private static FontFamily _monoFamily;
+
+        /// <summary>
+        /// 等宽字族：按 <see cref="PreferredMonoFamilies"/> 的顺序取系统里第一个装着的编程字体，
+        /// 都没有就退到 Courier New（Windows 自带，永远拿得到）。字族名只解析一次。
+        /// </summary>
+        public static FontFamily Mono
+        {
+            get
+            {
+                if (_monoFamily != null)
+                {
+                    return _monoFamily;
+                }
+
+                string picked = null;
+                foreach (FontFamily family in Fonts.SystemFontFamilies)
+                {
+                    foreach (string candidate in PreferredMonoFamilies)
+                    {
+                        if (string.Equals(family.Source, candidate, StringComparison.OrdinalIgnoreCase))
+                        {
+                            picked = candidate;
+                            break;
+                        }
+                    }
+
+                    if (picked != null)
+                    {
+                        break;
+                    }
+                }
+
+                _monoFamily = new FontFamily(picked ?? "Courier New");
+                return _monoFamily;
+            }
+        }
+
         /// <summary>
         /// 图像源的像素宽。<see cref="ImageSource"/> 本身只有逻辑尺寸（DIP），位图才有真实像素；
         /// 矢量源（<c>DrawingImage</c> 等）退回逻辑宽，96DPI 下两者等值。

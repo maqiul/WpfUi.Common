@@ -439,9 +439,21 @@ In XAML write `{ui:UiText key}`, where `ui` is the namespace `http://schemas.wpf
 | `Off` | 关 | Off | The `FluentToggleSwitch.OffContent` default | <!--lang-->
 | `PickDate` | 选择日期 | Pick a date | The `FluentCalendarDatePicker.PlaceholderText` default | <!--lang-->
 | `PickDateTime` | 选择日期时间 | Pick a date and time | The `FluentDateTimePicker.PlaceholderText` default | <!--lang-->
+| `LogFollow` | 跟随最新一条 | Follow the newest entry | The `PART_AutoScroll` tooltip in `FluentLogView` and `FluentConsole` | <!--lang-->
+| `LogCopy` | 复制可见内容 | Copy visible text | The `PART_Copy` tooltip in both controls | <!--lang-->
+| `LogClear` | 清空 | Clear | The `PART_Clear` tooltip in both controls | <!--lang-->
+| `LogEmpty` | 暂无日志 | No log entries | The `FluentLogView` placeholder when `EmptyMessage` is empty | <!--lang-->
+| `LogStatus` | {0} / {1} 条 | {0} of {1} entries | The `FluentLogView` status line (`PART_Status`: visible / resident) | <!--lang-->
+| `LogTrimmed` | 已丢弃 {0} 条 | {0} trimmed | Suffix on the `FluentLogView` status line, only when `TrimmedCount > 0` | <!--lang-->
+| `LogUnread` | {0} 条新日志 | {0} new entries | The `PART_Unread` chip text of `FluentLogView` | <!--lang-->
+| `ConsoleStatus` | {0} 行 | {0} lines | The `FluentConsole` status line | <!--lang-->
+| `ConsoleTrimmed` | 已丢弃 {0} 行 | {0} lines dropped | Suffix on the `FluentConsole` status line | <!--lang-->
+| `ConsoleEmpty` | 暂无输出 | No output | The `FluentConsole` placeholder when `EmptyMessage` is empty | <!--lang-->
 
-The last fifteen keys are named after the blueprint's own English caption (case-insensitive), so a call such as
-`UiText.Get("Yes")` reuses exactly the same wording as the control does.
+The fifteen keys from `OK` to `PickDateTime` are named after the blueprint's own English caption (case-insensitive), so a call such as
+`UiText.Get("Yes")` reuses exactly the same wording as the control does. The last ten keys are shared by the log view and the streaming
+terminal; they are named after the control family rather than the blueprint (which has no equivalent), and the four with `{0}` / `{1}`
+placeholders are always resolved through `UiText.Format`.
 
 ### When the language is resolved
 
@@ -530,7 +542,7 @@ whole `pack://…ttf#familyName` string to the single-argument constructor does 
 
 ### Style dictionary summary
 
-`Themes/Controls.xaml` merges 32 category-split style dictionaries into one; both `ControlsDictionary` and
+`Themes/Controls.xaml` merges 33 category-split style dictionaries into one; both `ControlsDictionary` and
 `Themes/Generic.xaml` point at it (the list is taken directly from the `MergedDictionaries` of `Themes/Controls.xaml`):
 
 | # | Dictionary (`Themes/Controls/`) | # | Dictionary |
@@ -551,6 +563,7 @@ whole `pack://…ttf#familyName` string to the single-argument constructor does 
 | 14 | `FluentDialogs.xaml` | 29 | `FluentRibbon.xaml` |
 | 15 | `FluentNavigation.xaml` | 30 | `FluentProperty.xaml` |
 | 31 | `FluentData.xaml` | 32 | `FluentToolBar.xaml` |
+| 33 | `FluentLog.xaml` |  |  |
 
 Color retrieval in these dictionaries **always goes through dynamic resources**, e.g. `<Setter Property="Background"
 Value="{DynamicResource CardBackgroundFillDefaultBrush}" />`, so replacing the theme dictionary changes them with it.

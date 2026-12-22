@@ -6609,6 +6609,477 @@ namespace WpfUi.Common.Smoke
                 True(Finite(big.DesiredSize.Width) && Finite(big.DesiredSize.Height), "超出点数上限的序列也被收住");
             });
 
+            Check("日志视图：模板部件齐备，空态有占位文字", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                view.UpdateLayout();
+                PumpDispatcher(80);
+                True(view.Template != null && view.Template.TargetType == typeof(FluentLogView), "套的是日志视图自己的样式");
+                True(NamedElement(view, FluentLogView.PartScroll) != null, "PART_Scroll 落进可视树");
+                True(NamedElement(view, FluentLogView.PartToolbar) != null, "PART_Toolbar 落进可视树");
+                True(NamedElement(view, FluentLogView.PartLevelHost) != null, "PART_LevelHost 落进可视树");
+                True(NamedElement(view, FluentLogView.PartUnread) != null, "PART_Unread 浮标在位");
+                AreEqual(0, view.TotalCount, "新建时没有条目");
+                AreEqual(0, view.VisibleCount, "新建时没有可见行");
+                var chips = FindByType(view, typeof(Panel), delegate (DependencyObject d)
+                {
+                    return ((FrameworkElement)d).Name == FluentLogView.PartLevelHost;
+                }) as Panel;
+                True(chips != null && chips.Children.Count == 6, "工具条上有六枚级别芯片");
+                int stride;
+                byte[] pixels = RenderPixels(view, out stride);
+                True(InkCount(pixels, stride, 0, (int)view.ActualWidth - 1, 0, (int)view.ActualHeight - 1) > 0, "空态也画得出来");
+            });
+
+            Check("日志视图：级别筛选与关键字只动可见集，总数不减", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                for (int i = 0; i < 12; i++)
+                {
+                    view.Append((FluentLogLevel)(i % 6), "超时重试第 " + i.ToString() + " 次", i % 2 == 0 ? "OrderApi" : "DbPool");
+                }
+
+                AreEqual(12, view.TotalCount, "十二条都收下了");
+                AreEqual(12, view.VisibleCount, "默认全级别全可见");
+                AreEqual(FluentLogLevel.Trace, view.EntryAt(0).Level, "第 0 行是 Trace");
+                int errors = view.CountFor(FluentLogLevel.Error) + view.CountFor(FluentLogLevel.Fatal);
+                view.VisibleLevels = FluentLogLevels.ErrorsOnly;
+                AreEqual(errors, view.VisibleCount, "只留错误与严重");
+                view.VisibleLevels = FluentLogLevels.All;
+                view.SearchText = "第 3 次";
+                AreEqual(1, view.VisibleCount, "关键字命中一条");
+                AreEqual("超时重试第 3 次", view.EntryAt(0).Message, "命中的正是第 3 次那条");
+                view.SearchIn = FluentLogSearchFields.Source;
+                view.SearchText = "dbpool";
+                AreEqual(6, view.VisibleCount, "搜来源且不区分大小写");
+                view.ResetFilter();
+                AreEqual(FluentLogLevels.All, view.VisibleLevels, "复位把级别筛回全选");
+                AreEqual(0, view.SearchText.Length, "复位清掉关键字");
+                AreEqual(12, view.VisibleCount, "复位后可见回到总数");
+
+                var bound = new FluentLogView();
+                HostShown(bound);
+                var source = new System.Collections.ObjectModel.ObservableCollection<FluentLogEntry>();
+                bound.Entries = source;
+                source.Add(new FluentLogEntry(FluentLogLevel.Info, "绑定来的第一条"));
+                source.Add(new FluentLogEntry(FluentLogLevel.Error, "绑定来的第二条"));
+                source.RemoveAt(0);
+                PumpDispatcher(60);
+                AreEqual(1, bound.TotalCount, "外部集合增删同步到视图");
+                AreEqual("绑定来的第二条", bound.EntryAt(0).Message, "留下的正是没被删的那条");
+            });
+
+            Check("日志视图：超出上限裁头计数，选中跟着条目走", delegate
+            {
+                var view = new FluentLogView { MaxEntries = 20 };
+                HostShown(view);
+                var surface = PrivateField(view, "_surface") as FrameworkElement;
+                True(surface != null, "行面已建好");
+                int trimmed = 0;
+                view.EntriesTrimmed += delegate (object sender, FluentLogTrimmedEventArgs e) { trimmed += e.TrimmedCount; };
+                for (int i = 0; i < 10; i++)
+                {
+                    view.Info("首批 " + i.ToString(), "Batch1");
+                }
+
+                System.Reflection.MethodInfo click = typeof(FluentLogView).GetMethod("HandleClick", PrivateInstance);
+                True(click != null, "找到私有点击链 HandleClick");
+                Point first = surface.TranslatePoint(new Point(12, 4), view);
+                True((bool)click.Invoke(view, new object[] { first, 1, ModifierKeys.None }), "点在第一行上");
+                FluentLogEntry picked = view.SelectedItem;
+                True(picked != null, "点中了第一行");
+
+                for (int i = 0; i < 20; i++)
+                {
+                    view.Info("次批 " + i.ToString(), "Batch2");
+                }
+
+                AreEqual(20, view.TotalCount, "条数钉在上限");
+                AreEqual(10, view.TrimmedCount, "累计丢弃十条");
+                AreEqual(10, trimmed, "裁剪事件报的就是丢弃条数");
+                True(picked == null || view.SelectedIndex < 0 || view.SelectedItem == picked, "裁掉的行不会顶替选中");
+                AreEqual("次批 19", view.EntryAt(view.VisibleCount - 1).Message, "末尾是最新一条");
+                view.RowHeight = double.NaN;
+                AreEqual(FluentLogView.DefaultRowHeight, view.RowHeight, "NaN 行高退回默认");
+                view.RowHeight = 3;
+                AreEqual(14.0, view.RowHeight, "过小的行高压到下限");
+                view.MaxEntries = 0;
+                AreEqual(1, view.MaxEntries, "上限至少留一条");
+                view.Clear();
+                AreEqual(0, view.TotalCount, "清空之后不留条目");
+                AreEqual(0, view.TrimmedCount, "清空把丢弃计数一起归零，不留「已丢弃 N 条」的假信息");
+            });
+
+            Check("日志视图：贴底才跟随最新，上翻后累计未读", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                view.Height = 160;
+                view.UpdateLayout();
+                for (int i = 0; i < 80; i++)
+                {
+                    view.Info("滚动 " + i.ToString(), "Scroll");
+                }
+
+                PumpDispatcher(120);
+                var scroll = NamedElement(view, FluentLogView.PartScroll) as ScrollViewer;
+                True(scroll != null, "取到滚动宿主");
+                True(scroll.ScrollableHeight > 100, "行面把总高报给了滚动宿主，实际 " + scroll.ScrollableHeight.ToString());
+                True(view.IsAutoScroll, "默认跟随最新");
+                True(scroll.VerticalOffset >= scroll.ScrollableHeight - 1.0, "写入后停在底部，实际 " + scroll.VerticalOffset.ToString());
+                AreEqual(0, view.UnreadCount, "跟随态没有未读");
+
+                scroll.ScrollToVerticalOffset(0);
+                PumpDispatcher(60);
+                True(!view.IsAutoScroll, "往上翻就脱离跟随");
+                view.Info("脱离后的一条", "Scroll");
+                view.Info("脱离后的两条", "Scroll");
+                PumpDispatcher(60);
+                AreEqual(2, view.UnreadCount, "脱离期间攒了两条未读");
+                scroll.ScrollToEnd();
+                PumpDispatcher(60);
+                True(view.IsAutoScroll, "滚回底部自动接上跟随");
+                AreEqual(0, view.UnreadCount, "接上后未读清零");
+                view.IsAutoScroll = false;
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * 0.5);
+                PumpDispatcher(60);
+                True(!view.IsAutoScroll, "手动关掉跟随后停在半路不会被重新咬上");
+                view.Info("手动关跟随后的一条", "Scroll");
+                PumpDispatcher(60);
+                AreEqual(1, view.UnreadCount, "不跟随且没贴底时新条目算未读");
+                AreEqual(83, view.TotalCount, "不跟随也不影响收条");
+            });
+
+            Check("日志视图：关跟随后新行不拽视口，点未读浮标跳到底并清零", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                view.Height = 160;
+                view.UpdateLayout();
+                for (int i = 0; i < 60; i++)
+                {
+                    view.Info("第一批 " + i.ToString(), "Diag");
+                }
+
+                PumpDispatcher(120);
+                var scroll = NamedElement(view, FluentLogView.PartScroll) as ScrollViewer;
+                True(scroll != null, "取到滚动宿主");
+                double held = scroll.VerticalOffset;
+                view.IsAutoScroll = false;
+                for (int i = 0; i < 60; i++)
+                {
+                    view.Info("第二批 " + i.ToString(), "Diag");
+                }
+
+                PumpDispatcher(160);
+                AreEqual(60, view.UnreadCount, "不跟随时新行都算未读");
+                AreEqual(held, scroll.VerticalOffset, "视口按在关掉跟随时的位置，实际 " + scroll.VerticalOffset.ToString());
+                True(scroll.ScrollableHeight - scroll.VerticalOffset > 1000.0, "新行确实堆在了视口下面");
+
+                var chip = NamedElement(view, FluentLogView.PartUnread) as System.Windows.Controls.Primitives.ButtonBase;
+                True(chip != null, "未读浮标在");
+                chip.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                PumpDispatcher(160);
+                AreEqual(0, view.UnreadCount, "点浮标之后未读清零");
+                True(scroll.VerticalOffset >= scroll.ScrollableHeight - 1.0, "点浮标之后跳到底，实际 " + scroll.VerticalOffset.ToString());
+                True(view.IsAutoScroll, "跳到底自动接上跟随");
+
+                view.IsAutoScroll = false;
+                view.Info("清空前的最后一条", "Diag");
+                PumpDispatcher(80);
+                AreEqual(1, view.UnreadCount, "再攒一条未读");
+                view.Clear();
+                PumpDispatcher(80);
+                AreEqual(0, view.UnreadCount, "清空之后不留假浮标");
+            });
+
+            Check("终端：关跟随后新行不拽视口", delegate
+            {
+                var term = new FluentConsole();
+                HostShown(term);
+                term.Height = 120;
+                term.UpdateLayout();
+                for (int i = 0; i < 60; i++)
+                {
+                    term.WriteLine(FluentLogLevel.Info, "裸滚动 " + i.ToString());
+                }
+
+                PumpDispatcher(120);
+                var scroll = NamedElement(term, FluentConsole.PartScroll) as ScrollViewer;
+                True(scroll != null, "取到终端滚动宿主");
+                double held = scroll.VerticalOffset;
+                term.IsAutoScroll = false;
+                for (int i = 0; i < 40; i++)
+                {
+                    term.WriteLine(FluentLogLevel.Info, "追加 " + i.ToString());
+                }
+
+                PumpDispatcher(160);
+                AreEqual(100, term.LineCount, "关掉跟随不影响收行");
+                AreEqual(held, scroll.VerticalOffset, "终端视口同样按在原地，实际 " + scroll.VerticalOffset.ToString());
+                term.ScrollToEnd();
+                PumpDispatcher(120);
+                True(scroll.VerticalOffset >= scroll.ScrollableHeight - 1.0, "手动跳到底");
+            });
+
+            Check("日志视图：可见文本 / 选中文本与导出同一口径", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                var surface = PrivateField(view, "_surface") as FrameworkElement;
+                view.Info("普通一条", "A");
+                view.Error("错误一条", "B", new InvalidOperationException("根因"));
+                view.Debug("被筛掉的", "C");
+                string all = view.GetVisibleText();
+                True(all.Contains("普通一条") && all.Contains("错误一条") && all.Contains("被筛掉的"), "全筛时三条都在文本里");
+                True(all.Contains("根因"), "异常文本跟着条目一起出");
+                view.VisibleLevels = FluentLogLevels.WarnAndUp;
+                string visible = view.GetVisibleText();
+                True(visible.Contains("错误一条") && !visible.Contains("被筛掉的") && !visible.Contains("普通一条"), "文本跟着筛选走");
+                System.Reflection.MethodInfo click = typeof(FluentLogView).GetMethod("HandleClick", PrivateInstance);
+                True((bool)click.Invoke(view, new object[] { surface.TranslatePoint(new Point(12, 4), view), 1, ModifierKeys.None }), "筛后点第一行");
+                AreEqual(1, view.SelectedIndexes.Count, "筛后只选中一条");
+                True(view.GetSelectedText().Contains("错误一条"), "选中文本含那条错误");
+                True(!view.GetSelectedText().Contains("被筛掉的"), "选中文本不含被筛掉的行");
+
+                string plain = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "smoke-logview-plain.log");
+                AreEqual(1, view.ExportTo(plain), "导出行数等于可见行数");
+                True(System.IO.File.ReadAllText(plain).Contains("错误一条"), "纯文本导出含正文");
+
+                view.VisibleLevels = FluentLogLevels.All;
+                string csv = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "smoke-logview.csv");
+                AreEqual(3, view.ExportTo(csv, FluentLogExportFormat.Csv), "CSV 导出报的是写出的数据行");
+                string[] rows = System.IO.File.ReadAllLines(csv);
+                AreEqual("timestamp,level,source,message,exception", rows[0], "CSV 表头固定五列");
+                True(rows.Length >= 4, "CSV 至少表头加三条数据，实际 " + rows.Length.ToString() + " 行");
+                True(rows[1].Contains("普通一条"), "第一条数据是普通一条");
+                True(rows[2].Contains("根因"), "异常列被写进 CSV");
+                view.Clear();
+                AreEqual(0, view.TotalCount, "清空后总数归零");
+                AreEqual(0, view.TrimmedCount, "清空把裁剪计数一起归零");
+            });
+
+            Check("日志视图：文本写入器按行拆条，半行等换行或 Flush", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                var writer = view.CreateTextWriter(FluentLogLevel.Info, "Writer");
+                writer.AutoDetectLevel = true;
+                True(writer.IsAttached, "写入器认得活着的视图");
+                writer.Write("没有换行的半句 ");
+                writer.Write("补上后半句");
+                PumpDispatcher(60);
+                AreEqual(0, view.TotalCount, "半句还没成条");
+                writer.Write("\n");
+                writer.WriteLine("[WARN] 尾段带级别");
+                writer.Write("悬着的末段");
+                writer.Flush();
+                PumpDispatcher(60);
+                AreEqual(3, view.TotalCount, "换行、WriteLine 与 Flush 各成一条");
+                AreEqual("没有换行的半句 补上后半句", view.EntryAt(0).Message, "两段拼成一条");
+                AreEqual(FluentLogLevel.Info, view.EntryAt(0).Level, "没关键字时按默认级别");
+                AreEqual(FluentLogLevel.Warn, view.EntryAt(1).Level, "行首 WARN 改判级别");
+                AreEqual("尾段带级别", view.EntryAt(1).Message, "关键字与其后分隔符被剥掉");
+                AreEqual("Writer", view.EntryAt(1).Source, "来源用构造时给的");
+                AreEqual(3, view.TotalCount, "Flush 已把攒着的末段成条");
+                writer.Write("Dispose 收尾的末段");
+                writer.Dispose();
+                PumpDispatcher(60);
+                AreEqual(4, view.TotalCount, "Dispose 把最后攒着的半句也成条");
+            });
+
+            Check("日志视图：Trace 监听器转发，摘掉之后不再落条目", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                FluentLogTraceListener listener = view.CreateTraceListener(FluentLogLevel.Info, "Trace");
+                listener.AutoDetectLevel = true;
+                System.Diagnostics.Trace.Listeners.Add(listener);
+                True(listener.IsAttached, "监听器还连着活着的视图");
+                System.Diagnostics.Trace.WriteLine("普通一条走 Trace");
+                System.Diagnostics.Trace.WriteLine("[ERROR] 带前缀的一条");
+                System.Diagnostics.Trace.Write("攒着");
+                System.Diagnostics.Trace.WriteLine("的分段");
+                PumpDispatcher(80);
+                AreEqual(3, view.TotalCount, "三行都进了日志");
+                AreEqual(FluentLogLevel.Error, view.EntryAt(1).Level, "Trace 的行首关键字也认");
+                AreEqual("攒着的分段", view.EntryAt(2).Message, "Write + WriteLine 拼成一条");
+                System.Diagnostics.Trace.Listeners.Remove(listener);
+                listener.Dispose();
+                System.Diagnostics.Trace.WriteLine("这条没人收了");
+                PumpDispatcher(60);
+                AreEqual(3, view.TotalCount, "摘掉之后 Trace 不再进日志");
+            });
+
+            Check("日志视图：点击链按坐标命中，双击发激活、Ctrl 与 Shift 改选区", delegate
+            {
+                var view = new FluentLogView();
+                HostShown(view);
+                var surface = PrivateField(view, "_surface") as FrameworkElement;
+                True(surface != null, "行面已建好");
+                for (int i = 0; i < 8; i++)
+                {
+                    view.Info("行 " + i.ToString(), "Click");
+                }
+
+                view.UpdateLayout();
+                PumpDispatcher(80);
+                int activated = 0;
+                int selectionChanged = 0;
+                view.EntryActivated += delegate (object sender, FluentLogEntryEventArgs e) { activated++; };
+                view.SelectionChanged += delegate { selectionChanged++; };
+                System.Reflection.MethodInfo click = typeof(FluentLogView).GetMethod("HandleClick", PrivateInstance);
+                True(click != null, "找到私有点击链 HandleClick");
+                double rowHeight = view.RowHeight;
+                True((bool)click.Invoke(view, new object[] { surface.TranslatePoint(new Point(20, rowHeight * 2 + 2), view), 1, ModifierKeys.None }), "第三行命中");
+                AreEqual(2, view.SelectedIndex, "按行面坐标命中第三行");
+                AreEqual(1, view.SelectedIndexes.Count, "单选只有一条");
+                True(selectionChanged >= 1, "选中变化至少广播一次");
+                click.Invoke(view, new object[] { surface.TranslatePoint(new Point(20, rowHeight * 5 + 2), view), 1, ModifierKeys.Control });
+                AreEqual(2, view.SelectedIndexes.Count, "Ctrl 点后两行都选中");
+                AreEqual(-1, view.SelectedIndex, "多行选中时 SelectedIndex 归为无单选");
+                click.Invoke(view, new object[] { surface.TranslatePoint(new Point(20, rowHeight * 2 + 2), view), 1, ModifierKeys.Control });
+                AreEqual(1, view.SelectedIndexes.Count, "Ctrl 再点把那一行摘出去");
+                AreEqual(5, view.SelectedIndex, "剩下的正是第六行");
+                click.Invoke(view, new object[] { surface.TranslatePoint(new Point(20, rowHeight * 5 + 2), view), 1, ModifierKeys.Shift });
+                AreEqual(4, view.SelectedIndexes.Count, "Shift 从锚点连选到第五行");
+                True(view.GetSelectedText().Contains("行 3") && view.GetSelectedText().Contains("行 5"), "选中文本覆盖连选区间");
+                click.Invoke(view, new object[] { surface.TranslatePoint(new Point(20, rowHeight + 2), view), 2, ModifierKeys.None });
+                AreEqual(1, activated, "双击触发一次激活");
+                True(!(bool)click.Invoke(view, new object[] { new Point(20, 4000), 1, ModifierKeys.None }), "落在行面之外的按下不吃掉");
+                AreEqual(1, activated, "越界点击不会多触发激活");
+                True(RaiseKey(view, Key.Down), "方向键能把焦点下移");
+                AreEqual(2, view.SelectedIndex, "焦点从第二行下移落到第三行");
+                view.ClearSelection();
+                AreEqual(-1, view.SelectedIndex, "清选后没有选中行");
+                AreEqual(0, view.SelectedIndexes.Count, "清选后选区为空");
+            });
+
+            Check("终端：回车覆写不增行，ANSI 上色与剥色都不漏字", delegate
+            {
+                var term = new FluentConsole();
+                HostShown(term);
+                term.UpdateLayout();
+                term.WriteLine("第一行");
+                AreEqual(1, term.LineCount, "WriteLine 只占一行");
+                True(!term.HasOpenLine, "闭合之后没有悬空行");
+                term.AppendText("进度 10%");
+                AreEqual(2, term.LineCount, "未闭合的行也算一行");
+                True(term.HasOpenLine, "未闭合时算作忙碌");
+                term.AppendText("\r进度 20%");
+                term.AppendText("\r进度 30%");
+                AreEqual(2, term.LineCount, "回车覆写不新增行");
+                AreEqual("进度 30%", term.LineAt(1), "最后一行只剩最新一次覆写");
+                term.WriteLine(string.Empty);
+                term.AppendText("\u001b[31m红色错误\u001b[0m 与 \u001b[1m粗体\u001b[22m");
+                term.WriteLine(string.Empty);
+                AreEqual("红色错误 与 粗体", term.LineAt(term.LineCount - 1), "解析模式下控制符不占位");
+                True(term.GetText().Contains("红色错误"), "整段文本也拿得到");
+                term.AnsiRendering = FluentConsoleAnsi.Strip;
+                term.Text = "\u001b[38;5;196m剥色\u001b[0m后只剩字";
+                AreEqual(1, term.LineCount, "剥色模式不额外生行");
+                AreEqual("剥色后只剩字", term.LineAt(0), "转义序列被整段丢掉");
+                term.AnsiRendering = FluentConsoleAnsi.Off;
+                term.Text = "\u001b[31m原样\u001b[0m";
+                True(term.LineAt(0).IndexOf('\u001b') >= 0, "关掉 ANSI 处理时按原字符留着");
+                term.MaxLines = 0;
+                AreEqual(1, term.MaxLines, "行数上限至少留一行");
+                term.RowHeight = double.PositiveInfinity;
+                AreEqual(FluentConsole.DefaultRowHeight, term.RowHeight, "无穷的行长退回默认");
+            });
+
+            Check("终端：按行裁剪与写入器拆行，导出行数等于当前行数", delegate
+            {
+                var term = new FluentConsole { MaxLines = 30 };
+                HostShown(term);
+                int trimmed = 0;
+                term.LinesTrimmed += delegate (object sender, FluentLogTrimmedEventArgs e) { trimmed += e.TrimmedCount; };
+                for (int i = 0; i < 50; i++)
+                {
+                    term.WriteLine("输出 " + i.ToString());
+                }
+
+                AreEqual(30, term.LineCount, "行数钉在上限");
+                AreEqual(20, term.TrimmedLines, "累计丢弃二十行");
+                AreEqual(20, trimmed, "裁剪事件报的就是丢弃行数");
+                AreEqual("输出 20", term.LineAt(0), "留下的是最早的存活行");
+                AreEqual("输出 49", term.LineAt(29), "末尾是最新一条");
+                term.UpdateLayout();
+                var scroll = NamedElement(term, FluentConsole.PartScroll) as ScrollViewer;
+                True(scroll != null, "终端取到滚动宿主");
+                True(scroll.ScrollableHeight > 100, "行面把总高报给了滚动宿主，实际 " + scroll.ScrollableHeight.ToString());
+                term.RowHeight = 90;
+                AreEqual(64.0, term.RowHeight, "过大的行高压到上限");
+                term.RowHeight = 2;
+                AreEqual(12.0, term.RowHeight, "过小的行高压到下限");
+                term.RowHeight = 20;
+
+                var writer = term.CreateTextWriter(FluentLogLevel.Warn);
+                writer.Write("写入器一行\n写入器两行");
+                writer.Flush();
+                PumpDispatcher(60);
+                AreEqual(30, term.LineCount, "补齐两行仍钉在上限");
+                AreEqual(22, term.TrimmedLines, "写入器这两行又挤掉两条");
+                AreEqual("写入器一行", term.LineAt(28), "写入器按换行拆成两行");
+                AreEqual("写入器两行", term.LineAt(29), "Flush 让攒着的末行成条");
+                string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "smoke-console.txt");
+                term.ExportTo(file);
+                string[] lines = System.IO.File.ReadAllLines(file);
+                AreEqual(term.LineCount, lines.Length, "导出行数等于当前行数");
+                AreEqual("写入器两行", lines[lines.Length - 1], "导出末尾是最新一行");
+                term.Clear();
+                AreEqual(0, term.LineCount, "清空后没有行");
+                AreEqual(0, term.TrimmedLines, "清空把丢弃计数一起归零");
+                True(!term.HasOpenLine, "清空后不再忙碌");
+                int stride;
+                byte[] pixels = RenderPixels(term, out stride);
+                True(InkCount(pixels, stride, 0, (int)term.ActualWidth - 1, 0, (int)term.ActualHeight - 1) > 0, "空态占位也画得出墨");
+            });
+
+            Check("终端：点击链选中整行，导出与剪贴板只取选中", delegate
+            {
+                var term = new FluentConsole();
+                HostShown(term);
+                var surface = PrivateField(term, "_surface") as FrameworkElement;
+                True(surface != null, "行面已建好");
+                for (int i = 0; i < 6; i++)
+                {
+                    term.WriteLine("终端行 " + i.ToString());
+                }
+
+                term.UpdateLayout();
+                PumpDispatcher(80);
+                int activated = 0;
+                string activatedText = null;
+                term.LineActivated += delegate (object sender, FluentConsoleLineEventArgs e)
+                {
+                    activated++;
+                    activatedText = e.Line;
+                };
+                System.Reflection.MethodInfo click = typeof(FluentConsole).GetMethod("HandleClick", PrivateInstance);
+                True(click != null, "终端也走同一套私有点击链");
+                double rowHeight = term.RowHeight;
+                True((bool)click.Invoke(term, new object[] { surface.TranslatePoint(new Point(30, rowHeight * 3 + 2), term), 1, ModifierKeys.None }), "第四行命中");
+                AreEqual(1, term.SelectedIndexes.Count, "单击选中一行");
+                AreEqual(3, term.SelectedIndexes[0], "按行面坐标命中的正是第四行");
+                click.Invoke(term, new object[] { surface.TranslatePoint(new Point(30, rowHeight + 2), term), 1, ModifierKeys.Shift });
+                AreEqual(3, term.SelectedIndexes.Count, "Shift 往回连选三行");
+                True(term.GetSelectedText().Contains("终端行 2"), "选中文本含中间那行");
+                term.ClearSelection();
+                AreEqual(0, term.GetSelectedText().Length, "没选中时选中文本为空");
+                click.Invoke(term, new object[] { surface.TranslatePoint(new Point(30, rowHeight * 4 + 2), term), 2, ModifierKeys.None });
+                AreEqual(1, activated, "双击触发一次行激活");
+                AreEqual("终端行 4", activatedText, "激活参数就是那一行的文本");
+                True(!(bool)click.Invoke(term, new object[] { new Point(30, 4000), 1, ModifierKeys.None }), "落在行面之外的按下不吃掉");
+                term.SelectAllLines();
+                AreEqual(6, term.SelectedIndexes.Count, "全选覆盖所有行");
+                term.CopySelectedToClipboard();
+                AreEqual(6, System.Text.RegularExpressions.Regex.Matches(ClipboardText(), "终端行").Count, "复制的是选中的六行");
+                True(RaiseKey(term, Key.Down), "终端也吃方向键");
+            });
+
             Console.WriteLine();
             Console.WriteLine("通过 " + _passed + " 项，失败 " + _failed + " 项。");
             return _failed == 0 ? 0 : 1;

@@ -2,7 +2,7 @@
 
 > Language: [English](en/controls-collections.md) | 简体中文 <!--lang-->
 
-本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑、时间线”的十一个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`、`FluentTimeline`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`、`FluentTimelineItem` / `FluentTimelineState`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格）、`FluentMisc.xaml`（时间线及其条目），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成。
+本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑、时间线、日志”的十三个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`、`FluentTimeline`、`FluentLogView`、`FluentConsole`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`、`FluentTimelineItem` / `FluentTimelineState`、`FluentLogEntry` / `FluentLogLevel` / `FluentLogLevels` / `FluentLogSearchFields` / `FluentLogExportFormat` / `FluentLogEntryEventArgs` / `FluentLogTrimmedEventArgs` / `FluentLogTraceListener` / `FluentLogWriter`、`FluentConsoleAnsi` / `FluentConsoleLineEventArgs`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格）、`FluentMisc.xaml`（时间线及其条目）、`FluentLog.xaml`（日志视图与流式终端），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成；`FluentLogView` 与 `FluentConsole` 则相反，两者都不套 `ItemsControl`，行由内部件 `LogRowSurface` 自绘。
 
 XAML 统一使用：
 
@@ -1005,3 +1005,291 @@ panel.Children.Add(timeline);
 - 条目 `Focusable = false`、`HorizontalContentAlignment = Left`，`FluentTimeline` 本身也不取焦点，`ItemsPanel` 是竖向 `StackPanel`，整块按内容自然高度撑开——条目多、区域有限时请自己套 `FluentScrollViewer`。
 - 禁用单个条目时整块降到 45% 不透明度（模板触发器），连接线一并变淡。
 - 与 `FluentStepBar` 的分工：步骤条强调「共几步、走到第几步」，序列固定且通常不带时间；时间线强调「每步何时发生、谁做的、结论如何」，条数与间隔都不规则。
+
+## FluentLogView
+
+结构化日志视图（蓝本 `WinformUi` 无对应控件，属本库补充）：一行一条 `FluentLogEntry`，列顺序固定为「行号（可选）+ 时间戳 + 级别胶囊 + 来源 + 消息」，配级别筛选芯片、关键字搜索、跟随底部、未读浮标、超限裁剪、复制与导出。源码 `Controls/Data/FluentLogView.cs`（配套的 `FluentLogEntry.cs` / `FluentLogSurface.cs` / `FluentLogPipeline.cs` 同目录），样式在 `Themes/Controls/FluentLog.xaml`，`[ToolboxItem(true)]`、`[DefaultProperty("Entries")]`、`[DefaultEvent("EntryActivated")]`。
+
+**它不派生 `ItemsControl`**：`FluentLogView : System.Windows.Controls.Control`，行面是内部件 `LogRowSurface`（`FrameworkElement` 派生，只画视口带内的那几十行），塞在 `FluentScrollViewer` 的内容位上。日志控件的常态是几千到几十万条常驻，逐条建元素单元会把内存与虚拟化成本全压在 WPF 上，而行本身只需要「等高 + 四段文本」，因此行号、悬停、选中、拖选、键盘导航全部由控件自绘自管。公开类型共 8 个：`FluentLogView`、`FluentLogEntry`、`FluentLogLevel`、`FluentLogLevels`、`FluentLogSearchFields`、`FluentLogExportFormat`、`FluentLogEntryEventArgs` / `FluentLogEntryEventHandler`、`FluentLogTrimmedEventArgs`，加上两个数据管道 `FluentLogTraceListener` 与 `FluentLogWriter`。
+
+### FluentLogView 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| Entries | IEnumerable | null | 条目来源（`FluentLogEntry` 序列）。赋一次性快照就整表重算；绑可变集合同时订 `INotifyCollectionChanged`，宿主往集合里加条目会自动上屏。标识符 `EntriesProperty`。 |
+| VisibleLevels | FluentLogLevels | `FluentLogLevels.All` | 级别筛选位掩码，与工具条芯片互为双向：代码改它，芯片跟着亮灭；点芯片，它也跟着变。标识符 `VisibleLevelsProperty`。 |
+| SearchText | string | `string.Empty` | 搜索关键字，忽略大小写；空串等于不过滤。标识符 `SearchTextProperty`。 |
+| SearchIn | FluentLogSearchFields | `FluentLogSearchFields.All` | 关键字匹配哪些字段（消息 / 来源 / 两者）。标识符 `SearchInProperty`。 |
+| IsAutoScroll | boolean | true | 是否跟随最新一条。**双向绑定默认开启**：用户向上翻阅时控件自己把它置 `false`，滚回底部或点未读浮标时又置回 `true`。标识符 `IsAutoScrollProperty`。 |
+| MaxEntries | int | 5000 | 常驻条目上限，超出从最旧一头裁剪；0 与负数强制为 1。标识符 `MaxEntriesProperty`。 |
+| RowHeight | double | 24（`FluentLogView.DefaultRowHeight`） | 行高（DIP），钳制在 14 到 64；NaN / 无穷退回默认值。等高是虚拟化的前提，别指望单行自适应。标识符 `RowHeightProperty`。 |
+| CornerRadius | CornerRadius | 4（`new CornerRadius(4)`） | 控件自身的圆角裁切值，交给模板画背景与描边。标识符 `CornerRadiusProperty`。 |
+| ShowLevelBadge | boolean | true | 是否画级别胶囊（TRC / DBG / INF / WRN / ERR / FTL）。标识符 `ShowLevelBadgeProperty`。 |
+| ShowTimestamp | boolean | true | 是否画时间戳列。标识符 `ShowTimestampProperty`。 |
+| TimestampFormat | string | `"HH:mm:ss.fff"` | 时间戳格式串，按 `CultureInfo.CurrentCulture` 出文；空串回落到这个默认值。标识符 `TimestampFormatProperty`。 |
+| ShowSource | boolean | true | 是否画来源列（条目 `Source` 为空串时该行不留空洞）。标识符 `ShowSourceProperty`。 |
+| SourceColumnWidth | double | 120 | 来源列宽（DIP），钳制在 0 到 4096；非有限值与负数收 0。标识符 `SourceColumnWidthProperty`。 |
+| ShowRowNumbers | boolean | false | 是否画行号。行号按「已裁剪条数 + 常驻序号」计，裁剪之后仍与真实日志序号对齐。标识符 `ShowRowNumbersProperty`。 |
+| Monospace | boolean | true | 消息列用等宽字体（`FluentPainting.Mono`）；行号与时间戳本来就走等宽。标识符 `MonospaceProperty`。 |
+| ColorizeMessage | boolean | true | 消息正文按级别着色（关掉则统一 `TextFillPrimaryBrush`，只有胶囊保留颜色）。标识符 `ColorizeMessageProperty`。 |
+| AlternatingRows | boolean | false | 隔行淡底 `ControlAltFillTertiaryBrush`。默认不开：级别着色已经足够分行。标识符 `AlternatingRowsProperty`。 |
+| ShowToolbar | boolean | true | 是否显示工具条（芯片 + 搜索 + 跟随 / 复制 / 清空 + 状态串）。模板没挂 `PART_Toolbar` 时这项无效。标识符 `ShowToolbarProperty`。 |
+| EmptyMessage | string | `string.Empty` | 空态提示文字，缺省取 `UiText` 键 `LogEmpty`（`暂无日志` / `No log entries`）。标识符 `EmptyMessageProperty`。 |
+
+### 只读状态
+
+| 属性 | 类型 | 说明 |
+| --- | --- | --- |
+| VisibleCount | int | 当前筛出的行数（`VisibleCountProperty`，只读依赖属性）。 |
+| TotalCount | int | 常驻条目总数，不受筛选影响（`TotalCountProperty`）。 |
+| UnreadCount | int | 视口离开底部之后新到的条数（`UnreadCountProperty`）；点未读浮标或 `ScrollToEnd()` 归零。 |
+| TrimmedCount | int | 因超出 `MaxEntries` 被丢弃的累计条数（`TrimmedCountProperty`）。 |
+| SelectedIndex | int | 单选时那一行的下标（按显示行计），多选或没选是 -1（`SelectedIndexProperty`）。 |
+| SelectedItem | FluentLogEntry | `SelectedIndex` 对应的条目（`SelectedItemProperty`）。 |
+| SelectedIndexes | IList&lt;int&gt; | 当前选中的行下标副本（可见行序），每次取都是新列表，改它不影响控件。 |
+| VisibleEntries | IList&lt;FluentLogEntry&gt; | 当前显示条目的引用列表，与绘制行序一致。 |
+| SelectedEntries | IList&lt;FluentLogEntry&gt; | 选中的条目列表。 |
+
+### 枚举
+
+`FluentLogLevel`——级别序号与 Serilog / NLog 的默认级别名对齐，本库不依赖任何日志框架，只借语义做取色与标签映射：
+
+| 成员 | 胶囊 / 导出短标 | 文字取色 | 胶囊底色 |
+| --- | --- | --- | --- |
+| Trace | TRC | `TextFillDisabledBrush` | `SubtleFillTertiaryBrush` |
+| Debug | DBG | `TextFillTertiaryBrush` | `SubtleFillTertiaryBrush` |
+| Info | INF | `SystemAccentColorPrimaryBrush` | `SystemFillAttentionBackgroundBrush` |
+| Warn | WRN | `SystemFillCautionBrush` | `SystemFillCautionBackgroundBrush` |
+| Error | ERR | `SystemFillCriticalBrush` | `SystemFillCriticalBackgroundBrush` |
+| Fatal | FTL | `SystemFillCriticalBrush` + 半粗字重 | `SystemFillCriticalBackgroundBrush` |
+
+`FluentLogLevels`（`[Flags]`，位值 = `1 << (int)FluentLogLevel`）：
+
+| 成员 | 值 | 用途 |
+| --- | --- | --- |
+| None | 0 | 全隐（状态条会显示 `0 / N 条`，用于暂停刷屏） |
+| Trace / Debug / Info / Warn / Error / Fatal | 1 / 2 / 4 / 8 / 16 / 32 | 单级开关，对应六枚芯片 |
+| DebugAndUp | Debug \| Info \| Warn \| Error \| Fatal | 日常开发档 |
+| InfoAndUp | Info \| Warn \| Error \| Fatal | 生产默认档 |
+| WarnAndUp | Warn \| Error \| Fatal | 只看可疑 |
+| ErrorsOnly | Error \| Fatal | 只看错 |
+| All | 全部六位 | 默认值 |
+
+`FluentLogSearchFields`（`[Flags]`）：`Message` = 1、`Source` = 2、`All` = 3——决定关键字命中消息正文、来源名还是两者。
+
+`FluentLogExportFormat`：`PlainText`（一行一条 `HH:mm:ss.fff [INFO] 来源: 消息`，异常类型挂在行尾 `⟵ 类型名`、全文另起一行）与 `Csv`（表头 `timestamp,level,source,message,exception`，逗号与引号按 RFC 4180 转义）。
+
+### FluentLogEntry
+
+不可变条目（`sealed`），三个构造函数：`(level, message)`、`(level, message, source)`、`(level, message, source, exception, timestamp)`——最后那个留给宿主自己灌时间戳（比如从文件重读历史日志）。
+
+| 属性 | 类型 | 说明 |
+| --- | --- | --- |
+| Level | FluentLogLevel | 级别。 |
+| Message | string | 消息正文，恒非 null（缺文本时是空串）。 |
+| Source | string | 来源，恒非 null（缺来源时是空串）。 |
+| Exception | Exception | 关联异常，没有则 null；行内只显示类型名，全文在悬停提示与导出里。 |
+| ExceptionText | string | 异常的 `ToString()`；无异常时是空串。 |
+| Timestamp | DateTime | 条目时间戳（本地时间，除非宿主传入别的值）。 |
+
+方法：`TimestampText(string format)` / `TimestampText(string format, CultureInfo culture)` 取时间戳文本；`ToString()` 给出与纯文本导出一致的 `HH:mm:ss.fff [INFO] 来源: 消息`。消息里的换行、回车、制表符在绘制与导出前统一压成空格，一行不会被一条堆栈撑破。
+
+### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `Trace / Debug / Info / Warn / Error / Fatal(string message, string source = null, Exception exception = null)` | 六个级别的快捷追加，时间戳取当前本地时间。 |
+| `Append(FluentLogLevel level, string message, string source = null, Exception exception = null)` | 带级别的快捷追加。 |
+| `Append(FluentLogEntry entry)` | 追加现成条目。非 UI 线程调用会自动转投 UI 线程，后台刷日志不必自己 marshal；`entry` 为 null 忽略。 |
+| `AppendRange(IEnumerable entries)` | 批量追加，一次重算，适合启动时整段灌历史日志。 |
+| `Clear()` | 清空。`Entries` 绑的是宿主自己的可变集合时，集合里的条目一并清掉（否则下次重算又全回来）。 |
+| `CountFor(FluentLogLevel level)` | 常驻条目里某级别的条数（不受筛选影响）。 |
+| `EntryAt(int rowIndex)` | 取某一行的条目，越界返回 null；下标按显示行。 |
+| `GetVisibleText()` / `GetSelectedText()` | 可见行 / 选中行拼成的多行文本，与 `ExportTo` 的纯文本同口径。 |
+| `CopySelectedToClipboard()` / `CopyVisibleToClipboard()` | 复制选中行 / 当前筛出的全部行；没选中时前者什么都不做。 |
+| `ExportTo(string path)` / `ExportTo(string path, FluentLogExportFormat format)` | 导出当前筛出的行（UTF-8 带签名，Excel 双击能认中文），返回写出行数。 |
+| `ScrollToEnd()` | 滚到最新一行，顺带清 `UnreadCount` 并收起浮标，接回跟随。 |
+| `BringEntryIntoView(FluentLogEntry entry)` | 把某条日志滚进视口并选中；条目被筛掉或不在视图内则不动，返回是否命中。 |
+| `SelectAllVisible()` / `ClearSelection()` | 全选可见行 / 取消全部选中。 |
+| `ResetFilter()` | 回到「全部级别 + 无关键字」。 |
+| `CreateTraceListener(FluentLogLevel level = Debug, string source = null)` | 拿一个把 `Trace` / `Debug` 写入转成条目的监听器（见下）。 |
+| `CreateTextWriter(FluentLogLevel level = Info, string source = null)` | 拿一个能当 `TextWriter` 用的写入目标（见下）。 |
+
+### 事件
+
+| 事件 | 委托 | 触发时机 |
+| --- | --- | --- |
+| `SelectionChanged` | `RoutedEventHandler` | 选中集合变化（拖选过程中连续触发，按发布去重）。 |
+| `EntryAdded` | `FluentLogEntryEventHandler` | 一条日志进视图（含被筛掉的）。 |
+| `EntryActivated` | `FluentLogEntryEventHandler` | 双击某行或焦点行按回车；`EntryAdded` 与 `EntryActivated` 都用 `FluentLogEntryEventArgs`，`Entry` 为 null 表示没有可指对象。 |
+| `EntriesTrimmed` | `EventHandler<FluentLogTrimmedEventArgs>` | 超限裁剪掉旧日志；`TrimmedCount` 是本次移除数，累计值看 `TrimmedCount` 属性。 |
+
+### 数据接入
+
+三层，全部零外部依赖（本库不引 `Microsoft.Extensions.Logging`，避免为了桥接污染 7 个 TFM 的依赖树）：
+
+一、**直接调用与集合绑定**。代码里写 `log.Info("启动完成", "Boot")`；或把宿主自己的 `ObservableCollection<FluentLogEntry>` 交给 `Entries`，之后加条目自动上屏、删条目自动消失。`Append` 跨线程安全（内部转投调度器）。
+
+二、**`FluentLogTraceListener : System.Diagnostics.TraceListener`**。构造 `new FluentLogTraceListener(view, FluentLogLevel.Debug, "Trace")` 塞进 `Trace.Listeners`，之后 `Trace.WriteLine("...")` 直接成条目。**用弱引用持视图**：控件被回收后监听器不再产出（`IsAttached` 变 `false`），忘了摘也不会把已关闭的窗口钉在内存上——但仍建议用完摘掉。`AutoDetectLevel = true` 时按行首关键字改判级别并把它从正文剥掉：先认 `[INFO]` / `[WARN]` 这种方括号标签，再认裸单词后跟 `:` / `-` / `|` / 空格的分隔形式（`ERROR: 连接超时`）。关键字表大小写不敏感：`TRACE` / `VRB` / `VERBOSE`、`DBG` / `DEBUG` / `DIAG`、`INF` / `INFO` / `INFORMATION` / `NOTICE`、`WRN` / `WARN` / `WARNING`、`ERR` / `ERROR` / `EXCEPTION`、`FTL` / `FATAL` / `CRIT` / `CRITICAL`。没有换行的 `Write` 先攒着，`WriteLine` / `Flush` / `Dispose` 才成条；一批文本里已含的换行会逐行拆成多条。
+
+三、**`FluentLogWriter : System.IO.TextWriter`**。`Console.SetOut(view.CreateTextWriter(FluentLogLevel.Info, "Console"))` 即可把 `Console.Write` 的输人流式灌进视图，同样按换行拆条、弱引用持视图（`IsAttached`）、跨线程自动转投。与监听器不同的是它的 `Level` / `Source` / `AutoDetectLevel` 都是可写属性，运行中可改判级别与来源列文字；`Encoding` 报 `UTF8`、`FormatProvider` 报当前文化，只为满足 `TextWriter` 契约，本写入目标只在内存里攒文本。
+
+### 示例
+
+```xml
+<ui:FluentLogView x:Name="LogView"
+                  Height="360"
+                  MaxEntries="20000"
+                  VisibleLevels="InfoAndUp"
+                  ShowRowNumbers="True"
+                  AlternatingRows="True"
+                  EntryActivated="OnLogEntryActivated" />
+```
+
+```csharp
+// 一、直接写
+LogView.Info("已连接服务器", "Net");
+LogView.Warn("证书 30 天后到期", "Net");
+LogView.Error("提交订单失败", "Order", new ApplicationException("库存不足"));
+
+// 二、绑宿主自己的集合
+var buffer = new ObservableCollection<FluentLogEntry>();
+LogView.Entries = buffer;
+buffer.Add(new FluentLogEntry(FluentLogLevel.Debug, "队列长度 " + queue.Count, "SyncJob"));
+
+// 三、接管 Trace 与 Console.Out
+var trace = LogView.CreateTraceListener(FluentLogLevel.Debug, "Trace");
+trace.AutoDetectLevel = true;
+System.Diagnostics.Trace.Listeners.Add(trace);
+Console.SetOut(LogView.CreateTextWriter(FluentLogLevel.Info, "Console"));
+
+// 四、取数据而不是取像素
+string text = LogView.GetVisibleText();
+int rows = LogView.ExportTo(@"D:\temp\run.csv", FluentLogExportFormat.Csv);
+LogView.ResetFilter();
+```
+
+### 备注
+
+- **模板部件**（公开常量 `PartScroll` / `PartToolbar` / `PartLevelHost` / `PartSearch` / `PartAutoScroll` / `PartCopy` / `PartClear` / `PartStatus` / `PartUnread`，值分别是 `PART_Scroll` 等）：换模板时按这些名字挂件即可，控件在 `OnApplyTemplate` 里接管。`PART_LevelHost` 里的 `ToggleButton` 由代码补文字与行为，认 `Tag` 里的级别名或 0 到 5 的序号（`FluentLogLevelVisuals.Tag` / `Name`），因此宿主可以自己排六枚芯片或只放三枚。`PART_Unread` 是「N 条新日志」跳转按钮，`UnreadCount` 为 0 时自动收起。
+- **跟随与未读**：`IsAutoScroll` 为真时新行进来后在渲染优先级上把视口推到底（多条连续到达只排一次队）。关掉跟随后，控件把视口钉在关闭那一刻的偏移上——WPF 的滚动宿主在内容变高且原本贴底时会自动把偏移推到新的底部，不纠回来就看着像没关掉。钉位之外的新行一律计入 `UnreadCount`。
+- **脱离跟随的判据**：`ScrollChanged` 里只认「内容没长（`ExtentHeightChange == 0`）且偏移往上走」为用户主动上翻；内容收缩或偏移主动往下走才算滚回底部。新条目进来时 `ScrollableHeight` 一起变，不能据此判脱离或咬回。
+- **交互键位**：↑ / ↓ 移行，PageUp / PageDown 按视口行数翻页（留一行重叠），Home / End 跳两端，Shift + 上述键扩展选区，Ctrl+A 全选可见，Ctrl+C 复制（有选中复制选中，否则复制可见），Enter 激活焦点行，双击某行选中并激活，空白处按下不命中任何行。鼠标左键按下即捕获，划过行连续扩展选区，划到上下边缘顺带滚动。
+- **悬停提示**：整块控件的 `ToolTip` 随悬停行改写为「时间戳 [级别] 来源 + 消息全文 + 异常全文」，因此超长消息被省略号截断也能看全。
+- **绘制口径**：行面按视口带算首末行，只画看得见的部分；行背景（选中 / 悬停 / 隔行）是 `FluentPainting.FillRoundedRect` 的圆角块，列文字用 `FormattedText` 垂直居中。选中行行首多一枚 3 DIP 强调色竖条，键盘焦点行画库内统一的自绘焦点框（`FocusVisualStyle = null` 挡掉 WPF 默认虚线框）。
+- **性能**：条目数组与「显示行 → 常驻序号」映射分开维护，筛选变化只重算映射；`MaxEntries` 裁剪从最旧一头走，`TrimmedCount` 只增不减（`Clear()` 归零）。等高手册里建议 24（默认）到 32 之间，再小四列文字会挤。
+- **自动化**：`FluentLogViewAutomationPeer` 声明 `AutomationControlType.List`（行是自绘的，没有逐行元素可暴露），`ItemStatus` 报「筛出 x / 常驻 y」，`HelpText` 报状态行文字。
+- **主题**：全部取色来自 `ApplicationThemeManager.Palette` 的动态令牌（级别色走 `SystemFill*`，中性文字走 `TextFill*`，选中走 `SubtleFillSecondary`），构造里 `ApplicationThemeManager.EnsureInstalled(this)` 并订 `ThemeChanged`，切浅 / 深色立即重绘，无需重建控件。
+- **与 `FluentConsole` 的分工**：日志视图管结构化条目（级别、来源、异常、可筛选可导出）；终端只管字符流与 ANSI 着色，没有级别筛选也没有行部件。
+
+## FluentConsole
+
+流式终端面（蓝本无对应控件，属本库补充）：一行一段纯文本，支持 ANSI/SGR 着色、`\r` 回车覆写、超限裁剪与复制导出。源码 `Controls/Data/FluentConsole.cs`，样式同在 `Themes/Controls/FluentLog.xaml`，`[ToolboxItem(true)]`、`[DefaultProperty("Text")]`、`[DefaultEvent("LineActivated")]`。与 `FluentLogView` 同口径**自绘**（内部件同样是 `LogRowSurface` + `FluentScrollViewer`），不用 `ItemsControl`、不做行部件：写 `\r` 时要就地覆写当前行，每行一个元素反而做不到。它没有级别筛选、没有搜索框、也没有未读浮标。
+
+### FluentConsole 属性
+
+| 属性 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| MaxLines | int | 2000 | 行数上限，超出从最旧一头裁剪；0 与负数强制为 1。标识符 `MaxLinesProperty`。 |
+| IsAutoScroll | boolean | true | 是否跟随末行，双向绑定默认开启；语义与日志视图完全一致（用户上翻自动关，滚回底部自动开）。标识符 `IsAutoScrollProperty`。 |
+| RowHeight | double | 20（`FluentConsole.DefaultRowHeight`） | 行高（DIP），钳制在 12 到 64；非有限值退回默认。标识符 `RowHeightProperty`。 |
+| CornerRadius | CornerRadius | 4（`new CornerRadius(4)`） | 控件自身的圆角裁切值，交给模板画背景与描边。标识符 `CornerRadiusProperty`。 |
+| AnsiRendering | FluentConsoleAnsi | `FluentConsoleAnsi.Parse` | 转义序列怎么处理，见下表。标识符 `AnsiRenderingProperty`。 |
+| Monospace | boolean | true | 等宽排版（终端行对齐靠它）。标识符 `MonospaceProperty`。 |
+| ShowLineNumbers | boolean | false | 行号列（含已裁剪行，与真实输出序号对齐）。标识符 `ShowLineNumbersProperty`。 |
+| ShowTimestamp | boolean | false | 每行前加一次时间戳，取该行第一次被写入的时刻。标识符 `ShowTimestampProperty`。 |
+| TimestampFormat | string | `"HH:mm:ss.fff"` | 时间戳格式串。标识符 `TimestampFormatProperty`。 |
+| ShowCaret | boolean | true | 末行没写完时，行尾跟一块光标方框；`SystemParameters.ClientAreaAnimation` 关掉动画时不闪（常亮）。标识符 `ShowCaretProperty`。 |
+| ShowToolbar | boolean | true | 是否显示工具条（跟随 / 复制 / 清空 + 状态串）。标识符 `ShowToolbarProperty`。 |
+| EmptyMessage | string | `string.Empty` | 空态提示，缺省取 `UiText` 键 `ConsoleEmpty`（`暂无输出` / `No output`）。标识符 `EmptyMessageProperty`。 |
+| Text | string | 只读为主 | 全部行的纯文本（转义序列已在写入时处理掉）。**赋值等价于先 `Clear()` 再 `AppendText`**，适合整段塞历史输出。 |
+
+### 只读状态
+
+| 属性 | 类型 | 说明 |
+| --- | --- | --- |
+| LineCount | int | 当前行数（含没闭合的末行）（`LineCountProperty`）。 |
+| TrimmedLines | int | 因超出 `MaxLines` 被丢弃的累计行数（`TrimmedLinesProperty`）。 |
+| SelectedLine | int | 单选时那一行的下标；多选或没选是 -1（`SelectedLineProperty`）。 |
+| HasOpenLine | boolean | 末行是否还没闭合（即还有一段等着被续写），驱动光标显示（`HasOpenLineProperty`）。 |
+| SelectedIndexes | IList&lt;int&gt; | 选中的行下标副本。 |
+
+### FluentConsoleAnsi
+
+| 成员 | 值 | 行为 |
+| --- | --- | --- |
+| Off | 0 | 完全不认转义序列：`ESC` 与随后的字符原样进文本行（画出来是控制码本尊，通常是一串乱码或占位字形）。留给确实在打印控制码的场合。 |
+| Strip | 1 | 只吃转义序列不上色，正文完整保留。接 `git` / `dotnet` 这类输出但不想要颜色时用它。 |
+| Parse | 2 | 吃序列并应用 SGR 前景色与加粗（默认）。 |
+
+SGR 支持面刻意精简（只管前景与加粗）：`0` / `2` 重置、`1` 加粗、`22` / `39` 取消、`30`–`37` 基础 16 色、`90`–`97` 亮色、`38;5;n` 256 色、`38;2;r;g;b` 真彩；`48`（背景）连同参数被吞掉但不改变外观；非 `m` 终结的 CSI 序列一律吞掉不用。16 色与 256 色在明暗主题下各有一套映射，真彩色保持不变。
+
+### 方法
+
+| 方法 | 说明 |
+| --- | --- |
+| `AppendText(FluentLogLevel level, string text)` / `AppendText(string text)` | 追加一段文本流：不遇换行不会另起一行，`\r` 覆写当前行。`level` 只影响没有 ANSI 颜色时的默认前景色（第二个重载按 `Info`）。 |
+| `WriteLine(FluentLogLevel level, string text)` / `WriteLine(string text)` | 追加一行（末尾补换行，让下一次写入落到新行）。 |
+| `AppendException(Exception exception)` | 追加一行 `Error`：给 `catch` 里直接甩异常文本用。 |
+| `LineAt(int index)` | 取某一行的纯文本，越界返回 null。 |
+| `GetText()` / `GetSelectedText()` | 全部行 / 选中行拼成的多行文本（行分隔用 `Environment.NewLine`）。 |
+| `CopySelectedToClipboard()` / `CopyAllToClipboard()` | 复制选中行 / 全部行。 |
+| `ExportTo(string path)` | 导出全部行（UTF-8 带签名），返回写出行数。 |
+| `Clear()` | 清空全部行与裁剪计数。 |
+| `ScrollToEnd()` / `BringLineIntoView(int index)` | 滚到末行 / 把某行滚进视口并选中。 |
+| `SelectAllLines()` / `ClearSelection()` | 全选 / 取消选中。 |
+| `CreateTextWriter(FluentLogLevel level = Info)` | 拿一个 `TextWriter` 写入目标：`Console.SetOut(...)` 或读 `process.StandardOutput` 的循环里直接用，按换行落行、按 `\r` 覆写末行，非 UI 线程写入自动转投。 |
+
+### 事件
+
+| 事件 | 委托 | 触发时机 |
+| --- | --- | --- |
+| `LineActivated` | `FluentConsoleLineEventHandler` | 双击某行或焦点行按回车；参数 `FluentConsoleLineEventArgs` 带 `LineIndex` 与 `Line`（该行纯文本）。 |
+| `SelectionChanged` | `RoutedEventHandler` | 选中集合变化。 |
+| `LinesTrimmed` | `EventHandler<FluentLogTrimmedEventArgs>` | 超限裁剪掉旧行。 |
+
+### 示例
+
+```xml
+<ui:FluentConsole x:Name="Term"
+                  Height="280"
+                  MaxLines="5000"
+                  ShowLineNumbers="True"
+                  AnsiRendering="Parse"
+                  LineActivated="OnTermLineActivated" />
+```
+
+```csharp
+// 一、自己写
+Term.WriteLine("构建开始");
+Term.WriteLine(FluentLogLevel.Warn, "\x1b[33m注意\x1b[0m：跳过 3 个测试");
+Term.AppendException(new InvalidOperationException("端口被占用"));
+
+// 二、进度条：\r 就地覆写同一行，不留幻影空行
+for (int i = 0; i <= 100; i += 10)
+{
+    Term.AppendText($"\r进度 {i,3}% [{new string('#', i / 10).PadRight(10)}]");
+}
+Term.WriteLine(string.Empty);
+
+// 三、接子进程输出
+var psi = new ProcessStartInfo("dotnet", "build -c Release") { RedirectStandardOutput = true, UseShellExecute = false };
+var proc = Process.Start(psi);
+proc.OutputDataReceived += (s, e) => Term.WriteLine(e.Data);
+proc.BeginOutputReadLine();
+proc.WaitForExit();
+Term.WriteLine(FluentLogLevel.Info, $"[proc] 进程结束，退出码 {proc.ExitCode}");
+
+// 四、整段历史输出（赋值即先清空再重灌）
+Term.Text = File.ReadAllText(@"D:\temp\last-run.log");
+```
+
+### 备注
+
+- **模板部件**：公开常量 `PartScroll` / `PartToolbar` / `PartAutoScroll` / `PartCopy` / `PartClear` / `PartStatus`（值 `PART_Scroll` 等）。没有 `PART_LevelHost` / `PART_Search` / `PART_Unread`——终端不做筛选、搜索与未读。
+- **换行与覆写语义**：`\n` 闭合当前行；`CloseLine` 是惰性的，只有真有内容才落一行，所以末尾不会挂一条空行让光标常亮、行数虚高。`\r` 把当前行清空后就地重写（`\r\n` 仍等价于换行）。`\t` 展开成 4 个空格；`\0`、`\a`、`\b` 直接丢弃。一行内的换行符先压成空格再绘制：整行同色时按剩余宽度加省略号截断，分了好几段颜色时改成按宽度裁剪（可能切在字形中间），因为省略号只能挂在整段末尾。
+- **状态行**：`PART_Status` 文字来自 `UiText` 键 `ConsoleStatus`（`{0} 行` / `{0} lines`），有裁剪时再拼一段 `ConsoleTrimmed`（`已丢弃 {0} 行`）。工具条三个按钮的提示复用 `LogFollow` / `LogCopy` / `LogClear` 三个键。
+- **交互键位与日志视图一致**：↑ / ↓ / PageUp / PageDown / Home / End 移焦点（Shift 扩展选区）、Ctrl+A 全选、Ctrl+C 复制、Enter 激活、Esc 取消选中，鼠标拖选与边缘自动滚动同款。
+- **光标**：只有「末行未闭合」且 `ShowCaret` 为真时画，宽 7 DIP、高 14 DIP，按 530ms 闪烁；`SystemParameters.ClientAreaAnimation` 为假（系统关掉动画）时常亮不闪。
+- **自动化**：`FluentConsoleAutomationPeer` 声明 `AutomationControlType.List`，`ItemStatus` 报行数，`HelpText` 报状态行。
+- **与日志视图共用内部件**：`LogRowSurface`、`FluentLogTrimmedEventArgs` 与级别取色表都是共用的，因此两者的滚动、跟随、钉位、虚拟化行为完全同步；换肤与字号继承 `Control` 的 `FontFamily` / `FontSize`（终端默认走 `FluentTypography.BodySize`）。

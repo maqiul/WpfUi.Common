@@ -33,5 +33,6 @@
         <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentProperty.xaml" />
         <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentData.xaml" />
         <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentToolBar.xaml" />
+        <ResourceDictionary Source="/WpfUi.Common;component/Themes/Controls/FluentLog.xaml" />
     </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

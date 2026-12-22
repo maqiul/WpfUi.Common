@@ -50,7 +50,19 @@ namespace WpfUi.Common.Markup
             { "On", new string[] { "开", "On" } },
             { "Off", new string[] { "关", "Off" } },
             { "PickDate", new string[] { "选择日期", "Pick a date" } },
-            { "PickDateTime", new string[] { "选择日期时间", "Pick a date and time" } }
+            { "PickDateTime", new string[] { "选择日期时间", "Pick a date and time" } },
+
+            // 日志视图与流式终端共用：状态串里的 {0} / {1} 由 UiText.Format 填入
+            { "LogFollow", new string[] { "跟随最新一条", "Follow the newest entry" } },
+            { "LogCopy", new string[] { "复制可见内容", "Copy visible text" } },
+            { "LogClear", new string[] { "清空", "Clear" } },
+            { "LogEmpty", new string[] { "暂无日志", "No log entries" } },
+            { "LogStatus", new string[] { "{0} / {1} 条", "{0} of {1} entries" } },
+            { "LogTrimmed", new string[] { "已丢弃 {0} 条", "{0} trimmed" } },
+            { "LogUnread", new string[] { "{0} 条新日志", "{0} new entries" } },
+            { "ConsoleStatus", new string[] { "{0} 行", "{0} lines" } },
+            { "ConsoleTrimmed", new string[] { "已丢弃 {0} 行", "{0} lines dropped" } },
+            { "ConsoleEmpty", new string[] { "暂无输出", "No output" } }
         };
 
         /// <summary>当前是否按简体中文取词。</summary>

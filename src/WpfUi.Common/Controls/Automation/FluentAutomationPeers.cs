@@ -950,4 +950,87 @@ namespace WpfUi.Common.Controls
             return FluentAutomationPeers.Format(_owner.RowCount);
         }
     }
+
+    /// <summary>
+    /// <see cref="FluentLogView"/> 的自动化对等体：行全部自绘，读屏拿不到条目子树，
+    /// 因此声明成 <see cref="AutomationControlType.List"/>，用 <c>ItemStatus</c> 报「筛出多少 / 常驻多少」，
+    /// 用 <c>HelpText</c> 报当前状态行。
+    /// </summary>
+    internal sealed class FluentLogViewAutomationPeer : FrameworkElementAutomationPeer
+    {
+        private readonly FluentLogView _owner;
+
+        /// <summary>构造对等体。</summary>
+        /// <param name="owner">宿主控件。</param>
+        internal FluentLogViewAutomationPeer(FluentLogView owner)
+            : base(owner)
+        {
+            _owner = owner;
+        }
+
+        /// <inheritdoc />
+        protected override AutomationControlType GetAutomationControlTypeCore()
+        {
+            return AutomationControlType.List;
+        }
+
+        /// <inheritdoc />
+        protected override string GetClassNameCore()
+        {
+            return "FluentLogView";
+        }
+
+        /// <inheritdoc />
+        protected override string GetItemStatusCore()
+        {
+            return FluentAutomationPeers.Format(_owner.VisibleCount) + " / " + FluentAutomationPeers.Format(_owner.TotalCount);
+        }
+
+        /// <inheritdoc />
+        protected override string GetHelpTextCore()
+        {
+            return _owner.StatusTextForPeer;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="FluentConsole"/> 的自动化对等体：与日志视图同一口径，声明
+    /// <see cref="AutomationControlType.List"/>，用 <c>ItemStatus</c> 报行数，用 <c>HelpText</c> 报状态行。
+    /// </summary>
+    internal sealed class FluentConsoleAutomationPeer : FrameworkElementAutomationPeer
+    {
+        private readonly FluentConsole _owner;
+
+        /// <summary>构造对等体。</summary>
+        /// <param name="owner">宿主控件。</param>
+        internal FluentConsoleAutomationPeer(FluentConsole owner)
+            : base(owner)
+        {
+            _owner = owner;
+        }
+
+        /// <inheritdoc />
+        protected override AutomationControlType GetAutomationControlTypeCore()
+        {
+            return AutomationControlType.List;
+        }
+
+        /// <inheritdoc />
+        protected override string GetClassNameCore()
+        {
+            return "FluentConsole";
+        }
+
+        /// <inheritdoc />
+        protected override string GetItemStatusCore()
+        {
+            return FluentAutomationPeers.Format(_owner.LineCount);
+        }
+
+        /// <inheritdoc />
+        protected override string GetHelpTextCore()
+        {
+            return _owner.StatusTextForPeer;
+        }
+    }
 }

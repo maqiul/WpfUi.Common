@@ -2383,5 +2383,268 @@ namespace WpfUi.Common.Gallery
             TrayToggle.IsChecked = false;
             TrayHint.Text = "已从托盘移除。";
         }
+        #region 日志控件演示
+
+        private static readonly string[] LogSampleSources = { "AuthService", "OrderApi", "DbPool", "UiShell", "SyncJob" };
+
+        private static readonly string[] LogSampleLines =
+        {
+            "处理请求完成，耗时 {0} ms",
+            "缓存命中 {0} 项，未命中 {1} 项",
+            "开始同步第 {0} 批数据",
+            "连接池占用 {0}/{1}",
+            "令牌将在 {0} 分钟后过期",
+            "解析配置得到 {0} 个节点"
+        };
+
+        private readonly Random _logRandom = new Random();
+        private FluentLogTraceListener _logListener;
+        private System.IO.TextWriter _originalOut;
+        private DispatcherTimer _logStreamTimer;
+        private DispatcherTimer _progressTimer;
+        private int _logSeq;
+
+        private void OnLogSeed(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            for (int i = 0; i < 60; i++)
+            {
+                string message = string.Format(LogSampleLines[i % LogSampleLines.Length], _logRandom.Next(1, 900), _logRandom.Next(1, 60));
+                LogDemo.Append((FluentLogLevel)(i % 6), message, LogSampleSources[i % LogSampleSources.Length]);
+            }
+
+            LogHint.Text = string.Format("共 {0} 条，可见 {1} 条，未读 {2} 条。", LogDemo.TotalCount, LogDemo.VisibleCount, LogDemo.UnreadCount);
+        }
+
+        private void OnLogException(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            Exception inner = new InvalidOperationException("订单号不能为空");
+            LogDemo.Error("提交订单失败", "OrderApi", new ApplicationException("上游返回 502，已重试 3 次", inner));
+            LogHint.Text = string.Format("已追加一条带异常堆栈的错误，共 {0} 条。", LogDemo.TotalCount);
+        }
+
+        private void OnLogStream(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady || _logStreamTimer != null)
+            {
+                return;
+            }
+
+            int left = 25;
+            _logStreamTimer = new DispatcherTimer();
+            _logStreamTimer.Interval = TimeSpan.FromMilliseconds(80);
+            _logStreamTimer.Tick += delegate
+            {
+                _logSeq++;
+                LogDemo.Info(string.Format("心跳 {0}：队列 {1} 条", _logSeq, _logRandom.Next(0, 12)), "SyncJob");
+                LogHint.Text = string.Format("写入中，剩余 {0} 次…", left);
+                if (--left <= 0)
+                {
+                    _logStreamTimer.Stop();
+                    _logStreamTimer = null;
+                    LogHint.Text = string.Format("流式写入结束，共 {0} 条，已跟随最新。", LogDemo.TotalCount);
+                }
+            };
+            _logStreamTimer.Start();
+        }
+
+        private void OnLogExport(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "wpfui-logview-demo.csv");
+            int rows = LogDemo.ExportTo(path, FluentLogExportFormat.Csv);
+            LogHint.Text = string.Format("已把 {0} 行写到 {1}", rows, path);
+        }
+
+        private void OnLogTrace(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            if (LogTraceToggle.IsChecked == true)
+            {
+                _logListener = LogDemo.CreateTraceListener(FluentLogLevel.Info, "Trace");
+                System.Diagnostics.Trace.Listeners.Add(_logListener);
+                System.Diagnostics.Trace.WriteLine("[WARN] 这条来自 System.Diagnostics.Trace");
+                System.Diagnostics.Trace.WriteLine("这条没有级别前缀，按默认级别落进来");
+                LogHint.Text = "已挂上 Trace 监听器，之后 Trace 的输出都会进日志。";
+            }
+            else
+            {
+                if (_logListener != null)
+                {
+                    System.Diagnostics.Trace.Listeners.Remove(_logListener);
+                    _logListener.Dispose();
+                    _logListener = null;
+                }
+
+                LogHint.Text = "Trace 监听器已摘掉。";
+            }
+        }
+
+        private void OnLogConsoleOut(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            if (LogOutToggle.IsChecked == true)
+            {
+                _originalOut = Console.Out;
+                Console.SetOut(LogDemo.CreateTextWriter(FluentLogLevel.Info, "Console"));
+                Console.WriteLine("Console.WriteLine 现在直接进日志视图");
+                LogHint.Text = "已接管 Console.Out，取消勾选恢复原状。";
+            }
+            else
+            {
+                Console.Out.Flush();
+                if (_originalOut != null)
+                {
+                    Console.SetOut(_originalOut);
+                    _originalOut = null;
+                }
+
+                LogHint.Text = "Console.Out 已还原。";
+            }
+        }
+
+        private void OnLogSelection(object sender, RoutedEventArgs e)
+        {
+            var item = LogDemo.SelectedItem;
+            LogHint.Text = item == null
+                ? "没有选中项。"
+                : string.Format("选中第 {0} 行：[{1}] {2}", LogDemo.SelectedIndex, item.Level, item.Message);
+        }
+
+        private void OnLogActivated(object sender, FluentLogEntryEventArgs e)
+        {
+            LogHint.Text = string.Format("双击第 {0} 行：{1}", LogDemo.SelectedIndex, e.Entry.Message);
+        }
+
+        private void OnConsoleActivated(object sender, FluentConsoleLineEventArgs e)
+        {
+            ConsoleHint.Text = string.Format("双击第 {0} 行：{1}", e.LineIndex, e.Line);
+        }
+
+        private void OnConsoleProgress(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady || _progressTimer != null)
+            {
+                return;
+            }
+
+            ConsoleDemo.WriteLine("开始下载 model.bin");
+            int step = 0;
+            _progressTimer = new DispatcherTimer();
+            _progressTimer.Interval = TimeSpan.FromMilliseconds(120);
+            _progressTimer.Tick += delegate
+            {
+                step++;
+                int filled = Math.Min(20, step);
+                ConsoleDemo.AppendText("\r下载中 [" + new string('#', filled) + new string('.', 20 - filled) + "] " + (filled * 5) + "%");
+                if (step >= 20)
+                {
+                    _progressTimer.Stop();
+                    _progressTimer = null;
+                    ConsoleDemo.WriteLine(string.Empty);
+                    ConsoleDemo.WriteLine(FluentLogLevel.Info, "下载完成");
+                    ConsoleHint.Text = string.Format("回车覆写只占一行：共 {0} 行。", ConsoleDemo.LineCount);
+                }
+            };
+            _progressTimer.Start();
+        }
+
+        private void OnConsoleAnsi(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            ConsoleDemo.WriteLine("\u001b[31m红色\u001b[0m / \u001b[32m绿色\u001b[0m / \u001b[33m黄色\u001b[0m / \u001b[36m青色\u001b[0m / \u001b[35m紫红\u001b[0m");
+            ConsoleDemo.WriteLine("\u001b[1m这段加粗\u001b[22m，\u001b[2m这段变暗\u001b[0m");
+            for (int i = 0; i < 256; i += 8)
+            {
+                ConsoleDemo.AppendText(string.Format("\u001b[38;5;{0}m{1:X2}", i, i));
+            }
+
+            ConsoleDemo.AppendText("\u001b[0m");
+            ConsoleDemo.WriteLine(string.Empty);
+            ConsoleDemo.WriteLine("\u001b[38;2;255;140;60m真橙色\u001b[0m / \u001b[38;2;70;170;255m真蓝色\u001b[0m / \u001b[39m回到默认前景\u001b[0m");
+            ConsoleHint.Text = string.Format("256 色与真彩走同一张调色板，当前 {0} 行。", ConsoleDemo.LineCount);
+        }
+
+        private void OnConsoleProc(object sender, RoutedEventArgs e)
+        {
+            if (!_demoReady)
+            {
+                return;
+            }
+
+            ConsoleDemo.WriteLine("[proc] 读取子进程输出…");
+            var startInfo = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c set");
+            startInfo.RedirectStandardOutput = true;
+            startInfo.UseShellExecute = false;
+            startInfo.CreateNoWindow = true;
+            var proc = System.Diagnostics.Process.Start(startInfo);
+            proc.OutputDataReceived += delegate(object s2, System.Diagnostics.DataReceivedEventArgs a2)
+            {
+                if (a2.Data == null)
+                {
+                    return;
+                }
+
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    ConsoleDemo.WriteLine(FluentLogLevel.Info, a2.Data);
+                    ConsoleHint.Text = string.Format("子进程输出中，当前 {0} 行，已丢弃 {1} 行。", ConsoleDemo.LineCount, ConsoleDemo.TrimmedLines);
+                }));
+            };
+            proc.EnableRaisingEvents = true;
+            proc.Exited += delegate
+            {
+                proc.Dispose();
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    ConsoleDemo.WriteLine(FluentLogLevel.Info, "[proc] 子进程结束");
+                    ConsoleHint.Text = string.Format("子进程结束，共 {0} 行，丢弃 {1} 行。", ConsoleDemo.LineCount, ConsoleDemo.TrimmedLines);
+                }));
+            };
+            proc.BeginOutputReadLine();
+        }
+
+        private void OnConsoleClear(object sender, RoutedEventArgs e)
+        {
+            ConsoleDemo.Clear();
+            ConsoleHint.Text = "已清空输出。";
+        }
+
+        private void OnConsoleAnsiMode(object sender, RoutedEventArgs e)
+        {
+            bool strip = ConsoleStrip.IsChecked == true;
+            ConsoleDemo.AnsiRendering = strip ? FluentConsoleAnsi.Strip : FluentConsoleAnsi.Parse;
+            ConsoleDemo.Text = strip
+                ? "剥色模式：转义序列既不显示也不上色。"
+                : "解析模式：转义序列上色，控制符不占位。";
+            ConsoleHint.Text = "改的是 AnsiRendering，只影响之后写入的内容。";
+        }
+
+        #endregion
     }
 }

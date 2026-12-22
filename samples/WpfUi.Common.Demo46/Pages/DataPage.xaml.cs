@@ -307,5 +307,103 @@ namespace WpfUi.Common.Demo46.Pages
 
             FluentToast.Show("属性网格", e.PropertyName + ": " + Convert.ToString(e.OldValue) + " → " + Convert.ToString(e.NewValue), InfoBarSeverity.Success);
         }
+
+        /// <summary>灌 60 条轮转级别的日志，回显总数与可见数。</summary>
+        private void OnLogFillClick(object sender, RoutedEventArgs e)
+        {
+            string[] sources = { "AuthService", "OrderApi", "DbPool", "UiShell", "SyncJob" };
+            for (int i = 0; i < 60; i++)
+            {
+                LogView.Append((FluentLogLevel)(i % 6), "第 " + (i + 1).ToString() + " 条：处理完成，耗时 " + (i * 37 % 900).ToString() + " ms", sources[i % sources.Length]);
+            }
+
+            LogEchoLabel.Text = "日志:" + LogView.TotalCount.ToString() + " 条 / 可见 " + LogView.VisibleCount.ToString() + " 条";
+        }
+
+        /// <summary>追加一条带嵌套异常的致命错误。</summary>
+        private void OnLogErrorClick(object sender, RoutedEventArgs e)
+        {
+            Exception inner = new InvalidOperationException("订单号不能为空");
+            LogView.Fatal("提交订单失败", "OrderApi", new ApplicationException("上游返回 502，已重试 3 次", inner));
+            LogEchoLabel.Text = "日志:" + LogView.TotalCount.ToString() + " 条（错误 " + LogView.CountFor(FluentLogLevel.Fatal).ToString() + " 条）";
+        }
+
+        /// <summary>用文本写入器把一段多行文本喂进日志，验证按行拆分。</summary>
+        private void OnLogWriterClick(object sender, RoutedEventArgs e)
+        {
+            using (var writer = LogView.CreateTextWriter(FluentLogLevel.Warn, "Writer"))
+            {
+                writer.WriteLine("[ERROR] 写入器里的错误前缀会被识别");
+                writer.Write("这条没有换行，");
+                writer.WriteLine("和下一段拼成一条");
+            }
+
+            LogEchoLabel.Text = "日志:" + LogView.TotalCount.ToString() + " 条（写入器补了 2 条）";
+        }
+
+        /// <summary>导出当前可见条目到临时目录。</summary>
+        private void OnLogExportClick(object sender, RoutedEventArgs e)
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "wpfui-demo46-log.csv");
+            int rows = LogView.ExportTo(path, FluentLogExportFormat.Csv);
+            FluentToast.Show("日志导出", "已写 " + rows.ToString() + " 行到 " + path, InfoBarSeverity.Success);
+        }
+
+        /// <summary>双击日志条目：Toast 显示消息。</summary>
+        private void OnLogViewActivated(object sender, FluentLogEntryEventArgs e)
+        {
+            FluentToast.Show("日志条目", e.Entry.Level.ToString() + ": " + e.Entry.Message, InfoBarSeverity.Information);
+        }
+
+        /// <summary>终端进度条：回车覆写同一行，结束后换行。</summary>
+        private void OnTerminalProgressClick(object sender, RoutedEventArgs e)
+        {
+            var timer = new System.Windows.Threading.DispatcherTimer();
+            timer.Interval = TimeSpan.FromMilliseconds(120);
+            int[] step = { 0 };
+            timer.Tick += delegate
+            {
+                step[0]++;
+                int filled = Math.Min(20, step[0]);
+                Terminal.AppendText("\r下载中 [" + new string('#', filled) + new string('.', 20 - filled) + "] " + (filled * 5).ToString() + "%");
+                if (step[0] >= 20)
+                {
+                    timer.Stop();
+                    Terminal.WriteLine(string.Empty);
+                    Terminal.WriteLine(FluentLogLevel.Info, "下载完成");
+                    TerminalEchoLabel.Text = "终端:" + Terminal.LineCount.ToString() + " 行";
+                }
+            };
+            timer.Start();
+        }
+
+        /// <summary>终端 ANSI 色板：16 色、256 色、真彩与粗体。</summary>
+        private void OnTerminalAnsiClick(object sender, RoutedEventArgs e)
+        {
+            Terminal.WriteLine("\u001b[31m红\u001b[0m \u001b[32m绿\u001b[0m \u001b[33m黄\u001b[0m \u001b[36m青\u001b[0m \u001b[35m紫\u001b[0m \u001b[90m灰\u001b[0m");
+            Terminal.WriteLine("\u001b[1m粗体\u001b[22m \u001b[2m暗色\u001b[22m");
+            for (int i = 0; i < 256; i += 8)
+            {
+                Terminal.AppendText(string.Format("\u001b[38;5;{0}m{1:X2}", i, i));
+            }
+
+            Terminal.AppendText("\u001b[0m");
+            Terminal.WriteLine(string.Empty);
+            Terminal.WriteLine("\u001b[38;2;255;140;60m真橙\u001b[0m \u001b[38;2;70;170;255m真蓝\u001b[0m \u001b[39m默认\u001b[0m");
+            TerminalEchoLabel.Text = "终端:" + Terminal.LineCount.ToString() + " 行";
+        }
+
+        /// <summary>清空终端输出。</summary>
+        private void OnTerminalClearClick(object sender, RoutedEventArgs e)
+        {
+            Terminal.Clear();
+            TerminalEchoLabel.Text = "终端:0 行";
+        }
+
+        /// <summary>双击终端某行：回显行号。</summary>
+        private void OnTerminalActivated(object sender, FluentConsoleLineEventArgs e)
+        {
+            TerminalEchoLabel.Text = "终端:双击第 " + e.LineIndex.ToString() + " 行";
+        }
     }
 }

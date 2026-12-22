@@ -2250,6 +2250,44 @@
                     </StackPanel>
                 </ui:FluentCard>
 
+                <ui:FluentCard HorizontalContentAlignment="Stretch">
+                    <StackPanel>
+                        <ui:FluentLabel Text="FluentLogView：自绘行面，条目不进可视树；级别芯片筛选、搜索、跟随最新、未读浮标" UseSecondaryColor="False" TextWrapping="Wrap" />
+                        <ui:FluentLogView x:Name="LogDemo"
+                                           Height="280"
+                                           Margin="0,10,0,0"
+                                           MaxEntries="800"
+                                           EntryActivated="OnLogActivated"
+                                           SelectionChanged="OnLogSelection" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <ui:FluentButton Content="灌 60 条" Click="OnLogSeed" />
+                            <ui:FluentButton Margin="8,0,0,0" Content="追加异常" Click="OnLogException" />
+                            <ui:FluentButton Margin="8,0,0,0" Content="实时写入 2 秒" Click="OnLogStream" />
+                            <ui:FluentButton Margin="8,0,0,0" Content="导出 CSV" Click="OnLogExport" />
+                            <ui:FluentToggleButton x:Name="LogTraceToggle" Margin="8,0,0,0" Content="挂 Trace 监听" Click="OnLogTrace" />
+                            <ui:FluentToggleButton x:Name="LogOutToggle" Margin="8,0,0,0" Content="接管 Console.Out" Click="OnLogConsoleOut" />
+                        </WrapPanel>
+                        <ui:FluentLabel x:Name="LogHint" Margin="0,8,0,0" Text="选中与双击的条目写在这里。" TextWrapping="Wrap" />
+
+                        <ui:FluentSeparator Margin="0,14,0,10" />
+
+                        <ui:FluentLabel Text="FluentConsole：流式终端，回车覆写末行、ANSI 着色、按行裁剪" UseSecondaryColor="False" TextWrapping="Wrap" />
+                        <ui:FluentConsole x:Name="ConsoleDemo"
+                                           Height="220"
+                                           Margin="0,10,0,0"
+                                           MaxLines="400"
+                                           LineActivated="OnConsoleActivated" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <ui:FluentButton Content="进度条覆写" Click="OnConsoleProgress" />
+                            <ui:FluentButton Margin="8,0,0,0" Content="ANSI 色板" Click="OnConsoleAnsi" />
+                            <ui:FluentButton Margin="8,0,0,0" Content="跑子进程输出" Click="OnConsoleProc" />
+                            <ui:FluentButton Margin="8,0,0,0" Content="清空" Click="OnConsoleClear" />
+                            <ui:FluentToggleButton x:Name="ConsoleStrip" Margin="8,0,0,0" Content="剥色" Click="OnConsoleAnsiMode" />
+                        </WrapPanel>
+                        <ui:FluentLabel x:Name="ConsoleHint" Margin="0,8,0,0" Text="行数与选中行写在这里。" TextWrapping="Wrap" />
+                    </StackPanel>
+                </ui:FluentCard>
+
                 <ui:FluentLabel x:Name="HintText"
                                Margin="0,16,0,0"
                                Text="点一下上面的「可点击卡片」看看反馈。" />

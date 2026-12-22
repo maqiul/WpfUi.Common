@@ -436,8 +436,18 @@ XAML 里写 `{ui:UiText 键名}`，`ui` 即命名空间 `http://schemas.wpfui-co
 | `Off` | 关 | Off | `FluentToggleSwitch.OffContent` 的默认值 |
 | `PickDate` | 选择日期 | Pick a date | `FluentCalendarDatePicker.PlaceholderText` 的默认值 |
 | `PickDateTime` | 选择日期时间 | Pick a date and time | `FluentDateTimePicker.PlaceholderText` 的默认值 |
+| `LogFollow` | 跟随最新一条 | Follow the newest entry | `FluentLogView` 与 `FluentConsole` 工具条 `PART_AutoScroll` 的 `ToolTip` |
+| `LogCopy` | 复制可见内容 | Copy visible text | 两个控件工具条 `PART_Copy` 的 `ToolTip` |
+| `LogClear` | 清空 | Clear | 两个控件工具条 `PART_Clear` 的 `ToolTip` |
+| `LogEmpty` | 暂无日志 | No log entries | `FluentLogView.EmptyMessage` 为空时的占位文字 |
+| `LogStatus` | {0} / {1} 条 | {0} of {1} entries | `FluentLogView` 状态行 `PART_Status`（筛出条数 / 常驻条数） |
+| `LogTrimmed` | 已丢弃 {0} 条 | {0} trimmed | `FluentLogView` 状态行后缀，仅 `TrimmedCount > 0` 时拼上 |
+| `LogUnread` | {0} 条新日志 | {0} new entries | `FluentLogView` 的 `PART_Unread` 浮标文字 |
+| `ConsoleStatus` | {0} 行 | {0} lines | `FluentConsole` 状态行 |
+| `ConsoleTrimmed` | 已丢弃 {0} 行 | {0} lines dropped | `FluentConsole` 状态行后缀 |
+| `ConsoleEmpty` | 暂无输出 | No output | `FluentConsole.EmptyMessage` 为空时的占位文字 |
 
-后十五个键的键名就是蓝本的英文原词（大小写不敏感），`UiText.Get("Yes")` 之类的调用也能直接复用同一份措辞。
+`OK` 到 `PickDateTime` 这十五个键的键名就是蓝本的英文原词（大小写不敏感），`UiText.Get("Yes")` 之类的调用也能直接复用同一份措辞。最后十个键由日志视图与流式终端共用，键名按控件家族而非蓝本取（蓝本没有对应件），带 `{0}` / `{1}` 的四个键一律走 `UiText.Format`。
 
 ### 取词时机
 
@@ -523,7 +533,7 @@ System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalizatio
 
 ### 样式字典汇总
 
-`Themes/Controls.xaml` 把 32 本按分类拆分的样式字典合并成一本,`ControlsDictionary` 与
+`Themes/Controls.xaml` 把 33 本按分类拆分的样式字典合并成一本,`ControlsDictionary` 与
 `Themes/Generic.xaml` 都指向它(逐个取自 `Themes/Controls.xaml` 的 `MergedDictionaries`):
 
 | 序号 | 字典(`Themes/Controls/`) | 序号 | 字典 |
@@ -544,6 +554,7 @@ System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalizatio
 | 14 | `FluentDialogs.xaml` | 29 | `FluentRibbon.xaml` |
 | 15 | `FluentNavigation.xaml` | 30 | `FluentProperty.xaml` |
 | 31 | `FluentData.xaml` | 32 | `FluentToolBar.xaml` |
+| 33 | `FluentLog.xaml` |  |  |
 
 这些字典里的取色 **一律走动态资源**,例如 `<Setter Property="Background"
 Value="{DynamicResource CardBackgroundFillDefaultBrush}" />`,所以主题字典一换就跟着变。

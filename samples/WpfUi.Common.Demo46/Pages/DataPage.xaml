@@ -147,8 +147,8 @@
                 </StackPanel>
             </ui:FluentCard>
 
-            <!-- 八、分页与属性网格（WPF 库扩展区块，保留在页面末尾） -->
-            <ui:FluentCard Padding="16">
+            <!-- 八、分页与属性网格（WPF 库扩展区块） -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
                 <StackPanel>
                     <ui:FluentLabel Text="FluentPagination · FluentPropertyGrid" FontSize="14" UseSecondaryColor="False" />
                     <ui:FluentPagination x:Name="Pager"
@@ -166,6 +166,41 @@
                                            Height="260"
                                            SortMode="Categorized"
                                            PropertyChanged="OnPropertyGridChanged" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 九、日志与终端（WPF 库扩展区块，蓝本无对应件；两个控件都是自绘行面） -->
+            <ui:FluentCard Padding="16">
+                <StackPanel>
+                    <ui:FluentLabel Text="FluentLogView · FluentConsole" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="日志视图：级别芯片筛选、搜索、跟随最新；终端：回车覆写末行、ANSI 着色、按行裁剪。"
+                                    UseSecondaryColor="True"
+                                    TextWrapping="Wrap"
+                                    Margin="0,3,0,10" />
+                    <ui:FluentLogView x:Name="LogView"
+                                      Height="200"
+                                      MaxEntries="500"
+                                      EntryActivated="OnLogViewActivated" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:FluentButton Margin="0,0,8,0" Content="灌日志" Click="OnLogFillClick" />
+                        <ui:FluentButton Margin="0,0,8,0" Content="错误与异常" Click="OnLogErrorClick" />
+                        <ui:FluentButton Margin="0,0,8,0" Content="写入器灌文本" Click="OnLogWriterClick" />
+                        <ui:FluentButton Margin="0,0,8,0" Content="导出 CSV" Click="OnLogExportClick" />
+                        <ui:FluentLabel x:Name="LogEchoLabel" Text="日志:0 条" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
+
+                    <ui:FluentSeparator Margin="0,14,0,12" />
+
+                    <ui:FluentConsole x:Name="Terminal"
+                                      Height="170"
+                                      MaxLines="300"
+                                      LineActivated="OnTerminalActivated" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:FluentButton Margin="0,0,8,0" Content="进度覆写" Click="OnTerminalProgressClick" />
+                        <ui:FluentButton Margin="0,0,8,0" Content="ANSI 色板" Click="OnTerminalAnsiClick" />
+                        <ui:FluentButton Margin="0,0,8,0" Content="清空" Click="OnTerminalClearClick" />
+                        <ui:FluentLabel x:Name="TerminalEchoLabel" Text="终端:0 行" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
                 </StackPanel>
             </ui:FluentCard>
         </StackPanel>

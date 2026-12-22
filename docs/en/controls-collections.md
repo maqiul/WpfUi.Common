@@ -2,7 +2,7 @@
 
 > Language: English | [简体中文](../controls-collections.md) <!--lang-->
 
-This chapter covers the eleven controls in the `WpfUi.Common.Controls` namespace responsible for lists, trees, tables, transfer, pagination, property editing and timelines: `FluentListBox`, `FluentCheckedListBox`, `FluentListView`, `FluentTreeView`, `FluentDataGrid`, `FluentGridView`, `FluentTreeGrid`, `FluentTransfer`, `FluentPagination`, `FluentPropertyGrid`, `FluentTimeline`, plus their companion model types (`FluentTreeNode`, `FluentGridViewItem`, `FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`, `FluentPropertyGridRow`, `FluentTimelineItem` / `FluentTimelineState`). Every control calls `ApplicationThemeManager.EnsureInstalled(this)` in its constructor, takes its appearance from theme tokens, and re-skins automatically on a theme switch. The styles are spread over `Themes/Controls/FluentList.xaml` (the list family and the tree), `FluentData.xaml` (tile grid, tree grid, data grid), `FluentProperty.xaml` (property grid) and `FluentMisc.xaml` (the timeline and its item), aggregated by `Themes/Controls.xaml` and loaded by `Themes/Generic.xaml`. `FluentTransfer` neither custom-draws nor carries its own style; it is composed in code out of this library's `FluentListBox` and `FluentButton`.
+This chapter covers the thirteen controls in the `WpfUi.Common.Controls` namespace responsible for lists, trees, tables, transfer, pagination, property editing, timelines and logs: `FluentListBox`, `FluentCheckedListBox`, `FluentListView`, `FluentTreeView`, `FluentDataGrid`, `FluentGridView`, `FluentTreeGrid`, `FluentTransfer`, `FluentPagination`, `FluentPropertyGrid`, `FluentTimeline`, `FluentLogView`, `FluentConsole`, plus their companion model types (`FluentTreeNode`, `FluentGridViewItem`, `FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`, `FluentPropertyGridRow`, `FluentTimelineItem` / `FluentTimelineState`, `FluentLogEntry` / `FluentLogLevel` / `FluentLogLevels` / `FluentLogSearchFields` / `FluentLogExportFormat` / `FluentLogEntryEventArgs` / `FluentLogTrimmedEventArgs` / `FluentLogTraceListener` / `FluentLogWriter`, `FluentConsoleAnsi` / `FluentConsoleLineEventArgs`). Every control calls `ApplicationThemeManager.EnsureInstalled(this)` in its constructor, takes its appearance from theme tokens, and re-skins automatically on a theme switch. The styles are spread over `Themes/Controls/FluentList.xaml` (the list family and the tree), `FluentData.xaml` (tile grid, tree grid, data grid), `FluentProperty.xaml` (property grid), `FluentMisc.xaml` (the timeline and its item) and `FluentLog.xaml` (the log view and the streaming terminal), aggregated by `Themes/Controls.xaml` and loaded by `Themes/Generic.xaml`. `FluentTransfer` neither custom-draws nor carries its own style; it is composed in code out of this library's `FluentListBox` and `FluentButton`. `FluentLogView` and `FluentConsole` are the opposite of that: neither wraps an `ItemsControl`, and both paint their rows through the internal `LogRowSurface`.
 
 All XAML uses:
 
@@ -1005,3 +1005,291 @@ panel.Children.Add(timeline);
 - Items have `Focusable = false` and `HorizontalContentAlignment = Left`, `FluentTimeline` itself does not take focus either, the `ItemsPanel` is a vertical `StackPanel` and the whole block expands to its natural content height — with many items in a limited area, wrap it in a `FluentScrollViewer` yourself.
 - Disabling a single item drops the whole block to 45% opacity (a template trigger), and the connector line fades along with it.
 - Division of labour with `FluentStepBar`: the step bar stresses "how many steps in total, which step are we on", with a fixed sequence and usually no timestamps; the timeline stresses "when each step happened, who did it and what the outcome was", with irregular counts and intervals.
+
+## FluentLogView
+
+A structured log view (the blueprint `WinformUi` has no equivalent, so this is an addition): one `FluentLogEntry` per row, with a fixed column order of "row number (optional) + timestamp + level capsule + source + message", plus level filter chips, keyword search, follow-the-bottom, an unread chip, trimming at the retention limit, copy and export. Source: `Controls/Data/FluentLogView.cs` (with `FluentLogEntry.cs` / `FluentLogSurface.cs` / `FluentLogPipeline.cs` alongside), styles in `Themes/Controls/FluentLog.xaml`, marked `[ToolboxItem(true)]`, `[DefaultProperty("Entries")]`, `[DefaultEvent("EntryActivated")]`.
+
+**It does not derive from `ItemsControl`**: `FluentLogView : System.Windows.Controls.Control`, and the row surface is the internal `LogRowSurface` (a `FrameworkElement` that paints only the rows inside the viewport band) placed in the content slot of a `FluentScrollViewer`. A log control normally keeps thousands to hundreds of thousands of entries resident, and building one element per row would push all of that memory and virtualization cost onto WPF, while a row only needs "equal height + four text spans". Row numbers, hover, selection, drag-selection and keyboard navigation are therefore all painted and managed by the control itself. Eight public types: `FluentLogView`, `FluentLogEntry`, `FluentLogLevel`, `FluentLogLevels`, `FluentLogSearchFields`, `FluentLogExportFormat`, `FluentLogEntryEventArgs` / `FluentLogEntryEventHandler`, `FluentLogTrimmedEventArgs`, plus the two pipelines `FluentLogTraceListener` and `FluentLogWriter`.
+
+### FluentLogView properties
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| Entries | IEnumerable | null | Entry source (a sequence of `FluentLogEntry`). Assigning a one-shot snapshot recomputes the whole table; binding a mutable collection also subscribes to `INotifyCollectionChanged`, so entries the host adds show up on their own. Identifier `EntriesProperty`. |
+| VisibleLevels | FluentLogLevels | `FluentLogLevels.All` | Level filter bit mask, two-way with the toolbar chips: change it in code and the chips light up or dim, click a chip and it follows. Identifier `VisibleLevelsProperty`. |
+| SearchText | string | `string.Empty` | Search keyword, case-insensitive; an empty string means no filtering. Identifier `SearchTextProperty`. |
+| SearchIn | FluentLogSearchFields | `FluentLogSearchFields.All` | Which fields the keyword matches (message / source / both). Identifier `SearchInProperty`. |
+| IsAutoScroll | boolean | true | Whether to follow the newest entry. **Two-way binding is on by default**: the control sets it to `false` when the reader scrolls up, and back to `true` when the viewport returns to the bottom or the unread chip is clicked. Identifier `IsAutoScrollProperty`. |
+| MaxEntries | int | 5000 | Resident entry cap; overflow is trimmed from the oldest end. 0 and negatives are coerced to 1. Identifier `MaxEntriesProperty`. |
+| RowHeight | double | 24 (`FluentLogView.DefaultRowHeight`) | Row height in DIP, clamped to 14-64; NaN and infinities fall back to the default. Equal height is what makes virtualization possible, so do not expect per-row sizing. Identifier `RowHeightProperty`. |
+| CornerRadius | CornerRadius | 4 (`new CornerRadius(4)`) | The control's own corner value, consumed by the template when it paints background and border. Identifier `CornerRadiusProperty`. |
+| ShowLevelBadge | boolean | true | Whether to paint the level capsule (TRC / DBG / INF / WRN / ERR / FTL). Identifier `ShowLevelBadgeProperty`. |
+| ShowTimestamp | boolean | true | Whether to paint the timestamp column. Identifier `ShowTimestampProperty`. |
+| TimestampFormat | string | `"HH:mm:ss.fff"` | Timestamp format string, rendered with `CultureInfo.CurrentCulture`; an empty format falls back to this default. Identifier `TimestampFormatProperty`. |
+| ShowSource | boolean | true | Whether to paint the source column (an entry with an empty `Source` leaves no hole). Identifier `ShowSourceProperty`. |
+| SourceColumnWidth | double | 120 | Source column width in DIP, clamped to 0-4096; non-finite values and negatives collapse to 0. Identifier `SourceColumnWidthProperty`. |
+| ShowRowNumbers | boolean | false | Whether to paint row numbers. Numbers count "trimmed entries + resident index", so they stay aligned with the real log sequence after trimming. Identifier `ShowRowNumbersProperty`. |
+| Monospace | boolean | true | Message column uses the monospaced family (`FluentPainting.Mono`); row numbers and timestamps are monospaced regardless. Identifier `MonospaceProperty`. |
+| ColorizeMessage | boolean | true | Colour the message body by level (off means a uniform `TextFillPrimaryBrush` and only the capsule keeps its colour). Identifier `ColorizeMessageProperty`. |
+| AlternatingRows | boolean | false | Alternating faint band in `ControlAltFillTertiaryBrush`. Off by default: level coloring already separates rows. Identifier `AlternatingRowsProperty`. |
+| ShowToolbar | boolean | true | Whether the toolbar is visible (chips + search + follow / copy / clear + status line). Ignored when the template has no `PART_Toolbar`. Identifier `ShowToolbarProperty`. |
+| EmptyMessage | string | `string.Empty` | Placeholder text, defaulting to the `UiText` key `LogEmpty` (`暂无日志` / `No log entries`). <!--lang--> Identifier `EmptyMessageProperty`. |
+
+### Read-only state
+
+| Property | Type | Notes |
+| --- | --- | --- |
+| VisibleCount | int | Rows currently passing the filter (`VisibleCountProperty`, read-only dependency property). |
+| TotalCount | int | Resident entry total, unaffected by filtering (`TotalCountProperty`). |
+| UnreadCount | int | Entries that arrived after the viewport left the bottom (`UnreadCountProperty`); reset by the unread chip or `ScrollToEnd()`. |
+| TrimmedCount | int | Cumulative entries dropped because of `MaxEntries` (`TrimmedCountProperty`). |
+| SelectedIndex | int | Row index of the single selection (display order), -1 for multi-select or nothing (`SelectedIndexProperty`). |
+| SelectedItem | FluentLogEntry | The entry behind `SelectedIndex` (`SelectedItemProperty`). |
+| SelectedIndexes | IList&lt;int&gt; | A copy of the selected row indices (visible order); a new list each call, mutating it does not affect the control. |
+| VisibleEntries | IList&lt;FluentLogEntry&gt; | Reference list of the currently displayed entries, in painted order. |
+| SelectedEntries | IList&lt;FluentLogEntry&gt; | The selected entries. |
+
+### Enums
+
+`FluentLogLevel` — the ordinals match the default level names of Serilog / NLog; this library depends on no logging framework and borrows the semantics only for coloring and labels:
+
+| Member | Capsule / export tag | Text colour | Capsule background |
+| --- | --- | --- | --- |
+| Trace | TRC | `TextFillDisabledBrush` | `SubtleFillTertiaryBrush` |
+| Debug | DBG | `TextFillTertiaryBrush` | `SubtleFillTertiaryBrush` |
+| Info | INF | `SystemAccentColorPrimaryBrush` | `SystemFillAttentionBackgroundBrush` |
+| Warn | WRN | `SystemFillCautionBrush` | `SystemFillCautionBackgroundBrush` |
+| Error | ERR | `SystemFillCriticalBrush` | `SystemFillCriticalBackgroundBrush` |
+| Fatal | FTL | `SystemFillCriticalBrush` + semi-bold weight | `SystemFillCriticalBackgroundBrush` |
+
+`FluentLogLevels` (`[Flags]`, bit value = `1 << (int)FluentLogLevel`):
+
+| Member | Value | Use |
+| --- | --- | --- |
+| None | 0 | Hide everything (the status line reads `0 of N entries`; handy to freeze the screen) |
+| Trace / Debug / Info / Warn / Error / Fatal | 1 / 2 / 4 / 8 / 16 / 32 | Single-level switches, one per chip |
+| DebugAndUp | Debug \| Info \| Warn \| Error \| Fatal | Day-to-day development |
+| InfoAndUp | Info \| Warn \| Error \| Fatal | Typical production default |
+| WarnAndUp | Warn \| Error \| Fatal | Only suspicious traffic |
+| ErrorsOnly | Error \| Fatal | Only failures |
+| All | all six bits | The default |
+
+`FluentLogSearchFields` (`[Flags]`): `Message` = 1, `Source` = 2, `All` = 3 — decides whether the keyword hits the message body, the source name, or both.
+
+`FluentLogExportFormat`: `PlainText` (one `HH:mm:ss.fff [INFO] source: message` line per entry, with the exception type appended as `⟵ TypeName` and its full text on a following line) and `Csv` (header `timestamp,level,source,message,exception`, commas and quotes escaped per RFC 4180).
+
+### FluentLogEntry
+
+An immutable entry (`sealed`) with three constructors: `(level, message)`, `(level, message, source)` and `(level, message, source, exception, timestamp)` — the last one is for hosts that supply their own timestamps, such as replaying history from a file.
+
+| Property | Type | Notes |
+| --- | --- | --- |
+| Level | FluentLogLevel | The level. |
+| Message | string | Message body, never null (empty string when no text was given). |
+| Source | string | Source, never null (empty string when absent). |
+| Exception | Exception | Associated exception, null when there is none; the row shows only the type name, the full text lives in the hover tooltip and exports. |
+| ExceptionText | string | `ToString()` of the exception; empty string when there is none. |
+| Timestamp | DateTime | Entry timestamp (local time unless the host passed another value). |
+
+Methods: `TimestampText(string format)` / `TimestampText(string format, CultureInfo culture)` for timestamp text; `ToString()` returns the same `HH:mm:ss.fff [INFO] source: message` line as a plain-text export. Newlines, carriage returns and tabs inside the message are flattened to spaces before painting and exporting, so one stack trace never breaks the row grid.
+
+### Methods
+
+| Method | Notes |
+| --- | --- |
+| `Trace / Debug / Info / Warn / Error / Fatal(string message, string source = null, Exception exception = null)` | Shortcuts for the six levels, timestamped with the current local time. |
+| `Append(FluentLogLevel level, string message, string source = null, Exception exception = null)` | Shortcut with an explicit level. |
+| `Append(FluentLogEntry entry)` | Appends a ready entry. Calls from non-UI threads are marshalled onto the UI thread, so background producers need no dispatcher dance; a null `entry` is ignored. |
+| `AppendRange(IEnumerable entries)` | Bulk append with a single recompute, meant for loading history at startup. |
+| `Clear()` | Empties the view. When `Entries` is the host's own mutable collection, its items are removed too (otherwise the next recompute brings them all back). |
+| `CountFor(FluentLogLevel level)` | How many resident entries have that level (independent of filtering). |
+| `EntryAt(int rowIndex)` | The entry on a row, null when out of range; index is display order. |
+| `GetVisibleText()` / `GetSelectedText()` | Multi-line text of the visible / selected rows, identical to the plain-text export. |
+| `CopySelectedToClipboard()` / `CopyVisibleToClipboard()` | Copy the selection / every row passing the filter; the former does nothing with no selection. |
+| `ExportTo(string path)` / `ExportTo(string path, FluentLogExportFormat format)` | Writes the filtered rows (UTF-8 with signature so Excel reads CJK on double-click), returns the row count. |
+| `ScrollToEnd()` | Scrolls to the newest row, clears `UnreadCount`, hides the chip and re-engages following. |
+| `BringEntryIntoView(FluentLogEntry entry)` | Scrolls an entry into view and selects it; does nothing when the entry is filtered out or absent, returns whether it hit. |
+| `SelectAllVisible()` / `ClearSelection()` | Select every visible row / drop the selection. |
+| `ResetFilter()` | Back to "all levels + no keyword". |
+| `CreateTraceListener(FluentLogLevel level = Debug, string source = null)` | Gets a listener that turns `Trace` / `Debug` writes into entries (see below). |
+| `CreateTextWriter(FluentLogLevel level = Info, string source = null)` | Gets a `TextWriter` sink (see below). |
+
+### Events
+
+| Event | Delegate | When it fires |
+| --- | --- | --- |
+| `SelectionChanged` | `RoutedEventHandler` | The selection changed (raised repeatedly while dragging, de-duplicated by what was published). |
+| `EntryAdded` | `FluentLogEntryEventHandler` | An entry entered the view, including filtered-out ones. |
+| `EntryActivated` | `FluentLogEntryEventHandler` | Double-click on a row or Enter on the focused row; both this and `EntryAdded` carry `FluentLogEntryEventArgs`, whose `Entry` is null when there is nothing to point at. |
+| `EntriesTrimmed` | `EventHandler<FluentLogTrimmedEventArgs>` | Old entries were dropped at the retention limit; `TrimmedCount` is this batch, the running total is the property. |
+
+### Feeding data in
+
+Three layers, none of them pulling an external package (the library deliberately avoids a `Microsoft.Extensions.Logging` bridge, which would pollute the dependency tree of all seven TFMs):
+
+1. **Direct calls and collection binding.** Write `log.Info("startup complete", "Boot")` in code, or hand the host's own `ObservableCollection<FluentLogEntry>` to `Entries` — additions appear and removals disappear on their own. `Append` is cross-thread safe (it marshals internally).
+
+2. **`FluentLogTraceListener : System.Diagnostics.TraceListener`.** Build `new FluentLogTraceListener(view, FluentLogLevel.Debug, "Trace")`, put it in `Trace.Listeners`, and every `Trace.WriteLine("...")` becomes an entry. **The view is held weakly**: once the control is collected the listener stops producing (`IsAttached` turns `false`), so forgetting to remove it never pins a closed window in memory — removing it is still good hygiene. With `AutoDetectLevel = true` the leading keyword is used to re-decide the level and is stripped from the body: bracketed tags such as `[INFO]` / `[WARN]` first, then a bare word followed by `:` / `-` / `|` / a space (`ERROR: connection lost`). The keyword table is case-insensitive: `TRACE` / `VRB` / `VERBOSE`, `DBG` / `DEBUG` / `DIAG`, `INF` / `INFO` / `INFORMATION` / `NOTICE`, `WRN` / `WARN` / `WARNING`, `ERR` / `ERROR` / `EXCEPTION`, `FTL` / `FATAL` / `CRIT` / `CRITICAL`. A `Write` without a newline is buffered until `WriteLine` / `Flush` / `Dispose`, and newlines already inside a chunk split it into several entries.
+
+3. **`FluentLogWriter : System.IO.TextWriter`.** `Console.SetOut(view.CreateTextWriter(FluentLogLevel.Info, "Console"))` streams `Console.Write` output into the view, with the same newline splitting, weak view reference (`IsAttached`) and automatic marshalling. Unlike the listener, its `Level`, `Source` and `AutoDetectLevel` are writable properties, so the level and source text can change at runtime; `Encoding` reports `UTF8` and `FormatProvider` the current culture only to satisfy the `TextWriter` contract, since the sink merely buffers text in memory.
+
+### Examples
+
+```xml
+<ui:FluentLogView x:Name="LogView"
+                  Height="360"
+                  MaxEntries="20000"
+                  VisibleLevels="InfoAndUp"
+                  ShowRowNumbers="True"
+                  AlternatingRows="True"
+                  EntryActivated="OnLogEntryActivated" />
+```
+
+```csharp
+// 1. write directly
+LogView.Info("connected to server", "Net");
+LogView.Warn("certificate expires in 30 days", "Net");
+LogView.Error("submit order failed", "Order", new ApplicationException("out of stock"));
+
+// 2. bind the host's own collection
+var buffer = new ObservableCollection<FluentLogEntry>();
+LogView.Entries = buffer;
+buffer.Add(new FluentLogEntry(FluentLogLevel.Debug, "queue length " + queue.Count, "SyncJob"));
+
+// 3. take over Trace and Console.Out
+var trace = LogView.CreateTraceListener(FluentLogLevel.Debug, "Trace");
+trace.AutoDetectLevel = true;
+System.Diagnostics.Trace.Listeners.Add(trace);
+Console.SetOut(LogView.CreateTextWriter(FluentLogLevel.Info, "Console"));
+
+// 4. read data out instead of pixels
+string text = LogView.GetVisibleText();
+int rows = LogView.ExportTo(@"D:\temp\run.csv", FluentLogExportFormat.Csv);
+LogView.ResetFilter();
+```
+
+### Notes
+
+- **Template parts** (public constants `PartScroll` / `PartToolbar` / `PartLevelHost` / `PartSearch` / `PartAutoScroll` / `PartCopy` / `PartClear` / `PartStatus` / `PartUnread`, whose values are `PART_Scroll` and so on): a custom template only has to name its parts that way and `OnApplyTemplate` picks them up. `ToggleButton` children of `PART_LevelHost` get their text and behaviour from code, reading either a level name or a 0-5 ordinal from `Tag` (`FluentLogLevelVisuals.Tag` / `Name`), so a host can lay out six chips or only three. `PART_Unread` is the "N new entries" jump button and collapses itself when `UnreadCount` is 0.
+- **Following and unread**: while `IsAutoScroll` is true the viewport is pushed to the bottom at render priority after new rows arrive (a burst queues once). After following is switched off the control pins the viewport to the offset it had at that moment — WPF's scrolling host pushes the offset to the new bottom on its own when the content grows from a bottom-anchored state, and without the correction it looks like following never turned off. Every row beyond the pin counts towards `UnreadCount`.
+- **Detecting that the reader left**: inside `ScrollChanged` only "the content did not grow (`ExtentHeightChange == 0`) and the offset moved up" counts as a deliberate scroll-up; content shrinking, or an offset that moved down on its own, counts as returning to the bottom. New entries change `ScrollableHeight` at the same time, so that alone can neither detach nor re-attach following.
+- **Keyboard and mouse**: Up / Down move the row, PageUp / PageDown page by viewport rows (one row of overlap), Home / End jump to the ends, Shift with any of those extends the selection, Ctrl+A selects all visible rows, Ctrl+C copies (the selection when there is one, otherwise everything visible), Enter activates the focused row, double-click selects and activates, and pressing on empty space hits no row. The left button captures the mouse on press and extends the selection continuously as it travels, scrolling when it reaches the top or bottom edge.
+- **Hover tooltip**: the control's `ToolTip` is rewritten for the hovered row as "timestamp [level] source + full message + full exception", so a message truncated with an ellipsis can still be read in full.
+- **Painting**: the surface computes the first and last row from the viewport band and paints only that; row backgrounds (selected / hover / alternating) are rounded blocks from `FluentPainting.FillRoundedRect`, and each column is a `FormattedText` centred vertically. A selected row gets a 3 DIP accent bar at its left edge, and the keyboard-focused row gets the library's shared self-drawn focus ring (`FocusVisualStyle = null` suppresses WPF's default dashed rectangle).
+- **Performance**: the entry list and the "display row -> resident index" map are maintained separately, so a filter change only recomputes the map. `MaxEntries` trims from the oldest end and `TrimmedCount` only grows (`Clear()` resets it). Keep `RowHeight` between 24 (the default) and 32; below that the four columns start to crowd.
+- **Automation**: `FluentLogViewAutomationPeer` reports `AutomationControlType.List` (rows are painted, so there is no per-row element to expose), `ItemStatus` carries "x of y entries" and `HelpText` the status line.
+- **Theming**: every colour comes from the dynamic tokens of `ApplicationThemeManager.Palette` (levels from `SystemFill*`, neutral text from `TextFill*`, selection from `SubtleFillSecondary`). The constructor calls `ApplicationThemeManager.EnsureInstalled(this)` and subscribes to `ThemeChanged`, so light and dark switches repaint immediately without rebuilding the control.
+- **Division of labour with `FluentConsole`**: this view handles structured entries (level, source, exception, filterable, exportable); the console only handles character flow and ANSI colours, with no level filter and no row parts.
+
+## FluentConsole
+
+A streaming terminal surface (no blueprint equivalent, another addition): one plain-text segment per line, with ANSI/SGR colours, `\r` in-place overwriting, trimming at the retention limit and copy/export. Source: `Controls/Data/FluentConsole.cs`, styles in the same `Themes/Controls/FluentLog.xaml`, marked `[ToolboxItem(true)]`, `[DefaultProperty("Text")]`, `[DefaultEvent("LineActivated")]`. It is **self-drawn** exactly like `FluentLogView` (same internal `LogRowSurface` inside a `FluentScrollViewer`), with no `ItemsControl` and no row containers: writing `\r` must rewrite the current row in place, which one-element-per-row cannot express. There is no level filter, no search box and no unread chip.
+
+### FluentConsole properties
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| MaxLines | int | 2000 | Line cap; overflow is trimmed from the oldest end. 0 and negatives are coerced to 1. Identifier `MaxLinesProperty`. |
+| IsAutoScroll | boolean | true | Whether to follow the last line, two-way by default; the semantics are identical to the log view (scrolling up turns it off, returning to the bottom turns it back on). Identifier `IsAutoScrollProperty`. |
+| RowHeight | double | 20 (`FluentConsole.DefaultRowHeight`) | Row height in DIP, clamped to 12-64; non-finite values fall back to the default. Identifier `RowHeightProperty`. |
+| CornerRadius | CornerRadius | 4 (`new CornerRadius(4)`) | The control's own corner value, consumed by the template when it paints background and border. Identifier `CornerRadiusProperty`. |
+| AnsiRendering | FluentConsoleAnsi | `FluentConsoleAnsi.Parse` | How escape sequences are treated, see the table below. Identifier `AnsiRenderingProperty`. |
+| Monospace | boolean | true | Monospaced layout (terminal alignment depends on it). Identifier `MonospaceProperty`. |
+| ShowLineNumbers | boolean | false | Line-number column (includes trimmed lines, so it stays aligned with the real output sequence). Identifier `ShowLineNumbersProperty`. |
+| ShowTimestamp | boolean | false | Prefix each line with a timestamp, taken from the moment the line was first written. Identifier `ShowTimestampProperty`. |
+| TimestampFormat | string | `"HH:mm:ss.fff"` | Timestamp format string. Identifier `TimestampFormatProperty`. |
+| ShowCaret | boolean | true | While the last line is still open, a caret block follows its text; it stops blinking (solid) when `SystemParameters.ClientAreaAnimation` is off. Identifier `ShowCaretProperty`. |
+| ShowToolbar | boolean | true | Whether the toolbar is visible (follow / copy / clear + status line). Identifier `ShowToolbarProperty`. |
+| EmptyMessage | string | `string.Empty` | Placeholder text, defaulting to the `UiText` key `ConsoleEmpty` (`暂无输出` / `No output`). <!--lang--> Identifier `EmptyMessageProperty`. |
+| Text | string | mostly read-only | The plain text of every line (escape sequences were already handled on write). **Assigning is `Clear()` followed by `AppendText`**, which is the convenient way to load a whole historical transcript. |
+
+### Read-only state
+
+| Property | Type | Notes |
+| --- | --- | --- |
+| LineCount | int | Current line count, including the unclosed last line (`LineCountProperty`). |
+| TrimmedLines | int | Cumulative lines dropped because of `MaxLines` (`TrimmedLinesProperty`). |
+| SelectedLine | int | Line index when exactly one line is selected; -1 for multi-select or nothing (`SelectedLineProperty`). |
+| HasOpenLine | boolean | Whether the last line is still open (a segment waiting to be continued), which drives the caret (`HasOpenLineProperty`). |
+| SelectedIndexes | IList&lt;int&gt; | A copy of the selected line indices. |
+
+### FluentConsoleAnsi
+
+| Member | Value | Behaviour |
+| --- | --- | --- |
+| Off | 0 | Escape sequences are not recognised at all: the `ESC` byte and what follows go into the text verbatim (so the control codes themselves get painted). For output that really prints control codes. |
+| Strip | 1 | Sequences are swallowed without colouring anything, text stays complete. Use it for `git` / `dotnet` output when you want the words but not the colours. |
+| Parse | 2 | Sequences are consumed and SGR foreground plus bold are applied (the default). |
+
+The SGR support surface is deliberately small (foreground and bold only): `0` / `2` reset, `1` bold, `22` / `39` cancel, `30`-`37` base 16 colours, `90`-`97` bright colours, `38;5;n` 256-colour, `38;2;r;g;b` true colour; `48` (background) has its parameters consumed but changes nothing; any CSI sequence not terminated by `m` is consumed and ignored. The 16 and 256 palettes each have a light and a dark mapping, while true colours pass through unchanged.
+
+### Methods
+
+| Method | Notes |
+| --- | --- |
+| `AppendText(FluentLogLevel level, string text)` / `AppendText(string text)` | Appends a text stream: no newline means no new line, and `\r` overwrites the current one. `level` only affects the default foreground when the text carries no ANSI colour (the second overload uses `Info`). |
+| `WriteLine(FluentLogLevel level, string text)` / `WriteLine(string text)` | Appends one line (the trailing newline sends the next write to a fresh line). |
+| `AppendException(Exception exception)` | Appends one `Error` line, for throwing an exception straight out of a `catch`. |
+| `LineAt(int index)` | Plain text of a line, null when out of range. |
+| `GetText()` / `GetSelectedText()` | Multi-line text of all / selected lines (joined with `Environment.NewLine`). |
+| `CopySelectedToClipboard()` / `CopyAllToClipboard()` | Copy the selection / every line. |
+| `ExportTo(string path)` | Writes every line (UTF-8 with signature), returns the row count. |
+| `Clear()` | Drops all lines and the trim counter. |
+| `ScrollToEnd()` / `BringLineIntoView(int index)` | Scroll to the last line / scroll a line into view and select it. |
+| `SelectAllLines()` / `ClearSelection()` | Select all / drop the selection. |
+| `CreateTextWriter(FluentLogLevel level = Info)` | Gets a `TextWriter` sink: use it for `Console.SetOut(...)` or inside a `process.StandardOutput` read loop; it breaks lines on newlines, overwrites the last line on `\r`, and marshals writes from other threads. |
+
+### Events
+
+| Event | Delegate | When it fires |
+| --- | --- | --- |
+| `LineActivated` | `FluentConsoleLineEventHandler` | Double-click on a line or Enter on the focused line; `FluentConsoleLineEventArgs` carries `LineIndex` and `Line` (plain text). |
+| `SelectionChanged` | `RoutedEventHandler` | The selection changed. |
+| `LinesTrimmed` | `EventHandler<FluentLogTrimmedEventArgs>` | Old lines were dropped at the retention limit. |
+
+### Examples
+
+```xml
+<ui:FluentConsole x:Name="Term"
+                  Height="280"
+                  MaxLines="5000"
+                  ShowLineNumbers="True"
+                  AnsiRendering="Parse"
+                  LineActivated="OnTermLineActivated" />
+```
+
+```csharp
+// 1. write it yourself
+Term.WriteLine("build started");
+Term.WriteLine(FluentLogLevel.Warn, "\x1b[33mwarning\x1b[0m: 3 tests skipped");
+Term.AppendException(new InvalidOperationException("port already in use"));
+
+// 2. a progress bar: \r rewrites the same line, no phantom blanks left behind
+for (int i = 0; i <= 100; i += 10)
+{
+    Term.AppendText($"\rprogress {i,3}% [{new string('#', i / 10).PadRight(10)}]");
+}
+Term.WriteLine(string.Empty);
+
+// 3. stream a child process
+var psi = new ProcessStartInfo("dotnet", "build -c Release") { RedirectStandardOutput = true, UseShellExecute = false };
+var proc = Process.Start(psi);
+proc.OutputDataReceived += (s, e) => Term.WriteLine(e.Data);
+proc.BeginOutputReadLine();
+proc.WaitForExit();
+Term.WriteLine(FluentLogLevel.Info, $"[proc] exited with code {proc.ExitCode}");
+
+// 4. load a whole transcript (assigning clears first)
+Term.Text = File.ReadAllText(@"D:\temp\last-run.log");
+```
+
+### Notes
+
+- **Template parts**: public constants `PartScroll` / `PartToolbar` / `PartAutoScroll` / `PartCopy` / `PartClear` / `PartStatus` (values `PART_Scroll` and so on). There is no `PART_LevelHost`, `PART_Search` or `PART_Unread` — the terminal does not filter, search or track unread output.
+- **Newline and overwrite semantics**: `\n` closes the current line; `CloseLine` is lazy, a line only lands when it really has content, so the tail never keeps an empty line that pins the caret on and inflates the count. `\r` clears the current line and rewrites it in place (`\r\n` still means a newline). `\t` expands to four spaces, and `\0`, `\a`, `\b` are dropped. Newlines inside a line are flattened to spaces before painting: a single-colour line is truncated with an ellipsis at the remaining width, while a line split into several coloured runs is clipped instead (possibly mid-glyph), because an ellipsis can only be attached to the end of one formatted block.
+- **Status line**: `PART_Status` reads the `UiText` key `ConsoleStatus` (`{0} lines`), with a `ConsoleTrimmed` suffix (`{0} lines dropped`) once trimming happened. The three toolbar buttons reuse the `LogFollow` / `LogCopy` / `LogClear` keys.
+- **Keys match the log view**: Up / Down / PageUp / PageDown / Home / End move the focus (Shift extends the selection), Ctrl+A selects all, Ctrl+C copies, Enter activates, Esc drops the selection, and drag-selection plus edge auto-scroll behave the same.
+- **Caret**: painted only when the last line is open and `ShowCaret` is true; 7 DIP wide, 14 DIP tall, blinking every 530 ms, solid when `SystemParameters.ClientAreaAnimation` is false (animations disabled system-wide).
+- **Automation**: `FluentConsoleAutomationPeer` reports `AutomationControlType.List`, `ItemStatus` the line count and `HelpText` the status line.
+- **Internal pieces shared with the log view**: `LogRowSurface`, `FluentLogTrimmedEventArgs` and the level colour table are common to both, which is why scrolling, following, pinning and virtualization behave identically. Font and colour inheritance come from `Control.FontFamily` / `FontSize` (the terminal defaults to `FluentTypography.BodySize`).
