@@ -32,7 +32,7 @@ WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Contr
 | [控件·按钮与基础](docs/controls-buttons.md) | Button / HyperlinkButton / ToggleButton / ToggleSwitch / SplitButton / DropDownButton / ButtonGroup / ProgressButton / Label / Separator / Shield / GotoTop / Anchor / Tag | [English](docs/en/controls-buttons.md) |
 | [控件·输入](docs/controls-inputs.md) | TextBox / PasswordBox / MaskedTextBox / RichTextBox / NumberBox / SearchBar / AutoSuggestBox / ComboBox / CheckComboBox / PinBox / Slider / RangeSlider / TimeBar / CheckBox / RadioButton | [English](docs/en/controls-inputs.md) |
 | [控件·日期时间与颜色](docs/controls-datetime.md) | Calendar / CalendarDatePicker / DatePicker / TimePicker / DateTimePicker / CalendarWithClock / ColorPicker / Clock / FlipClock | [English](docs/en/controls-datetime.md) |
-| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid / Timeline | [English](docs/en/controls-collections.md) |
+| [控件·集合与数据](docs/controls-collections.md) | ListBox / CheckedListBox / ListView / TreeView / DataGrid / GridView / TreeGrid / Transfer / Pagination / PropertyGrid / Timeline / LogView / Console | [English](docs/en/controls-collections.md) |
 | [控件·导航](docs/controls-navigation.md) | NavigationView / TabControl / TabView / BreadcrumbBar / Page / Frame | [English](docs/en/controls-navigation.md) |
 | [控件·布局与容器](docs/controls-layouts.md) | Card / CardAction / CardColor / CardExpander / Expander / ElementGroup / Watermark / ClientAreaBorder / StatusBar / StatusStrip / SplitContainer / FlexPanel / RelativePanel / CirclePanel / HoneycombPanel / WaterfallPanel / UniformGrid / WrapPanel / Arc | [English](docs/en/controls-layouts.md) |
 | [控件·进度与反馈](docs/controls-feedback.md) | ProgressBar / ProgressRing / StepBar / InfoBar / Badge / InfoBadge / Snackbar / Shield / ErrorProvider / LoadingScreen / TaskbarProgress / ChatBubble / EmptyState / Skeleton | [English](docs/en/controls-feedback.md) |
@@ -172,7 +172,7 @@ Brush text = ApplicationThemeManager.Palette.TextFillPrimaryBrush;
 | 按钮与基础 | `FluentButton` `FluentHyperlinkButton` `FluentToggleButton` `FluentToggleSwitch` `FluentSplitButton` `FluentDropDownButton` `FluentButtonGroup` `FluentProgressButton` `FluentLabel` `FluentSeparator` `FluentShield` `FluentGotoTop` `FluentAnchor` `FluentPictureBox` `FluentTag` `FluentTagContainer` |
 | 输入 | `FluentTextBox` `FluentPasswordBox` `FluentMaskedTextBox` `FluentRichTextBox` `FluentNumberBox` `FluentSearchBar` `FluentAutoSuggestBox` `FluentComboBox` `FluentCheckComboBox` `FluentPinBox` `FluentSlider` `FluentRangeSlider` `FluentTimeBar` `FluentCheckBox` `FluentRadioButton` |
 | 日期时间与颜色 | `FluentCalendar` `FluentCalendarDatePicker` `FluentDatePicker` `FluentTimePicker` `FluentCalendarWithClock` `FluentColorPicker` `FluentClock` `FluentFlipClock` |
-| 集合与数据 | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` |
+| 集合与数据 | `FluentListBox` `FluentCheckedListBox` `FluentListView` `FluentTreeView` `FluentDataGrid` `FluentGridView` `FluentTreeGrid` `FluentTransfer` `FluentPagination` `FluentPropertyGrid` `FluentLogView` `FluentConsole` |
 | 导航 | `FluentNavigationView` `FluentTabControl` `FluentTabView` `FluentBreadcrumbBar` `FluentPage` `FluentFrame` |
 | 布局与容器 | `FluentCard` `FluentCardAction` `FluentCardColor` `FluentCardExpander` `FluentExpander` `FluentElementGroup` `FluentWatermark` `FluentClientAreaBorder` `FluentStatusBar` `FluentStatusStrip` `FluentSplitContainer` `FluentFlexPanel` `FluentRelativePanel` `FluentCirclePanel` `FluentHoneycombPanel` `FluentWaterfallPanel` `FluentUniformGrid` `FluentWrapPanel` `FluentArc` |
 | 进度与反馈 | `FluentProgressBar` `FluentProgressRing` `FluentStepBar` `FluentInfoBar` `FluentBadge` `FluentInfoBadge` `FluentSnackbar` `FluentErrorProvider` `FluentLoadingScreen` `FluentTaskbarProgress` `FluentChatBubble` |
@@ -285,6 +285,31 @@ CI 不构建总解决方案 `WpfUi.Common.slnx`：`samples/WpfUi.Common.Demo46` 
 Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
+
+### 1.3.0
+
+- 新增两个日志控件，均为纯自绘：`FluentLogView`（结构化日志）与 `FluentConsole`（流式终端）。
+  两者都直接派生自 `Control`，既不套 `ItemsControl` 也不从 `FluentListBox` 继承——行由内部 `LogRowSurface`
+  按视口绘制，命中与选择自己算坐标，所以一万条日志实际只画屏幕上那几十行。
+- `FluentLogView` 的一条记录是一个 `FluentLogEntry`（时间戳 / 级别 / 来源 / 消息 / 异常）：六个 `FluentLogLevel`
+  各自配色并配 `TRC` `DBG` `INF` `WRN` `ERR` `FTL` 胶囊，`Fatal` 半粗；工具栏带级别芯片筛选（`VisibleLevels`）、
+  搜索框（`SearchText` + `SearchIn`）、跟随开关、复制、清空与状态栏；`MaxEntries` 从表头裁并计数到 `TrimmedCount`，
+  滚离底部时挂未读浮标；支持多选、`Ctrl+C` 复制、`ExportTo` 出纯文本或 CSV，行悬停给含异常全文的完整 tooltip。
+- `FluentConsole` 收的是文本流：`AppendText` 不带换行就续在同一行，`\r` 覆写末行（进度条那种写法），
+  ANSI SGR 子集着色（`AnsiRendering` 分 `Off` / `Strip` / `Parse` 三档）、光标块闪烁（系统关掉动画时常亮）、
+  行号与时间戳、`MaxLines` 按行裁到 `TrimmedLines`，另有 `GetText` / `GetSelectedText` / `CopyAllToClipboard` / `ExportTo`。
+- 数据接入分三层且零外部依赖：公开 API + `Entries` 集合绑定（宿主自己的可变集合会跟着写回）+ 事件
+  （`EntryAdded` / `EntryActivated` / `EntriesTrimmed` / `SelectionChanged`）；`FluentLogTraceListener : TraceListener`
+  弱引用挂进 `Trace` / `Debug` 输出并按关键字判级；`FluentLogWriter : TextWriter` 可直接 `Console.SetOut`，也认 `[INFO]` 这类前缀。
+  刻意不做 `Microsoft.Extensions.Logging` 桥接——那会给七个目标框架引入外部包。
+- 主题与本地化：新增第 33 本样式字典 `Themes/Controls/FluentLog.xaml`，取色一律走调色板令牌
+  （`SystemFillCaution*` / `SystemFillCritical*` / `TextFill*` / `SystemAccentColorPrimary*`）；取词表 `UiText` 由 27 键扩到 37 键
+  （`LogFollow` / `LogCopy` / `LogClear` / `LogEmpty` / `LogStatus` / `LogTrimmed` / `LogUnread` / `ConsoleStatus` /
+  `ConsoleTrimmed` / `ConsoleEmpty`）；两个控件各配自动化同伴（控件类型 `List`，状态串报「可见 / 总数」）。
+- 蓝本 `WinformUi` 没有对应件，属本库有意新增，中英手册都按偏离写明；Gallery 补了日志与终端两块演示，
+  Demo46 数据页第九张卡片演示灌日志、写入器灌文本、导出 CSV、进度覆写与 ANSI 色板。
+- 冒烟 202 → 215 项：新增行面绘制与坐标命中、级别筛选与搜索、裁头计数与状态栏、跟随与未读浮标、
+  回车覆写末行、SGR 解析、`TraceListener` 与 `TextWriter` 判级等断言，七个目标框架全绿，`-warnaserror` 零警告。
 
 ### 1.2.3
 
