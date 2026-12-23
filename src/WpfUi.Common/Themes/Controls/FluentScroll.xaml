@@ -8,6 +8,9 @@
 
     <!--
       滚动条度量与 WinformUi 对齐：轨道 14、滑块 6（悬停 / 拖动 8）、最短 24、两端按钮 12。
+      「最短 24」只放数轴方向（纵向 MinHeight、横向 MinWidth），跨轴方向一律不设 Min：
+      两份模板共用一个滑块样式，把 MinWidth 与 MinHeight 同时写进样式里，Min 会压过模板上的
+      Width=6 / Height=6，纵向条被撑到 24 宽、溢出 14 的轨道压在内容上（不裁剪时尤其明显）。
       轨道底色用两个翻页 RepeatButton 铺出来，这样点击空白处翻页与配色是同一份实现。
       两份模板的 TargetType 刻意写基类 ScrollBar（不是 FluentScrollBar）：同一份模板既能喂给
       FluentScrollBar，也能喂给下面那条原生 ScrollBar 的隐式样式，不必复制一遍。
@@ -54,8 +57,6 @@
     <Style x:Key="FluentScrollBarThumbStyle" TargetType="{x:Type Thumb}">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
-        <Setter Property="MinWidth" Value="24" />
-        <Setter Property="MinHeight" Value="24" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Thumb}">
@@ -94,7 +95,7 @@
                     <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource FluentScrollBarChannelStyle}" />
                 </Track.IncreaseRepeatButton>
                 <Track.Thumb>
-                    <Thumb x:Name="Thumb" Width="6" Style="{StaticResource FluentScrollBarThumbStyle}" />
+                    <Thumb x:Name="Thumb" MinHeight="24" Width="6" Style="{StaticResource FluentScrollBarThumbStyle}" />
                 </Track.Thumb>
             </Track>
             <RepeatButton x:Name="LineDown"
@@ -138,7 +139,7 @@
                     <RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Style="{StaticResource FluentScrollBarChannelStyle}" />
                 </Track.IncreaseRepeatButton>
                 <Track.Thumb>
-                    <Thumb x:Name="Thumb" Height="6" Style="{StaticResource FluentScrollBarThumbStyle}" />
+                    <Thumb x:Name="Thumb" MinWidth="24" Height="6" Style="{StaticResource FluentScrollBarThumbStyle}" />
                 </Track.Thumb>
             </Track>
             <RepeatButton x:Name="LineRight"

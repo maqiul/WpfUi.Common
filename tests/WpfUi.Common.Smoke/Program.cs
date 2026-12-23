@@ -5656,6 +5656,28 @@ namespace WpfUi.Common.Smoke
                 AreEqual(14.0, wide.Height, "横向原生条按本库度量给高");
             });
 
+            Check("滑块只沿数轴设最短，跨轴宽度不被 Min 顶回 24", delegate
+            {
+                // 断的是 Min 值与按轨道约束量出来的 DesiredSize，不是 Width：模板里 Width=6 是本地值，
+                // 样式里多一条 MinWidth=24 照样把实测宽顶到 24，只读 Width 会一路绿灯，
+                // 条却溢出 14 的轨道压在内容上。
+                var up = Host(new ScrollBar { Orientation = Orientation.Vertical });
+                Thumb upThumb = FindByType(up, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(upThumb != null, "竖向条找得到滑块");
+                AreEqual(0.0, upThumb.GetValue(FrameworkElement.MinWidthProperty), "竖向滑块不设横向最短");
+                AreEqual(24.0, upThumb.GetValue(FrameworkElement.MinHeightProperty), "竖向滑块只兜数轴最短");
+                upThumb.Measure(new Size(14, 200));
+                AreEqual(6.0, upThumb.DesiredSize.Width, "按轨道宽度量后滑块仍是 6 DIP");
+
+                var side = Host(new ScrollBar { Orientation = Orientation.Horizontal });
+                Thumb sideThumb = FindByType(side, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(sideThumb != null, "横向条找得到滑块");
+                AreEqual(24.0, sideThumb.GetValue(FrameworkElement.MinWidthProperty), "横向滑块只兜数轴最短");
+                AreEqual(0.0, sideThumb.GetValue(FrameworkElement.MinHeightProperty), "横向滑块不设纵向最短");
+                sideThumb.Measure(new Size(200, 14));
+                AreEqual(6.0, sideThumb.DesiredSize.Height, "按轨道高度量后滑块仍是 6 DIP");
+            });
+
             Check("界面文案：取词表按宿主 UI 文化给中英两套词", delegate
             {
                 System.Globalization.CultureInfo original = System.Threading.Thread.CurrentThread.CurrentUICulture;
