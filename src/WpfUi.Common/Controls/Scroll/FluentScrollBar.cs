@@ -34,6 +34,22 @@ namespace WpfUi.Common.Controls
             // 离树即停表：DispatcherTimer 的 Tick 手柄会把控件钉住，空转的表挡回收也费电
             Loaded += delegate { Touch(); };
             Unloaded += delegate { _fadeTimer.Stop(); };
+
+            // 拖动守卫挂在控件上：滑块在模板里，起止事件会冒泡上来，模板换不换都不影响登记
+            AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler(OnThumbDragStarted));
+            AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(OnThumbDragCompleted));
+        }
+
+        private void OnThumbDragStarted(object sender, DragStartedEventArgs e)
+        {
+            _dragging = true;
+            Reveal();
+        }
+
+        private void OnThumbDragCompleted(object sender, DragCompletedEventArgs e)
+        {
+            _dragging = false;
+            Touch();
         }
 
         /// <summary>静止后自动淡出，鼠标进入或值变化时重新出现。</summary>
@@ -70,6 +86,7 @@ namespace WpfUi.Common.Controls
 
         private readonly DispatcherTimer _fadeTimer;
         private bool _faded;
+        private bool _dragging;
 
         public override void OnApplyTemplate()
         {
@@ -93,8 +110,9 @@ namespace WpfUi.Common.Controls
         {
             base.OnMouseLeave(e);
 
-            // 拖着滑块时指针可能滑出轨道，此时不能开始淡出
-            if (!IsMouseCaptured)
+            // 拖着滑块时指针可能滑出轨道，此时不能开始淡出。
+            // 捕获在模板里的滑块上（不是本控件），所以判 _dragging 而不是 IsMouseCaptured。
+            if (!IsMouseCaptured && !_dragging)
             {
                 RestartTimer();
             }
@@ -139,7 +157,7 @@ namespace WpfUi.Common.Controls
 
         private void FadeOut()
         {
-            if (_faded || IsMouseOver)
+            if (_faded || _dragging || IsMouseOver)
             {
                 return;
             }

@@ -11,6 +11,10 @@
       「最短 24」只放数轴方向（纵向 MinHeight、横向 MinWidth），跨轴方向一律不设 Min：
       两份模板共用一个滑块样式，把 MinWidth 与 MinHeight 同时写进样式里，Min 会压过模板上的
       Width=6 / Height=6，纵向条被撑到 24 宽、溢出 14 的轨道压在内容上（不裁剪时尤其明显）。
+      数轴方向用了自定义轨道 FluentScrollBarTrack 而不是原生 Track：Min 是在控件夹最终尺寸时才
+      生效的，原生 Track 却按「轨道长 - 夹之前的逻辑长度」算滑块偏移，内容一长，被 24 夹长的滑块
+      就从轨道末端顶出去、压在翻页箭头甚至滚动条自身边界上。自定义轨道在排完后按实际长度把滑块
+      沿数轴夹回轨道内，视觉上的最短 24 保留，位置语义与蓝本（先夹长度、再算 travel）一致。
       轨道底色用两个翻页 RepeatButton 铺出来，这样点击空白处翻页与配色是同一份实现。
       两份模板的 TargetType 刻意写基类 ScrollBar（不是 FluentScrollBar）：同一份模板既能喂给
       FluentScrollBar，也能喂给下面那条原生 ScrollBar 的隐式样式，不必复制一遍。
@@ -85,9 +89,9 @@
                           Content="&#xE70E;"
                           Command="{x:Static ScrollBar.LineUpCommand}"
                           Style="{StaticResource FluentScrollBarCaretStyle}" />
-            <Track x:Name="PART_Track"
-                   Grid.Row="1"
-                   IsDirectionReversed="True">
+            <ui:FluentScrollBarTrack x:Name="PART_Track"
+                                     Grid.Row="1"
+                                     IsDirectionReversed="True">
                 <Track.DecreaseRepeatButton>
                     <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource FluentScrollBarChannelStyle}" />
                 </Track.DecreaseRepeatButton>
@@ -97,7 +101,7 @@
                 <Track.Thumb>
                     <Thumb x:Name="Thumb" MinHeight="24" Width="6" Style="{StaticResource FluentScrollBarThumbStyle}" />
                 </Track.Thumb>
-            </Track>
+            </ui:FluentScrollBarTrack>
             <RepeatButton x:Name="LineDown"
                           Grid.Row="2"
                           Width="14"
@@ -131,7 +135,7 @@
                           Content="&#xE76B;"
                           Command="{x:Static ScrollBar.LineLeftCommand}"
                           Style="{StaticResource FluentScrollBarCaretStyle}" />
-            <Track x:Name="PART_Track" Grid.Column="1">
+            <ui:FluentScrollBarTrack x:Name="PART_Track" Grid.Column="1">
                 <Track.DecreaseRepeatButton>
                     <RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Style="{StaticResource FluentScrollBarChannelStyle}" />
                 </Track.DecreaseRepeatButton>
@@ -141,7 +145,7 @@
                 <Track.Thumb>
                     <Thumb x:Name="Thumb" MinWidth="24" Height="6" Style="{StaticResource FluentScrollBarThumbStyle}" />
                 </Track.Thumb>
-            </Track>
+            </ui:FluentScrollBarTrack>
             <RepeatButton x:Name="LineRight"
                           Grid.Column="2"
                           Width="12"

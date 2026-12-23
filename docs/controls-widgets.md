@@ -446,9 +446,10 @@ bar.Timeout = 1200;
 
 ### 备注
 
-- 淡出用 `DoubleAnimation` 作用于 `OpacityProperty`（150 毫秒，`FillBehavior.HoldEnd`）；`FadeOut` 在鼠标仍停在轨道上时直接跳过。
-- 拖动滑块时指针可能滑出轨道，此时 `OnMouseLeave` 检查 `IsMouseCaptured`，不启动淡出计时。
-- 样式模板部件：`PART_Track`、`Thumb`（最短 24 只写数轴方向：纵向 `MinHeight`、横向 `MinWidth`，跨轴不设，否则 `Min` 会压过模板里的 `Width=6` / `Height=6` 把细条撑成 24 并溢出轨道）、`LineUp` / `LineDown`（横向为 `LineLeft` / `LineRight`），箭头字形分别为 `&#xE70E;` / `&#xE70D;` 与 `&#xE76B;` / `&#xE76C;`，禁用时箭头隐藏。
+- 淡出用 `DoubleAnimation` 作用于 `OpacityProperty`（150 毫秒，`FillBehavior.HoldEnd`）；`FadeOut` 在鼠标仍停在轨道上、或滑块正在拖动时直接跳过。
+- 拖动滑块时指针可能滑出轨道，此时不启动淡出计时。鼠标捕获归模板里的 `Thumb`（原生 `Track` 把捕获放在滑块上），滚动条自身的 `IsMouseCaptured` 在拖动期间仍是假，所以守卫看的是内部拖动标记（`Thumb.DragStarted` 置位、`Thumb.DragCompleted` 复位并重开计时）；`OnMouseLeave` 里保留的 `IsMouseCaptured` 判定只兜住条自身被捕获的情形。
+- 样式模板部件：`PART_Track`（类型是本库的 `FluentScrollBarTrack`，见下条）、`Thumb`（最短 24 只写数轴方向：纵向 `MinHeight`、横向 `MinWidth`，跨轴不设，否则 `Min` 会压过模板里的 `Width=6` / `Height=6` 把细条撑成 24 并溢出轨道）、`LineUp` / `LineDown`（横向为 `LineLeft` / `LineRight`），箭头字形分别为 `&#xE70E;` / `&#xE70D;` 与 `&#xE76B;` / `&#xE76C;`，禁用时箭头隐藏。
+- `FluentScrollBarTrack` 派生自 `Track`，只多一步：基线排完之后，按滑块的**实际**长度把它的起点沿数轴夹回 `[0, 轨道长 − 滑块长]`。原生 `Track` 用「轨道长 − 逻辑滑块长」算起点，而 `MinHeight` / `MinWidth` 要到夹最终尺寸时才生效，于是起点按未夹过的短长度算、画出来却是被最短夹长的实际长度——内容一长，滑块末端就顶出轨道、压在翻页箭头按钮上，120 高的条能量出 16 DIP 的越界（其中 4 DIP 画出滚动条自身边界）。自定义轨道让末端贴齐轨道末端、视觉上的最短 24 照旧保留，位置语义与蓝本一致（蓝本是先 `Math.Max` 夹长度、再算 `travel`）。宿主自铺模板时可直接用该类型；沿用原生 `Track` 则退回上述越界行为。
 - 构造函数调用 `ApplicationThemeManager.EnsureInstalled(this)`，取色全走令牌资源。
 - 本章的样式字典同时给**原生 `ScrollBar`** 注册了隐式样式（`Themes/Controls/FluentScroll.xaml` 里两份模板的 `TargetType` 写的是基类 `ScrollBar`，一套模板喂两边），所以多行 `FluentTextBox`、原生 `ListBox` / `DataGrid` 这类「控件模板内部」的滚动条也是同款细条（轨道 14、滑块 6、悬停 8），不会退回 Win32 经典箭头条。`FluentScrollBar` 按精确类型仍取自己那条样式，淡出行为不受影响。宿主想退回系统外观，在自己的 `Resources` 里覆盖一条 `TargetType="ScrollBar"` 的样式即可。
 
@@ -485,6 +486,7 @@ Fluent 滚动查看器：派生自原生 `ScrollViewer`，默认把细滚动条�
 ### 备注
 
 - 样式把 `HorizontalScrollBarVisibility` 与 `VerticalScrollBarVisibility` 都设为 `Auto`、`Background` 设为 `Transparent`，模板内部使用两枚 `ui:FluentScrollBar`（`PART_VerticalScrollBar` / `PART_HorizontalScrollBar`，均 `Dynamic="True"`，单向绑定 `VerticalOffset` / `HorizontalOffset` 与 `ScrollableHeight` / `ScrollableWidth`）。
+- 浮层模式（`IsOverlayScrollBars="True"`，默认）下细条画在内容之上，而淡出只把 `Opacity` 降到 0——WPF 里透明的元素照旧参与命中测试，所以条所占那 14 DIP 内的点击仍归滚动条（翻页、拖滑块），底下的内容收不到。内容紧贴右边缘就要点（自定义的窄容器、行内小按钮）时，设 `IsOverlayScrollBars="False"` 让条退回自己那一列即可。
 - 构造函数调用 `ApplicationThemeManager.EnsureInstalled(this)`。
 - 纵向滚动位置另有蓝本同名入口 `ScrollOffset`（`VerticalOffset` / `ScrollToVerticalOffset` 的别名）；原生名与 `ScrollChanged` 仍是主用法，横向没有对应别名。
 

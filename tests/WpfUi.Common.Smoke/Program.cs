@@ -5678,6 +5678,103 @@ namespace WpfUi.Common.Smoke
                 AreEqual(6.0, sideThumb.DesiredSize.Height, "按轨道高度量后滑块仍是 6 DIP");
             });
 
+            Check("滑块沿数轴不越出轨道：轨道按滑块实际长度把起点夹回来", delegate
+            {
+                // 上一例断的是跨轴，这里断数轴：原生 Track 用「没被最短夹过」的逻辑长度算偏移，
+                // MinHeight 在夹最终尺寸时才生效，于是末端顶出轨道、压在翻页箭头甚至条自身边界上。
+                // 所以只能量实测几何（TranslatePoint + RenderSize），读 Min / DesiredSize 都看不见。
+                // 承载要用真窗口：Host 只手动量排不 Show，模板部件拿不到 RenderSize。
+                var up = new FluentScrollBar
+                {
+                    Orientation = Orientation.Vertical,
+                    Minimum = 0,
+                    Maximum = 1000,
+                    ViewportSize = 10,
+                    Value = 1000,
+                    Height = 120
+                };
+                HostShown(up);
+                Track upTrack = FindByType(up, typeof(Track), delegate { return true; }) as Track;
+                Thumb upThumb = FindByType(up, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(upTrack is FluentScrollBarTrack, "竖向轨道换成自定义轨道");
+                True(upThumb.RenderSize.Height > 0 && upTrack.RenderSize.Height > 0,
+                    "承载窗量到了实际尺寸：滑块 " + upThumb.RenderSize.Height + " / 轨道 " + upTrack.RenderSize.Height);
+                double upEnd = upThumb.TranslatePoint(new Point(0, 0), upTrack).Y + upThumb.RenderSize.Height;
+                True(upEnd <= upTrack.RenderSize.Height + 0.01,
+                    "纵向滑块末端不越过轨道：" + upEnd + " vs 轨道 " + upTrack.RenderSize.Height);
+                True(Math.Abs(upThumb.RenderSize.Height - 24.0) < 0.01, "最短 24 仍然保留");
+                True(Math.Abs(upThumb.RenderSize.Width - 6.0) < 0.01, "重排不动跨轴尺寸，仍 6 DIP");
+
+                var side = new FluentScrollBar
+                {
+                    Orientation = Orientation.Horizontal,
+                    Minimum = 0,
+                    Maximum = 1000,
+                    ViewportSize = 10,
+                    Value = 1000,
+                    Width = 120
+                };
+                HostShown(side);
+                Track sideTrack = FindByType(side, typeof(Track), delegate { return true; }) as Track;
+                Thumb sideThumb = FindByType(side, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(sideTrack is FluentScrollBarTrack, "横向轨道换成自定义轨道");
+                double sideEnd = sideThumb.TranslatePoint(new Point(0, 0), sideTrack).X + sideThumb.RenderSize.Width;
+                True(sideEnd <= sideTrack.RenderSize.Width + 0.01,
+                    "横向滑块末端不越过轨道：" + sideEnd + " vs 轨道 " + sideTrack.RenderSize.Width);
+                True(Math.Abs(sideThumb.RenderSize.Width - 24.0) < 0.01, "最短 24 仍然保留");
+
+                var native = new ScrollBar
+                {
+                    Orientation = Orientation.Vertical,
+                    Minimum = 0,
+                    Maximum = 20000,
+                    ViewportSize = 10,
+                    Value = 20000,
+                    Height = 120
+                };
+                HostShown(native);
+                Track nativeTrack = FindByType(native, typeof(Track), delegate { return true; }) as Track;
+                Thumb nativeThumb = FindByType(native, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(nativeTrack is FluentScrollBarTrack, "原生条共用同一份轨道实现");
+                double nativeEnd = nativeThumb.TranslatePoint(new Point(0, 0), nativeTrack).Y + nativeThumb.RenderSize.Height;
+                True(nativeEnd <= nativeTrack.RenderSize.Height + 0.01, "原生条同样不越界：" + nativeEnd);
+            });
+
+            Check("Dynamic 条拖动期间不淡出：守卫看的是滑块拖动，不是条自身捕获", delegate
+            {
+                var bar = Host(new FluentScrollBar
+                {
+                    Orientation = Orientation.Vertical,
+                    Minimum = 0,
+                    Maximum = 1000,
+                    ViewportSize = 10,
+                    Value = 500,
+                    Height = 200,
+                    Dynamic = true,
+                    Timeout = 200
+                });
+                bar.UpdateLayout();
+                Thumb thumb = FindByType(bar, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(thumb != null, "找得到滑块");
+                True(!bar.IsMouseCaptured, "拖动时捕获归滑块，条自身没有捕获（旧守卫正是判错在这里）");
+
+                var started = new DragStartedEventArgs(0.0, 800.0);
+                started.RoutedEvent = Thumb.DragStartedEvent;
+                started.Source = thumb;
+                thumb.RaiseEvent(started);
+                AreEqual(true, PrivateField(bar, "_dragging"), "DragStarted 置起拖动标记");
+                typeof(FluentScrollBar).GetMethod("FadeOut", PrivateInstance).Invoke(bar, null);
+                AreEqual(false, PrivateField(bar, "_faded"), "拖动期间不启动淡出");
+
+                var completed = new DragCompletedEventArgs(0.0, 0.0, false);
+                completed.RoutedEvent = Thumb.DragCompletedEvent;
+                completed.Source = thumb;
+                thumb.RaiseEvent(completed);
+                AreEqual(false, PrivateField(bar, "_dragging"), "DragCompleted 放下拖动标记");
+                typeof(FluentScrollBar).GetMethod("FadeOut", PrivateInstance).Invoke(bar, null);
+                AreEqual(true, PrivateField(bar, "_faded"), "拖动结束后恢复淡出");
+            });
+
             Check("界面文案：取词表按宿主 UI 文化给中英两套词", delegate
             {
                 System.Globalization.CultureInfo original = System.Threading.Thread.CurrentThread.CurrentUICulture;
