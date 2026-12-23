@@ -286,6 +286,20 @@ Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
+### 1.3.1
+
+- 滚动条滑块的最短长度此前两个方向都设：`FluentScrollBarThumbStyle` 同时写了 `MinWidth=24` 与 `MinHeight=24`
+  （本意是「沿滚动轴最短 24」），而两份模板只在跨轴钉了 `Width=6` / `Height=6`——WPF 里 Min 压过显式尺寸，
+  于是纵向滑块实测 24 宽，比 14 DIP 的轨道还厚，宿主不裁剪时就压在旁边的单元格和表头上；横向同理被撑到 24 高。
+- 修法是把「最短 24」放回数轴：样式里两条 Min 全删，纵向模板写 `MinHeight=24`、横向模板写 `MinWidth=24`，
+  跨轴不设限。条回到 6 DIP，悬停 8 与轨道 14 都不变。
+- 本章字典还给原生 `ScrollBar` 注册了隐式样式，所以多行 `FluentTextBox`、原生 `ListBox` / `DataGrid`
+  这些「控件模板内部」的滚动条同样中招，也由这一处改动一并修好。
+- 中英手册 `controls-widgets.md` 的模板部件条目同步改写（原来写的是「`MinWidth` / `MinHeight` 均 24」，
+  照抄了缺陷）。冒烟 215 → 216 项：新用例读的是 `MinWidth` / `MinHeight` 有效值与按轨道约束量出的
+  `DesiredSize`，而不是模板上的 `Width`——正是这一点让旧缺陷一路绿灯；负对照下它会报「期望 0，实到 24」。
+  七个目标框架全绿，`-warnaserror` 零警告。
+
 ### 1.3.0
 
 - 新增两个日志控件，均为纯自绘：`FluentLogView`（结构化日志）与 `FluentConsole`（流式终端）。

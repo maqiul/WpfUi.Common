@@ -292,6 +292,13 @@ verified separately after a release goes live.
 
 ## Version notes
 
+### 1.3.1
+
+- The scrollbar thumb minimum was set on both axes: `FluentScrollBarThumbStyle` carried `MinWidth=24` and `MinHeight=24` because the intent was a 24 DIP minimum along the scrolling axis, while each template only pins the cross axis with `Width=6` or `Height=6`, and in WPF a minimum outranks an explicit size. A vertical thumb therefore measured 24 wide, thicker than the 14 DIP track it sits in, and in a host that does not clip it painted over the neighbouring cells and column header; the horizontal thumb was fattened to 24 high the same way.
+- The minimum now sits on the axis instead of the shared style: both setters are gone from the style, the vertical template carries `MinHeight=24` and the horizontal one `MinWidth=24`, the cross axis is free, and the bar is back to 6 DIP with the hover thickness of 8 and the 14 DIP track unchanged.
+- The same dictionary also registers an implicit style for the native `ScrollBar`, so every scrollbar living inside another control template, the multi-line `FluentTextBox` and native `ListBox` / `DataGrid` among them, showed the defect and is corrected by this one change.
+- The template-parts bullet in `controls-widgets.md` was rewritten in both languages (it used to read "both `MinWidth` / `MinHeight` 24", transcribing the defect). Smoke grew from 215 to 216 checks: the new check reads the effective `MinWidth` / `MinHeight` plus the thumb `DesiredSize` measured against the track constraint rather than the template `Width`, which is exactly what let the old defect pass unnoticed, and it was verified to fail against the previous style — green on each of the seven target frameworks with `-warnaserror` reporting zero warnings.
+
 ### 1.3.0
 
 - Two new logging controls, both entirely self-drawn: `FluentLogView` for structured logs and `FluentConsole` for a streaming terminal. Neither derives from `ItemsControl` or reuses `FluentListBox`; both derive straight from `Control` and paint their rows through an internal `LogRowSurface` limited to the viewport, doing their own coordinate hit-testing and selection, so ten thousand entries still only draw the few dozen rows on screen.
