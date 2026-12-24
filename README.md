@@ -275,7 +275,9 @@ dotnet build samples/WpfUi.Common.Demo46 -c Release
   （标题数、表格行数、代码围栏数，并扫英文正文残留中文），`python _test/lang-nav.py --check` 校验
   每篇的双向语言行就位。
 - **冒烟**（`windows-latest` × 七个目标框架并行）：`-warnaserror` 构建后逐 TFM 跑
-  `tests/WpfUi.Common.Smoke`，退出码非 0 即失败，日志作为构件留存。
+  `tests/WpfUi.Common.Smoke`，退出码非 0 即失败，日志作为构件留存。冒烟里含一组按像素取样的自绘检查：
+  把每个 `OnRender` 控件摆进没有底色的画布、渲染整块父级，再数控件框外的落墨——清单里 29 个取样点
+  必须全为 0；另配一个故意越界 30 DIP 的反向对照，证明取样器确实看得见越界。
 - **示例与打包**：Gallery 与 Demo 零警告构建，`dotnet pack` 后由 `python tools/check-package.py`
   核对包体——七个 `lib/` 目录各含 dll 与 XML 文档、中英手册 12 + 13 篇齐、版本号与
   `releaseNotes` 开头一致（1.0.0 那次包内漏了英文镜像，这条从此固化成门禁）。
@@ -285,6 +287,31 @@ CI 不构建总解决方案 `WpfUi.Common.slnx`：`samples/WpfUi.Common.Demo46` 
 Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
+
+### 1.3.3
+
+- 自绘审计轮：库里 22 个自绘控件的整段 `OnRender` 都补上了「裁进自身矩形」。蓝本走 GDI+ `Graphics`，
+  天生裁在客户区里；WPF 的 `Control` 默认 `ClipToBounds=false`，照搬同一套绘制算术后，跨边界的半行、
+  最后一行外的半块、贴边的把手不是消失，而是画到了兄弟控件身上。实测外溢最多的是骨架屏高光 4422 px、
+  翻页钟 2360 px、水印 2811 px、封面流 1291 px。
+- 新增内部工具 `FluentPainting.ClipToSelf`：按控件 `ActualWidth` / `ActualHeight` 压一层 `PushClip`，
+  返回一个 `using` 令牌（`DrawingContext.Pop` 只能配对调用，包成令牌免得中途 `return` 漏弹）。
+  它是 `internal`，公开 API 面没变，宿主无需改任何代码。
+- 裁剪只裁到控件框，绝不裁到子矩形：分页条的焦点环、区间滑块与时间条贴边的把手、颜色样本条这些
+  「有意越出子矩形」的绘制仍保持蓝本几何；本来就靠布局或自带裁剪收边的 `FluentPictureBox` /
+  `FluentRatingControl` / `FluentArc` / 布局面板系列不动，但一并纳入同一道像素门禁。
+- 修掉一处真实蓝本漂移：`FluentSparkline` 在 `HighlightLast`（默认开）时按「半线宽 + 半径增量」留内缩，
+  比蓝本的「整半径」少了半个线宽，末点圆环被切在框边上；现按蓝本同款 `线宽 × 圆点半径比` 取留白。
+  副作用是笔画粗到圆半径盖过控件高时，排版框被整块挤到框外、画面留白——这与蓝本同算术（`Graphics`
+  同样裁掉），不再外溢。
+- `FluentScrollBar` 补一处状态泄漏：拖到一半控件被拆树（关页签、收浮层）时，模板里 `Thumb` 的
+  `DragCompleted` 未必还能冒泡上来，`_dragging` 一直挂着就再也淡不出去。现在 `Unloaded` 里一并清掉；
+  正常丢捕获不受影响——`Thumb` 自己在 `LostMouseCapture` 的类处理器里会补发 `DragCompleted`。
+- 冒烟 218 → 222 项：新增「29 个自绘控件框外零落墨」的批量像素取样（无底色画布 + 渲染整块父级 +
+  框内落墨反空过）与一个故意越界 30 DIP 的反向对照。变异验证：把裁剪换成巨幅矩形后，门禁立刻点名
+  封面流 1291 / 迷你柱状 48 / 骨架屏 4422 / 水印 2811 / 分页条 916 / 对比滑块 494 / 表盘时钟 193 /
+  翻页钟 2360 / 颜色选择 6 px。七个目标框架全绿，`-warnaserror` 零警告。
+- 中英手册各补一节裁剪约定；`FluentFlipClock` 里「父级给小了自然裁掉」这条错误假设的注释一并更正。
 
 ### 1.3.2
 

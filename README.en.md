@@ -279,7 +279,10 @@ assemblies; `Microsoft.NETFramework.ReferenceAssemblies` is already referenced c
   manuals structurally 1:1 (heading counts, table rows, code fences, plus a scan for leftover Chinese in English
   prose), and `python _test/lang-nav.py --check` verifies the cross-language navigation line in every page.
 - **Smoke** (`windows-latest`, seven target frameworks in parallel): after a `-warnaserror` build, each TFM runs
-  `tests/WpfUi.Common.Smoke`; a non-zero exit code fails the job and the log is kept as an artifact.
+  `tests/WpfUi.Common.Smoke`; a non-zero exit code fails the job and the log is kept as an artifact. Among the checks
+  is a pixel-sampled sweep of the custom-drawn controls: every `OnRender` control is placed in a background-less canvas,
+  the whole parent is rendered, and ink outside the control box is counted — the 29 sampled controls must all report 0.
+  A deliberately 30 DIP-overshooting probe rides along as the negative control, proving the sampler actually sees the bleed.
 - **Samples and packaging**: Gallery and Demo build warning-free, then `dotnet pack` output is verified by
   `python tools/check-package.py` — seven `lib/` folders each carrying the dll and its XML documentation, 12 Chinese
   plus 13 English manual files, and the version matching the leading `releaseNotes` entry (the 1.0.0 package shipped
@@ -291,6 +294,16 @@ is a transient state of the release flow rather than a code problem. Restoring D
 verified separately after a release goes live.
 
 ## Version notes
+
+### 1.3.3
+
+- A self-drawing audit round: the whole `OnRender` body of 22 custom-drawn controls is now clipped to the control's own rectangle. The blueprint paints through GDI+ `Graphics`, which is clipped to the client area by construction, whereas a WPF `Control` keeps `ClipToBounds=false`, so porting the paint arithmetic verbatim meant a half row below the baseline, a tile past the last row or a handle pinned to the edge did not disappear but landed on the sibling control. Measured bleed peaked at 4422 px for the skeleton shimmer, 2360 for the flip clock, 2811 for the watermark and 1291 for the cover flow.
+- New internal helper `FluentPainting.ClipToSelf`: it pushes a clip built from `ActualWidth` / `ActualHeight` and hands back a `using` token, because `DrawingContext.Pop` only exists as a paired call and a token cannot be forgotten on an early `return`. It is `internal`, so the public API surface is unchanged and no host code needs adjusting.
+- The clip is to the control box only, never to a sub-rectangle, so the pagination focus ring, the edge-straddling thumbs of `FluentRangeSlider` and `FluentTimeBar` and the colour sample strip keep their blueprint geometry, while controls that already bounded their own paint (`FluentPictureBox`, `FluentRatingControl`, `FluentArc`, the layout panels) were left alone and are now covered by the same pixel gate.
+- One real blueprint drift fixed: with `HighlightLast` on by default, `FluentSparkline` reserved half a line width plus the radius increment instead of the whole dot radius, so the highlighted end point was bitten off at the box edge. It now uses the blueprint inset of line width times the dot radius ratio. As a side effect, a stroke thick enough that the marker radius exceeds the control height pushes the layout box entirely outside and paints nothing, which is exactly what the blueprint does with the same arithmetic, and it no longer spills.
+- `FluentScrollBar` no longer leaks its dragging state: when the control leaves the visual tree mid-drag, closing a tab or collapsing an overlay, the template `Thumb` may never raise `DragCompleted`, and the bar stayed revealed forever. `Unloaded` now clears the flag as well; ordinary capture loss is unaffected because `Thumb` re-raises `DragCompleted` from its own `LostMouseCapture` class handler.
+- Smoke grew from 218 to 222 checks: a table of 29 sampled self-drawn controls placed in a canvas with no background, the whole parent rendered, and zero ink required outside each box, guarded by an inside-ink count so nothing passes vacuously, plus a probe that deliberately overshoots by 30 DIP as the negative control. Mutation check: replacing the clip with an enormous rectangle makes the gate name nine offenders with their pixel counts, 1291 for the cover flow, 48 for the column sparkline, 4422 for the skeleton, 2811 for the watermark, 916 for the pagination bar, 494 for the compare slider, 193 for the clock face, 2360 for the flip clock and 6 for the colour picker. Green on each of the seven target frameworks with `-warnaserror` reporting zero warnings.
+- Both manual languages gained a section on the clipping convention, and the incorrect assumption recorded in `FluentFlipClock` that a parent given less space would clip the overflow itself has been corrected in the source comment.
 
 ### 1.3.2
 
