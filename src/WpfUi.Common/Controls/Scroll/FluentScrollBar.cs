@@ -33,7 +33,13 @@ namespace WpfUi.Common.Controls
 
             // 离树即停表：DispatcherTimer 的 Tick 手柄会把控件钉住，空转的表挡回收也费电
             Loaded += delegate { Touch(); };
-            Unloaded += delegate { _fadeTimer.Stop(); };
+            Unloaded += delegate
+            {
+                _fadeTimer.Stop();
+                // 拖到一半被拆树（关页签、收浮层）时滑块的 DragCompleted 未必还能冒泡上来，
+                // 不清这个标记就再也淡不出去，控件会一直赖在不透明的揭示态
+                _dragging = false;
+            };
 
             // 拖动守卫挂在控件上：滑块在模板里，起止事件会冒泡上来，模板换不换都不影响登记
             AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler(OnThumbDragStarted));

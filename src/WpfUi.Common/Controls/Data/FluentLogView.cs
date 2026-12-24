@@ -1246,12 +1246,16 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
 
-            if (_scroll != null || ActualWidth <= 0 || ActualHeight <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
+                if (_scroll != null || ActualWidth <= 0 || ActualHeight <= 0)
+                {
+                    return;
+                }
 
-            PaintBand(drawingContext, 0, ActualHeight, ActualWidth, RowHeight);
+                PaintBand(drawingContext, 0, ActualHeight, ActualWidth, RowHeight);
+            }
         }
 
         /// <summary>行面报给滚动宿主的行数；空态也占一行，好把占位字画进行内。</summary>

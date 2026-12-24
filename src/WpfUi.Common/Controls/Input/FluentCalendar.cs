@@ -601,70 +601,74 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            FluentPalette palette = Palette;
-            double width = ActualWidth;
-            double height = ActualHeight;
-            if (width <= 0 || height <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
-
-            drawingContext.DrawRectangle(palette.AcrylicBackgroundFillDefaultBrush, null, new Rect(0, 0, width, height));
-
-            DrawHeader(drawingContext, palette);
-
-            if (IsDayView)
-            {
-                DrawWeekdays(drawingContext, palette);
-            }
-
-            DateTime today = DateTime.Today;
-            DateTime? selected = SelectedDate;
-            for (int i = 0; i < CellCount; i++)
-            {
-                if (!IsCellVisible(i))
+                FluentPalette palette = Palette;
+                double width = ActualWidth;
+                double height = ActualHeight;
+                if (width <= 0 || height <= 0)
                 {
-                    continue;
+                    return;
                 }
 
-                Rect cell = CellRect(i);
-                Rect inner = new Rect(cell.X + 3, cell.Y + 2, Math.Max(0, cell.Width - 6), Math.Max(0, cell.Height - 4));
-                bool inMonth = IsCellInMonth(i);
-                bool isToday = IsCellToday(i, today);
-                bool isSelected = IsCellSelected(i, selected);
-                bool isHover = i == _hoverCell;
+                drawingContext.DrawRectangle(palette.AcrylicBackgroundFillDefaultBrush, null, new Rect(0, 0, width, height));
 
-                if (isSelected)
+                DrawHeader(drawingContext, palette);
+
+                if (IsDayView)
                 {
-                    FluentPainting.FillRoundedRect(drawingContext, palette.SystemAccentColorPrimaryBrush, inner, FluentMetrics.ControlCornerRadius);
-                }
-                else if (isToday)
-                {
-                    double diameter = Math.Min(inner.Width, inner.Height);
-                    drawingContext.DrawEllipse(palette.SystemAccentColorPrimaryBrush, null,
-                        new Point(inner.X + inner.Width / 2, inner.Y + inner.Height / 2), diameter / 2, diameter / 2);
-                }
-                else if (isHover)
-                {
-                    FluentPainting.FillRoundedRect(drawingContext, palette.SubtleFillSecondaryBrush, inner, FluentMetrics.ControlCornerRadius);
+                    DrawWeekdays(drawingContext, palette);
                 }
 
-                Brush textBrush;
-                if (isSelected || isToday)
+                DateTime today = DateTime.Today;
+                DateTime? selected = SelectedDate;
+                for (int i = 0; i < CellCount; i++)
                 {
-                    textBrush = palette.TextOnAccentPrimaryBrush;
-                }
-                else if (!inMonth)
-                {
-                    textBrush = palette.TextFillDisabledBrush;
-                }
-                else
-                {
-                    textBrush = palette.TextFillPrimaryBrush;
-                }
+                    if (!IsCellVisible(i))
+                    {
+                        continue;
+                    }
 
-                DrawText(drawingContext, CellLabel(i), textBrush, cell,
-                    FluentTypography.BodySize, isSelected ? FontWeights.SemiBold : FontWeights.Normal, TextAlignment.Center);
+                    Rect cell = CellRect(i);
+                    Rect inner = new Rect(cell.X + 3, cell.Y + 2, Math.Max(0, cell.Width - 6), Math.Max(0, cell.Height - 4));
+                    bool inMonth = IsCellInMonth(i);
+                    bool isToday = IsCellToday(i, today);
+                    bool isSelected = IsCellSelected(i, selected);
+                    bool isHover = i == _hoverCell;
+
+                    if (isSelected)
+                    {
+                        FluentPainting.FillRoundedRect(drawingContext, palette.SystemAccentColorPrimaryBrush, inner, FluentMetrics.ControlCornerRadius);
+                    }
+                    else if (isToday)
+                    {
+                        double diameter = Math.Min(inner.Width, inner.Height);
+                        drawingContext.DrawEllipse(palette.SystemAccentColorPrimaryBrush, null,
+                            new Point(inner.X + inner.Width / 2, inner.Y + inner.Height / 2), diameter / 2, diameter / 2);
+                    }
+                    else if (isHover)
+                    {
+                        FluentPainting.FillRoundedRect(drawingContext, palette.SubtleFillSecondaryBrush, inner, FluentMetrics.ControlCornerRadius);
+                    }
+
+                    Brush textBrush;
+                    if (isSelected || isToday)
+                    {
+                        textBrush = palette.TextOnAccentPrimaryBrush;
+                    }
+                    else if (!inMonth)
+                    {
+                        textBrush = palette.TextFillDisabledBrush;
+                    }
+                    else
+                    {
+                        textBrush = palette.TextFillPrimaryBrush;
+                    }
+
+                    DrawText(drawingContext, CellLabel(i), textBrush, cell,
+                        FluentTypography.BodySize, isSelected ? FontWeights.SemiBold : FontWeights.Normal, TextAlignment.Center);
+                }
             }
         }
 

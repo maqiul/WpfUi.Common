@@ -505,19 +505,23 @@ namespace WpfUi.Common.Controls
             base.OnRender(drawingContext);
 
             FluentPalette palette = ApplicationThemeManager.Palette;
-            if (Background != null)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                drawingContext.DrawRoundedRectangle(
-                    Background,
-                    null,
-                    new Rect(0, 0, ActualWidth, ActualHeight),
-                    FluentMetrics.ControlCornerRadius,
-                    FluentMetrics.ControlCornerRadius);
-            }
+                if (Background != null)
+                {
+                    drawingContext.DrawRoundedRectangle(
+                        Background,
+                        null,
+                        new Rect(0, 0, ActualWidth, ActualHeight),
+                        FluentMetrics.ControlCornerRadius,
+                        FluentMetrics.ControlCornerRadius);
+                }
 
-            DrawSpectrum(drawingContext, palette);
-            DrawValueBar(drawingContext, palette);
-            DrawSwatch(drawingContext, palette);
+                DrawSpectrum(drawingContext, palette);
+                DrawValueBar(drawingContext, palette);
+                DrawSwatch(drawingContext, palette);
+            }
         }
 
         private void DrawSpectrum(DrawingContext drawingContext, FluentPalette palette)

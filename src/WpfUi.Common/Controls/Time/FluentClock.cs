@@ -243,18 +243,22 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
 
-            double reserved = ShowDigital ? DigitalReserved : 0;
-            double diameter = Math.Max(MinimumDiameter, Math.Min(ActualWidth, Math.Max(MinimumDiameter, ActualHeight - reserved)));
-            Rect face = new Rect(
-                Math.Max(0, (ActualWidth - diameter) / 2),
-                Math.Max(0, (ActualHeight - reserved - diameter) / 2),
-                diameter,
-                diameter);
-
-            RenderFace(drawingContext, face);
-            if (ShowDigital)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                RenderDigital(drawingContext, face);
+                double reserved = ShowDigital ? DigitalReserved : 0;
+                double diameter = Math.Max(MinimumDiameter, Math.Min(ActualWidth, Math.Max(MinimumDiameter, ActualHeight - reserved)));
+                Rect face = new Rect(
+                    Math.Max(0, (ActualWidth - diameter) / 2),
+                    Math.Max(0, (ActualHeight - reserved - diameter) / 2),
+                    diameter,
+                    diameter);
+
+                RenderFace(drawingContext, face);
+                if (ShowDigital)
+                {
+                    RenderDigital(drawingContext, face);
+                }
             }
         }
 

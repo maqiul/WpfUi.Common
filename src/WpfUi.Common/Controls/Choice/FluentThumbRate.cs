@@ -210,10 +210,14 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
             FluentPalette palette = ApplicationThemeManager.Palette;
-            int display = _hovering && _hover != 0 ? _hover : 0;
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
+            {
+                int display = _hovering && _hover != 0 ? _hover : 0;
 
-            DrawThumb(drawingContext, palette, LikeRect, (int)SymbolRegular.ThumbLike24, Value == 1, display == 1);
-            DrawThumb(drawingContext, palette, DislikeRect, (int)SymbolRegular.ThumbDislike24, Value == -1, display == 2);
+                DrawThumb(drawingContext, palette, LikeRect, (int)SymbolRegular.ThumbLike24, Value == 1, display == 1);
+                DrawThumb(drawingContext, palette, DislikeRect, (int)SymbolRegular.ThumbDislike24, Value == -1, display == 2);
+            }
         }
 
         private void DrawThumb(DrawingContext drawingContext, FluentPalette palette, Rect bounds, int glyph, bool active, bool hovered)

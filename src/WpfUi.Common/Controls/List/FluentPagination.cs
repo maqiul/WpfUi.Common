@@ -194,27 +194,31 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            LayoutButtons();
-
-            RenderArrow(drawingContext, 0, true);
-            for (int i = 1; i < _buttonRects.Count - 1; i++)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                RenderSlot(drawingContext, i);
-            }
+                LayoutButtons();
 
-            RenderArrow(drawingContext, _buttonRects.Count - 1, false);
+                RenderArrow(drawingContext, 0, true);
+                for (int i = 1; i < _buttonRects.Count - 1; i++)
+                {
+                    RenderSlot(drawingContext, i);
+                }
 
-            if (ShowSummary)
-            {
-                RenderSummary(drawingContext);
-            }
+                RenderArrow(drawingContext, _buttonRects.Count - 1, false);
 
-            if (IsKeyboardFocused && _focusWithKeyboard && _buttonRects.Count > 1)
-            {
-                Rect first = _buttonRects[0];
-                Rect last = _buttonRects[_buttonRects.Count - 1];
-                var ring = new Rect(first.X - 2, first.Y - 2, last.Right - first.X + 4, ButtonHeight + 4);
-                FluentPainting.DrawFocusVisual(drawingContext, Palette, ring, FluentMetrics.ControlCornerRadius);
+                if (ShowSummary)
+                {
+                    RenderSummary(drawingContext);
+                }
+
+                if (IsKeyboardFocused && _focusWithKeyboard && _buttonRects.Count > 1)
+                {
+                    Rect first = _buttonRects[0];
+                    Rect last = _buttonRects[_buttonRects.Count - 1];
+                    var ring = new Rect(first.X - 2, first.Y - 2, last.Right - first.X + 4, ButtonHeight + 4);
+                    FluentPainting.DrawFocusVisual(drawingContext, Palette, ring, FluentMetrics.ControlCornerRadius);
+                }
             }
         }
 

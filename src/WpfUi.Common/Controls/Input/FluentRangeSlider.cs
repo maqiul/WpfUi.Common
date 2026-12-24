@@ -184,40 +184,44 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            double centerY = TrackCenterY;
-            double left = TrackLeft;
-            double right = TrackRight;
-            double lowerX = ValueToX(LowerValue);
-            double upperX = ValueToX(UpperValue);
-
-            if (TickFrequency > 0 && IsEnabled)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                RenderTicks(drawingContext, centerY);
-            }
+                double centerY = TrackCenterY;
+                double left = TrackLeft;
+                double right = TrackRight;
+                double lowerX = ValueToX(LowerValue);
+                double upperX = ValueToX(UpperValue);
 
-            var track = new Rect(left, centerY - TrackHeight / 2, Math.Max(0, right - left), TrackHeight);
-            FluentPainting.FillRoundedRect(drawingContext,
-                IsEnabled ? Palette.ControlStrongFillDefaultBrush : Palette.ControlStrongFillDisabledBrush,
-                track,
-                TrackHeight / 2);
+                if (TickFrequency > 0 && IsEnabled)
+                {
+                    RenderTicks(drawingContext, centerY);
+                }
 
-            if (upperX - lowerX > 0.5)
-            {
-                var span = new Rect(lowerX, centerY - TrackHeight / 2, upperX - lowerX, TrackHeight);
+                var track = new Rect(left, centerY - TrackHeight / 2, Math.Max(0, right - left), TrackHeight);
                 FluentPainting.FillRoundedRect(drawingContext,
-                    IsEnabled ? Palette.SystemAccentColorPrimaryBrush : Palette.AccentFillDisabledBrush,
-                    span,
+                    IsEnabled ? Palette.ControlStrongFillDefaultBrush : Palette.ControlStrongFillDisabledBrush,
+                    track,
                     TrackHeight / 2);
-            }
 
-            RenderThumb(drawingContext, lowerX, centerY, 1);
-            RenderThumb(drawingContext, upperX, centerY, 2);
+                if (upperX - lowerX > 0.5)
+                {
+                    var span = new Rect(lowerX, centerY - TrackHeight / 2, upperX - lowerX, TrackHeight);
+                    FluentPainting.FillRoundedRect(drawingContext,
+                        IsEnabled ? Palette.SystemAccentColorPrimaryBrush : Palette.AccentFillDisabledBrush,
+                        span,
+                        TrackHeight / 2);
+                }
 
-            if (IsKeyboardFocused && _focusWithKeyboard)
-            {
-                double focusX = ActiveThumb == 2 ? upperX : lowerX;
-                Rect ring = Inflate(new Rect(focusX - ThumbSize / 2, centerY - ThumbSize / 2, ThumbSize, ThumbSize), 2, 2);
-                FluentPainting.DrawFocusVisual(drawingContext, Palette, ring, ThumbSize / 2);
+                RenderThumb(drawingContext, lowerX, centerY, 1);
+                RenderThumb(drawingContext, upperX, centerY, 2);
+
+                if (IsKeyboardFocused && _focusWithKeyboard)
+                {
+                    double focusX = ActiveThumb == 2 ? upperX : lowerX;
+                    Rect ring = Inflate(new Rect(focusX - ThumbSize / 2, centerY - ThumbSize / 2, ThumbSize, ThumbSize), 2, 2);
+                    FluentPainting.DrawFocusVisual(drawingContext, Palette, ring, ThumbSize / 2);
+                }
             }
         }
 

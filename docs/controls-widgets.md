@@ -17,6 +17,9 @@ xmlns:ui="http://schemas.wpfui-common/2026/xaml"
 <ui:ControlsDictionary />
 ```
 
+本章的自绘控件（在 `OnRender` 里直接下笔的那批）整段绘制都包在 `FluentPainting.ClipToSelf` 里，落墨收在控件自身矩形内。这不是多余的保险：蓝本的 GDI+ `Graphics` 天生裁在客户区，跨底边的半行、贴边的把手在 WinForms 里根本看不见；WPF 的 `FrameworkElement` 默认 `ClipToBounds=false`，照搬同一套算术就会画到兄弟控件身上。裁剪只裁到控件框，不裁子矩形——焦点环这类有意内缩或外探的绘制仍保持蓝本几何。
+
+
 ---
 
 # 一、图标体系

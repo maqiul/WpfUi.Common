@@ -345,55 +345,60 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            double width = ActualWidth;
-            double height = ActualHeight;
-            if (width <= 0 || height <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
+                double width = ActualWidth;
+                double height = ActualHeight;
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
 
-            double[] values = ReadValues();
-            if (values.Length == 0)
-            {
-                return;
-            }
+                double[] values = ReadValues();
+                if (values.Length == 0)
+                {
+                    return;
+                }
 
-            double min;
-            double max;
-            ResolveBounds(values, out min, out max);
+                double min;
+                double max;
+                ResolveBounds(values, out min, out max);
 
-            FluentPalette palette = ApplicationThemeManager.Palette;
-            Brush stroke = StrokeBrush ?? TrendBrush(palette, values);
-            double thickness = Math.Max(MinStrokeThickness, StrokeThickness);
-            double inset = thickness / 2 + (HighlightLast ? thickness * (DotRadiusRatio - 1) : 0);
-            Rect plot = new Rect(inset, inset, Math.Max(1, width - inset * 2), Math.Max(1, height - inset * 2));
+                FluentPalette palette = ApplicationThemeManager.Palette;
+                Brush stroke = StrokeBrush ?? TrendBrush(palette, values);
+                double thickness = Math.Max(MinStrokeThickness, StrokeThickness);
+                // 末点圆点是以数据点为心的整圆，留白要盖住它的整半径；只留「半个线宽 + 半径增量」会把圆环切在框边上（蓝本同款）
+                double inset = HighlightLast ? thickness * DotRadiusRatio : thickness / 2;
+                Rect plot = new Rect(inset, inset, Math.Max(1, width - inset * 2), Math.Max(1, height - inset * 2));
 
-            if (Kind == FluentSparklineKind.Column)
-            {
-                DrawColumns(drawingContext, stroke, values, min, max, plot);
-                return;
-            }
+                if (Kind == FluentSparklineKind.Column)
+                {
+                    DrawColumns(drawingContext, stroke, values, min, max, plot);
+                    return;
+                }
 
-            Point[] points = MapPoints(values, min, max, plot);
-            if (Kind == FluentSparklineKind.Area)
-            {
-                drawingContext.DrawGeometry(FillBrush ?? AreaFill(stroke, palette), null, BuildArea(points, plot));
-            }
+                Point[] points = MapPoints(values, min, max, plot);
+                if (Kind == FluentSparklineKind.Area)
+                {
+                    drawingContext.DrawGeometry(FillBrush ?? AreaFill(stroke, palette), null, BuildArea(points, plot));
+                }
 
-            Pen pen = new Pen(stroke, thickness)
-            {
-                StartLineCap = PenLineCap.Round,
-                EndLineCap = PenLineCap.Round,
-                LineJoin = PenLineJoin.Round
-            };
-            pen.Freeze();
-            drawingContext.DrawGeometry(null, pen, BuildLine(points));
+                Pen pen = new Pen(stroke, thickness)
+                {
+                    StartLineCap = PenLineCap.Round,
+                    EndLineCap = PenLineCap.Round,
+                    LineJoin = PenLineJoin.Round
+                };
+                pen.Freeze();
+                drawingContext.DrawGeometry(null, pen, BuildLine(points));
 
-            if (HighlightLast)
-            {
-                Point last = points[points.Length - 1];
-                double radius = thickness * DotRadiusRatio;
-                drawingContext.DrawEllipse(stroke, null, last, radius, radius);
+                if (HighlightLast)
+                {
+                    Point last = points[points.Length - 1];
+                    double radius = thickness * DotRadiusRatio;
+                    drawingContext.DrawEllipse(stroke, null, last, radius, radius);
+                }
             }
         }
 

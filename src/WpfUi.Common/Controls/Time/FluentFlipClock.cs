@@ -272,7 +272,8 @@ namespace WpfUi.Common.Controls
         }
 
         /// <summary>
-        /// 有限约束下按约束报尺寸（内容居中绘制，父级给小了自然裁掉，绝不报无限尺寸），
+        /// 有限约束下按约束报尺寸（卡片居中绘制，父级给小了指望不上——WPF 的控件默认不裁，
+        /// 越界卡片靠 <see cref="OnRender"/> 里的自裁剪收边，绝不报无限尺寸），
         /// 无限约束下退回蓝本的默认 320x92 与内容自然宽取大者。
         /// </summary>
         protected override Size MeasureOverride(Size availableSize)
@@ -292,35 +293,39 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
 
-            int[] digits = CurrentDigits();
-            Size card = DigitSize;
-            double width = card.Width;
-            double height = card.Height;
-            double gap = 4;
-            double separator = 14;
-            double total = digits.Length * width + separator * (digits.Length / 2 - 1) + (digits.Length - 1) * gap;
-            if (!Is24Hour)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                total += 30;
-            }
-
-            double x = Math.Max(0, (ActualWidth - total) / 2);
-            double y = Math.Max(0, (ActualHeight - height) / 2);
-            for (int i = 0; i < digits.Length && i < MaximumDigits; i++)
-            {
-                if (i > 0 && i % 2 == 0)
+                int[] digits = CurrentDigits();
+                Size card = DigitSize;
+                double width = card.Width;
+                double height = card.Height;
+                double gap = 4;
+                double separator = 14;
+                double total = digits.Length * width + separator * (digits.Length / 2 - 1) + (digits.Length - 1) * gap;
+                if (!Is24Hour)
                 {
-                    RenderSeparator(drawingContext, x + gap / 2, y, separator - gap, height);
-                    x += separator;
+                    total += 30;
                 }
 
-                RenderCard(drawingContext, new Rect(x, y, width, height), _shown[i], _target[i], _progress[i]);
-                x += width + gap;
-            }
+                double x = Math.Max(0, (ActualWidth - total) / 2);
+                double y = Math.Max(0, (ActualHeight - height) / 2);
+                for (int i = 0; i < digits.Length && i < MaximumDigits; i++)
+                {
+                    if (i > 0 && i % 2 == 0)
+                    {
+                        RenderSeparator(drawingContext, x + gap / 2, y, separator - gap, height);
+                        x += separator;
+                    }
 
-            if (!Is24Hour)
-            {
-                RenderMeridiem(drawingContext, x, y, height);
+                    RenderCard(drawingContext, new Rect(x, y, width, height), _shown[i], _target[i], _progress[i]);
+                    x += width + gap;
+                }
+
+                if (!Is24Hour)
+                {
+                    RenderMeridiem(drawingContext, x, y, height);
+                }
             }
         }
 

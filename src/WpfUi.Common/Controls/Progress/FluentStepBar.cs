@@ -178,18 +178,22 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            if (_steps.Count == 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
+                if (_steps.Count == 0)
+                {
+                    return;
+                }
 
-            if (Orientation == FluentStepBarOrientation.Horizontal)
-            {
-                RenderHorizontal(drawingContext);
-            }
-            else
-            {
-                RenderVertical(drawingContext);
+                if (Orientation == FluentStepBarOrientation.Horizontal)
+                {
+                    RenderHorizontal(drawingContext);
+                }
+                else
+                {
+                    RenderVertical(drawingContext);
+                }
             }
         }
 

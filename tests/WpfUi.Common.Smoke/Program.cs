@@ -5775,6 +5775,129 @@ namespace WpfUi.Common.Smoke
                 AreEqual(true, PrivateField(bar, "_faded"), "拖动结束后恢复淡出");
             });
 
+            Check("Dynamic 条拖到一半被拆树不卡在揭示态：Unloaded 顺带清拖动标记", delegate
+            {
+                // 关页签、收浮层都会把条整块拆出树，此时滑块的 DragCompleted 未必还能冒泡到条上。
+                // 标记留着就再也淡不出去——条会赖在不透明的揭示态，且没有任何用户动作能救回来。
+                var bar = new FluentScrollBar
+                {
+                    Orientation = Orientation.Vertical,
+                    Minimum = 0,
+                    Maximum = 1000,
+                    ViewportSize = 10,
+                    Value = 500,
+                    Height = 200,
+                    Dynamic = true,
+                    Timeout = 200
+                };
+                HostShown(bar);
+                Thumb thumb = FindByType(bar, typeof(Thumb), delegate { return true; }) as Thumb;
+                True(thumb != null, "找得到滑块");
+                var started = new DragStartedEventArgs(0.0, 800.0);
+                started.RoutedEvent = Thumb.DragStartedEvent;
+                started.Source = thumb;
+                thumb.RaiseEvent(started);
+                AreEqual(true, PrivateField(bar, "_dragging"), "拖动标记已置起");
+
+                Window root = _roots[_roots.Count - 1];
+                root.Content = null;
+                PumpDispatcher(120);
+                root.Close();
+                AreEqual(false, PrivateField(bar, "_dragging"), "拆树后拖动标记被清掉");
+
+                typeof(FluentScrollBar).GetMethod("RestartTimer", PrivateInstance).Invoke(bar, null);
+                PumpDispatcher(420);
+                AreEqual(true, PrivateField(bar, "_faded"), "淡出通道恢复，不再被卡住");
+            });
+
+            Check("自绘封面不把跨边界的块画到控件外：整段绘制裁进自身矩形", delegate
+            {
+                // WPF 控件默认 ClipToBounds=false，而蓝本的 GDI+ Graphics 天生裁在客户区里。
+                // 照搬绘制算术后，跨底边的半块会画到兄弟控件身上，只能量像素——读几何属性看不见。
+                var canvas = new Canvas { Width = 320, Height = 420 };
+                var cover = new FluentCoverView { Width = 240, Height = 120, Columns = 3, Gap = 8, ItemSize = new Size(60, 44) };
+                for (int i = 0; i < 24; i++)
+                {
+                    cover.Items.Add(null, "条目 " + i);
+                }
+
+                Canvas.SetLeft(cover, 40);
+                Canvas.SetTop(cover, 40);
+                canvas.Children.Add(cover);
+                canvas.Measure(new Size(320, 420));
+                canvas.Arrange(new Rect(0, 0, 320, 420));
+                canvas.UpdateLayout();
+                var offsetProperty = (DependencyProperty)typeof(FluentCoverView)
+                    .GetField("ScrollOffsetProperty", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                    .GetValue(null);
+                cover.SetValue(offsetProperty, 47.0);
+                canvas.UpdateLayout();
+
+                int stride;
+                byte[] pixels = RenderPixels(canvas, out stride);
+                int rows = pixels.Length / stride;
+                int bottom = (int)(40 + cover.ActualHeight);
+                True(cover.ActualHeight > 0, "封面拿到了实际高度：" + cover.ActualHeight);
+                int inside = 0;
+                for (int y = 40; y < bottom; y++)
+                {
+                    for (int x = 40; x < 280; x++)
+                    {
+                        if (pixels[y * stride + x * 4 + 3] > 8)
+                        {
+                            inside++;
+                        }
+                    }
+                }
+
+                True(inside > 200, "框内确有落墨，断言不是空过：" + inside);
+                int bleed = 0;
+                for (int y = bottom + 1; y < rows; y++)
+                {
+                    for (int x = 40; x < 280; x++)
+                    {
+                        if (pixels[y * stride + x * 4 + 3] > 8)
+                        {
+                            bleed++;
+                        }
+                    }
+                }
+
+                AreEqual(0, bleed, "底边以下零落墨（不裁剪时实测外溢 746 px）");
+            });
+
+            Check("自绘控件批量测框外落墨：越界绘制一律裁进自身矩形", delegate
+            {
+                // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false。
+                // 照搬绘制算术后，跨底边的半行、贴边的把手会画到兄弟控件身上；读几何属性看不见，只能按父级坐标数像素。
+                var offenders = new List<string>();
+                foreach (SelfDrawProbe probe in SelfDrawProbes())
+                {
+                    int inside;
+                    int bleed;
+                    MeasureBoxInk(probe.Build(), out inside, out bleed);
+                    if (inside < 30)
+                    {
+                        offenders.Add(probe.Name + " 框内无落墨（取样无效）");
+                    }
+                    else if (bleed > 0)
+                    {
+                        offenders.Add(probe.Name + " 框外落墨 " + bleed + " px");
+                    }
+                }
+
+                AreEqual("", offenders.Count == 0 ? "" : string.Join(" | ", offenders.ToArray()), "全部自绘控件框外零落墨");
+            });
+
+            Check("自绘控件批量测框外落墨：取样器看得见越界（反向对照）", delegate
+            {
+                int inside;
+                int bleed;
+                MeasureBoxInk(new BleedProbeControl { Width = 200, Height = 100 }, out inside, out bleed);
+                True(inside > 15000, "框内落墨可测：" + inside);
+                True(bleed > 5000, "故意越界 30 的控件被量出框外落墨：" + bleed);
+            });
+
             Check("界面文案：取词表按宿主 UI 文化给中英两套词", delegate
             {
                 System.Globalization.CultureInfo original = System.Threading.Thread.CurrentThread.CurrentUICulture;
@@ -6707,9 +6830,18 @@ namespace WpfUi.Common.Smoke
                 AreEqual(0.0, byPath.Minimum, "有限轴界原样保留");
                 byPath.Minimum = 120d;
                 byPath.Maximum = 20d;
+                byPath.StrokeThickness = 2d;
                 byPath.UpdateLayout();
                 pixels = RenderPixels(byPath, out stride);
                 True(InkCount(pixels, stride, 0, 179, 0, 35) > 0, "轴界写反也不会画不出来");
+
+                // 笔画粗到「末点圆半径盖过控件高」时，留给圆点的边距把排版框整个挤到控件外：蓝本同一段算术
+                // （Graphics 裁在客户区里）在这里也是整块空白，我们的自裁剪同样收成不画，而不是外溢到兄弟控件上。
+                byPath.StrokeThickness = FluentSparkline.MaxStrokeThickness;
+                byPath.UpdateLayout();
+                pixels = RenderPixels(byPath, out stride);
+                AreEqual(0, InkCount(pixels, stride, 0, 179, 0, 35), "粗到装不下的笔画整块让位，不外溢");
+                byPath.StrokeThickness = 2d;
 
                 var sized = new FluentSparkline();
                 sized.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -7874,6 +8006,170 @@ namespace WpfUi.Common.Smoke
         /// 要按自身坐标取样的控件记得在进宿主前设 <c>HorizontalAlignment=Left / VerticalAlignment=Top</c>。
         /// </para>
         /// </summary>
+        /// <summary>
+        /// 把控件按已知矩形摆进背景为空的 Canvas，整块父级渲染后数「框内落墨」与「框外落墨」。
+        /// 父级不能给 Background：不透明底色会让每个像素都算落墨，越界判据当场失真。
+        /// 边界按 ActualWidth/ActualHeight 算，不是请求尺寸——带最小尺寸的控件会被布局抬高。
+        /// </summary>
+        private static void MeasureBoxInk(FrameworkElement control, out int inside, out int bleed)
+        {
+            const double canvasWidth = 320;
+            const double canvasHeight = 420;
+            const double boxLeft = 40;
+            const double boxTop = 40;
+            var canvas = new Canvas { Width = canvasWidth, Height = canvasHeight };
+            Canvas.SetLeft(control, boxLeft);
+            Canvas.SetTop(control, boxTop);
+            canvas.Children.Add(control);
+            canvas.Measure(new Size(canvasWidth, canvasHeight));
+            canvas.Arrange(new Rect(0, 0, canvasWidth, canvasHeight));
+            canvas.UpdateLayout();
+
+            int stride;
+            byte[] pixels = RenderPixels(canvas, out stride);
+            int columns = stride / 4;
+            int rows = pixels.Length / stride;
+            int x0 = (int)boxLeft;
+            int y0 = (int)boxTop;
+            int x1 = (int)Math.Round(boxLeft + control.ActualWidth);
+            int y1 = (int)Math.Round(boxTop + control.ActualHeight);
+            inside = 0;
+            bleed = 0;
+            for (int y = 0; y < rows; y++)
+            {
+                for (int x = 0; x < columns; x++)
+                {
+                    // 门槛取 0 而不是 8：骨架屏这类用 #06 微透明占位色自绘的控件，alpha 只有 6，按 8 数会误判成没落墨
+                    if (pixels[y * stride + x * 4 + 3] <= 0)
+                    {
+                        continue;
+                    }
+
+                    if (x >= x0 && x < x1 && y >= y0 && y < y1)
+                    {
+                        inside++;
+                    }
+                    else
+                    {
+                        bleed++;
+                    }
+                }
+            }
+        }
+
+        /// <summary>批量取样用的名字加构造函数（net46 没有值元组，用一个小载体）。</summary>
+        private sealed class SelfDrawProbe
+        {
+            private readonly string _name;
+            private readonly Func<FrameworkElement> _build;
+
+            internal SelfDrawProbe(string name, Func<FrameworkElement> build)
+            {
+                _name = name;
+                _build = build;
+            }
+
+            public string Name
+            {
+                get { return _name; }
+            }
+
+            public FrameworkElement Build()
+            {
+                return _build();
+            }
+        }
+
+        /// <summary>反向对照控件：故意向右、向下各越界 30，用来证明取样器看得见框外落墨。</summary>
+        private sealed class BleedProbeControl : Control
+        {
+            protected override void OnRender(DrawingContext drawingContext)
+            {
+                base.OnRender(drawingContext);
+                drawingContext.DrawRectangle(Brushes.Red, null, new Rect(0, 0, ActualWidth, ActualHeight));
+                drawingContext.DrawRectangle(Brushes.Blue, null, new Rect(0, ActualHeight, ActualWidth, 30));
+                drawingContext.DrawRectangle(Brushes.Green, null, new Rect(ActualWidth, 0, 30, ActualHeight));
+            }
+        }
+
+        /// <summary>自绘取样清单，每项都把内容填到会自然越界的程度。</summary>
+        private static SelfDrawProbe[] SelfDrawProbes()
+        {
+            var group = new DrawingGroup();
+            using (DrawingContext dc = group.Open())
+            {
+                dc.DrawRectangle(Brushes.SteelBlue, null, new Rect(0, 0, 120, 90));
+            }
+
+            var image = new DrawingImage(group);
+            var sparkValues = new List<double>();
+            for (int i = 0; i < 40; i++)
+            {
+                sparkValues.Add(Math.Sin(i / 3.0) * 40 + 50);
+            }
+
+            var logEntries = new List<FluentLogEntry>();
+            for (int i = 0; i < 40; i++)
+            {
+                logEntries.Add(new FluentLogEntry(i % 4 == 0 ? FluentLogLevel.Error : FluentLogLevel.Info, "越界取样日志行 " + i, "Sample.Source"));
+            }
+
+            var consoleText = new System.Text.StringBuilder();
+            for (int i = 0; i < 40; i++)
+            {
+                consoleText.Append("output line ").Append(i.ToString()).Append('\n');
+            }
+
+            var coverFlow = new FluentCoverFlow { Width = 240, Height = 120 };
+            for (int i = 0; i < 8; i++)
+            {
+                coverFlow.Items.Add(null, "帧" + i.ToString());
+            }
+
+            var sparkLine = new FluentSparkline { Width = 120, Height = 40, ItemsSource = sparkValues, HighlightLast = true };
+            var sparkColumn = new FluentSparkline { Width = 120, Height = 40, ItemsSource = sparkValues, Kind = FluentSparklineKind.Column };
+            var stepBar = new FluentStepBar { Width = 240, Height = 110, ShowDescriptions = true, StepIndex = 3 };
+            stepBar.Steps.Add("下单");
+            stepBar.Steps.Add("付款");
+            stepBar.Steps.Add("发货");
+            stepBar.Steps.Add("在途");
+            stepBar.Steps.Add("签收");
+            stepBar.Steps.Add("评价");
+
+            return new SelfDrawProbe[]
+            {
+                new SelfDrawProbe("封面流", delegate { return coverFlow; }),
+                new SelfDrawProbe("控制台", delegate { return new FluentConsole { Width = 240, Height = 120, Text = consoleText.ToString(), ShowLineNumbers = true, ShowTimestamp = true }; }),
+                new SelfDrawProbe("日志视图", delegate { return new FluentLogView { Width = 240, Height = 140, Entries = logEntries }; }),
+                new SelfDrawProbe("迷你折线", delegate { return sparkLine; }),
+                new SelfDrawProbe("迷你柱状", delegate { return sparkColumn; }),
+                new SelfDrawProbe("对话气泡", delegate { return new FluentChatBubble { Width = 200, Text = "这段气泡文字故意写得很长，好让排版越过控件右边界，看裁剪有没有把它收住。", Header = "小赵" }; }),
+                new SelfDrawProbe("骨架屏", delegate { return new FluentSkeleton { Width = 240, Height = 140, Lines = 8, ShowAvatar = true }; }),
+                new SelfDrawProbe("水印", delegate { return new FluentWatermark { Width = 240, Height = 200, Text = "机密文档", Tile = true }; }),
+                new SelfDrawProbe("拇指评分", delegate { return new FluentThumbRate { Width = 160, Height = 48, Value = 1 }; }),
+                new SelfDrawProbe("月历", delegate { return new FluentCalendar { Width = 240, Height = 120 }; }),
+                new SelfDrawProbe("区间滑块", delegate { return new FluentRangeSlider { Width = 240, Height = 40, LowerValue = 20, UpperValue = 80 }; }),
+                new SelfDrawProbe("时间条", delegate { return new FluentTimeBar { Width = 240, Height = 60, Minimum = 0, Maximum = 100, SelectionStart = 30, SelectionEnd = 70, ShowLabels = true }; }),
+                new SelfDrawProbe("步骤条", delegate { return stepBar; }),
+                new SelfDrawProbe("分页条", delegate { return new FluentPagination { Width = 240, Height = 40, DataCount = 900, PageSize = 10 }; }),
+                new SelfDrawProbe("对比滑块", delegate { return new FluentCompareSlider { Width = 240, Height = 120, BeforeImage = image, AfterImage = image, Value = 0 }; }),
+                new SelfDrawProbe("表盘时钟", delegate { return new FluentClock { Width = 160, Height = 160, UseSystemTime = false, Time = new DateTime(2026, 12, 24, 10, 8, 42), ShowSeconds = true, ShowNumerals = true, ShowDigital = true }; }),
+                new SelfDrawProbe("翻页钟", delegate { return new FluentFlipClock { Width = 240, Height = 80, UseSystemTime = false, Time = new DateTime(2026, 12, 24, 10, 8, 42), ShowSeconds = true }; }),
+                new SelfDrawProbe("动图宿主", delegate { return new FluentGifImage { Width = 120, Height = 90, Image = image }; }),
+                new SelfDrawProbe("时刻选择", delegate { return new FluentTimePicker { Width = 200, Height = 32 }; }),
+                new SelfDrawProbe("日历日期选择", delegate { return new FluentCalendarDatePicker { Width = 200, Height = 32 }; }),
+                new SelfDrawProbe("日期时间选择", delegate { return new FluentDateTimePicker { Width = 220, Height = 32 }; }),
+                new SelfDrawProbe("颜色选择", delegate { return new FluentColorPicker { Width = 200, Height = 32 }; }),
+                new SelfDrawProbe("图片框", delegate { return new FluentPictureBox { Width = 120, Height = 90, Source = image, Stretch = Stretch.Fill }; }),
+                new SelfDrawProbe("评分控件", delegate { return new FluentRatingControl { Width = 200, Height = 32, Value = 3 }; }),
+                new SelfDrawProbe("弧形进度", delegate { return new FluentArc { Width = 120, Height = 120, EndAngle = 300, Thickness = 12 }; }),
+                new SelfDrawProbe("日期选择", delegate { return new FluentDatePicker { Width = 200, Height = 32 }; }),
+                new SelfDrawProbe("帧预览滑块", delegate { return new FluentPreviewSlider { Width = 200, Height = 120, Image = image, Maximum = 9 }; }),
+                new SelfDrawProbe("元素组", delegate { var group = new FluentElementGroup { Width = 240, Height = 90, CellWidth = 60, CellHeight = 34, SelectedIndex = 0 }; for (int i = 0; i < 4; i++) { group.Children.Add(new Button { Content = "项" + i.ToString(), Width = 60, Height = 34 }); } return group; }),
+                new SelfDrawProbe("换行面板", delegate { var panel = new FluentWrapPanel { Width = 150, Height = 60 }; for (int i = 0; i < 6; i++) { panel.Children.Add(new Button { Content = "块" + i.ToString(), Width = 60, Height = 34 }); } return panel; }),
+            };
+        }
+
         private static byte[] RenderPixels(FrameworkElement element, out int stride)
         {
             int width = Math.Max(1, (int)element.ActualWidth);

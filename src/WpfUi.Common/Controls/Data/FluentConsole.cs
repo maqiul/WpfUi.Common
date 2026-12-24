@@ -962,22 +962,26 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
 
-            if (_scroll != null || ActualWidth <= 0 || ActualHeight <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
+                if (_scroll != null || ActualWidth <= 0 || ActualHeight <= 0)
+                {
+                    return;
+                }
 
-            double rowHeight = RowHeight;
-            if (rowHeight <= 0)
-            {
-                return;
-            }
+                double rowHeight = RowHeight;
+                if (rowHeight <= 0)
+                {
+                    return;
+                }
 
-            int rows = _lines.Count == 0 ? 1 : _lines.Count;
-            int last = Math.Min(rows - 1, (int)(ActualHeight / rowHeight));
-            for (int index = 0; index <= last; index++)
-            {
-                PaintRow(drawingContext, index, new Rect(0, index * rowHeight, ActualWidth, rowHeight));
+                int rows = _lines.Count == 0 ? 1 : _lines.Count;
+                int last = Math.Min(rows - 1, (int)(ActualHeight / rowHeight));
+                for (int index = 0; index <= last; index++)
+                {
+                    PaintRow(drawingContext, index, new Rect(0, index * rowHeight, ActualWidth, rowHeight));
+                }
             }
         }
 

@@ -381,33 +381,37 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
             FluentPalette palette = ApplicationThemeManager.Palette;
-            if (Background != null)
+            // 蓝本的 Graphics 天生裁到客户区，WPF 的控件默认不裁：整段绘制包进自裁剪，跨边界的半块与最短滚动条不会画到兄弟控件上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                FluentPainting.FillRoundedRect(drawingContext, Background, new Rect(0, 0, ActualWidth, ActualHeight), FluentMetrics.CardCornerRadius);
-            }
-
-            Arrange();
-            double offset = (double)GetValue(ScrollOffsetProperty);
-            for (int i = 0; i < _tiles.Count; i++)
-            {
-                Rect placed = _tiles[i];
-                Rect visible = new Rect(placed.Left, placed.Top - offset, placed.Width, placed.Height);
-                if (visible.Bottom < 0 || visible.Top > ActualHeight)
+                if (Background != null)
                 {
-                    continue;
+                    FluentPainting.FillRoundedRect(drawingContext, Background, new Rect(0, 0, ActualWidth, ActualHeight), FluentMetrics.CardCornerRadius);
                 }
 
-                PaintTile(drawingContext, palette, _items[i], visible, i);
-            }
+                Arrange();
+                double offset = (double)GetValue(ScrollOffsetProperty);
+                for (int i = 0; i < _tiles.Count; i++)
+                {
+                    Rect placed = _tiles[i];
+                    Rect visible = new Rect(placed.Left, placed.Top - offset, placed.Width, placed.Height);
+                    if (visible.Bottom < 0 || visible.Top > ActualHeight)
+                    {
+                        continue;
+                    }
 
-            PaintScrollBar(drawingContext, palette, offset);
+                    PaintTile(drawingContext, palette, _items[i], visible, i);
+                }
 
-            if (_focusWithKeyboard && IsKeyboardFocused && SelectedIndex >= 0 && SelectedIndex < _tiles.Count)
-            {
-                Rect placed = _tiles[SelectedIndex];
-                Rect visible = new Rect(placed.Left, placed.Top - offset, placed.Width, placed.Height);
-                Rect ring = new Rect(visible.X + 1, visible.Y + 1, Math.Max(0, visible.Width - 2), Math.Max(0, visible.Height - 2));
-                FluentPainting.DrawFocusVisual(drawingContext, palette, ring, FluentMetrics.ControlCornerRadius);
+                PaintScrollBar(drawingContext, palette, offset);
+
+                if (_focusWithKeyboard && IsKeyboardFocused && SelectedIndex >= 0 && SelectedIndex < _tiles.Count)
+                {
+                    Rect placed = _tiles[SelectedIndex];
+                    Rect visible = new Rect(placed.Left, placed.Top - offset, placed.Width, placed.Height);
+                    Rect ring = new Rect(visible.X + 1, visible.Y + 1, Math.Max(0, visible.Width - 2), Math.Max(0, visible.Height - 2));
+                    FluentPainting.DrawFocusVisual(drawingContext, palette, ring, FluentMetrics.ControlCornerRadius);
+                }
             }
         }
 

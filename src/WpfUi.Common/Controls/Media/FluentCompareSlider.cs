@@ -281,57 +281,61 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
             FluentPalette palette = ApplicationThemeManager.Palette;
-            double width = ActualWidth;
-            double height = ActualHeight;
-            if (width <= 0 || height <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
+                double width = ActualWidth;
+                double height = ActualHeight;
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
 
-            Rect area = new Rect(0.5, 0.5, Math.Max(0, width - 1), Math.Max(0, height - 1));
-            double radius = CornerRadius;
-            double divider = Value / 100d * width;
+                Rect area = new Rect(0.5, 0.5, Math.Max(0, width - 1), Math.Max(0, height - 1));
+                double radius = CornerRadius;
+                double divider = Value / 100d * width;
 
-            drawingContext.PushClip(new RectangleGeometry(area, radius, radius));
-            drawingContext.DrawRoundedRectangle(palette.ControlAltFillQuarternaryBrush, null, new Rect(0, 0, width, height), radius, radius);
+                drawingContext.PushClip(new RectangleGeometry(area, radius, radius));
+                drawingContext.DrawRoundedRectangle(palette.ControlAltFillQuarternaryBrush, null, new Rect(0, 0, width, height), radius, radius);
 
-            ImageSource before = BeforeImage;
-            if (before != null)
-            {
-                drawingContext.PushClip(new RectangleGeometry(new Rect(0, 0, Math.Max(0, divider), height)));
-                DrawImageFitted(drawingContext, before, area);
+                ImageSource before = BeforeImage;
+                if (before != null)
+                {
+                    drawingContext.PushClip(new RectangleGeometry(new Rect(0, 0, Math.Max(0, divider), height)));
+                    DrawImageFitted(drawingContext, before, area);
+                    drawingContext.Pop();
+                }
+
+                ImageSource after = AfterImage;
+                if (after != null)
+                {
+                    drawingContext.PushClip(new RectangleGeometry(new Rect(divider, 0, Math.Max(0, width - divider), height)));
+                    DrawImageFitted(drawingContext, after, area);
+                    drawingContext.Pop();
+                }
+
                 drawingContext.Pop();
-            }
 
-            ImageSource after = AfterImage;
-            if (after != null)
-            {
-                drawingContext.PushClip(new RectangleGeometry(new Rect(divider, 0, Math.Max(0, width - divider), height)));
-                DrawImageFitted(drawingContext, after, area);
-                drawingContext.Pop();
-            }
+                drawingContext.DrawLine(new Pen(palette.TextOnAccentPrimaryBrush, DividerWidth), new Point(divider, 0), new Point(divider, height));
 
-            drawingContext.Pop();
+                Rect handle = new Rect(divider - HandleDiameter / 2, (height - HandleDiameter) / 2, HandleDiameter, HandleDiameter);
+                drawingContext.DrawEllipse(palette.AcrylicBackgroundFillDefaultBrush, new Pen(palette.TextOnAccentPrimaryBrush, 1), FluentPainting.Center(handle), HandleDiameter / 2, HandleDiameter / 2);
 
-            drawingContext.DrawLine(new Pen(palette.TextOnAccentPrimaryBrush, DividerWidth), new Point(divider, 0), new Point(divider, height));
+                double glyphTop = handle.Y + (handle.Height - GlyphSize) / 2;
+                Rect leftGlyph = new Rect(handle.X + 3, glyphTop, GlyphSize, GlyphSize);
+                Rect rightGlyph = new Rect(handle.Right - 3 - GlyphSize, glyphTop, GlyphSize, GlyphSize);
+                FluentPainting.DrawGlyph(drawingContext, FluentTypography.Glyph((int)SymbolRegular.ChevronLeft24), palette.TextFillPrimaryBrush, GlyphSize * 0.6, leftGlyph, this);
+                FluentPainting.DrawGlyph(drawingContext, FluentTypography.Glyph((int)SymbolRegular.ChevronRight24), palette.TextFillPrimaryBrush, GlyphSize * 0.6, rightGlyph, this);
 
-            Rect handle = new Rect(divider - HandleDiameter / 2, (height - HandleDiameter) / 2, HandleDiameter, HandleDiameter);
-            drawingContext.DrawEllipse(palette.AcrylicBackgroundFillDefaultBrush, new Pen(palette.TextOnAccentPrimaryBrush, 1), FluentPainting.Center(handle), HandleDiameter / 2, HandleDiameter / 2);
+                if (!IsEnabled)
+                {
+                    drawingContext.DrawRectangle(palette.ControlAltFillSecondaryBrush, null, new Rect(0, 0, width, height));
+                }
 
-            double glyphTop = handle.Y + (handle.Height - GlyphSize) / 2;
-            Rect leftGlyph = new Rect(handle.X + 3, glyphTop, GlyphSize, GlyphSize);
-            Rect rightGlyph = new Rect(handle.Right - 3 - GlyphSize, glyphTop, GlyphSize, GlyphSize);
-            FluentPainting.DrawGlyph(drawingContext, FluentTypography.Glyph((int)SymbolRegular.ChevronLeft24), palette.TextFillPrimaryBrush, GlyphSize * 0.6, leftGlyph, this);
-            FluentPainting.DrawGlyph(drawingContext, FluentTypography.Glyph((int)SymbolRegular.ChevronRight24), palette.TextFillPrimaryBrush, GlyphSize * 0.6, rightGlyph, this);
-
-            if (!IsEnabled)
-            {
-                drawingContext.DrawRectangle(palette.ControlAltFillSecondaryBrush, null, new Rect(0, 0, width, height));
-            }
-
-            if (IsKeyboardFocused && _focusWithKeyboard)
-            {
-                FluentPainting.DrawFocusVisual(drawingContext, palette, area, radius);
+                if (IsKeyboardFocused && _focusWithKeyboard)
+                {
+                    FluentPainting.DrawFocusVisual(drawingContext, palette, area, radius);
+                }
             }
         }
 

@@ -232,38 +232,42 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
             FluentPalette palette = ApplicationThemeManager.Palette;
-            Rect surface = new Rect(0, 0, ActualWidth, ActualHeight);
-            int radius = CornerRadius;
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
+            {
+                Rect surface = new Rect(0, 0, ActualWidth, ActualHeight);
+                int radius = CornerRadius;
 
-            if (radius > 0)
-            {
-                drawingContext.PushClip(new RectangleGeometry(surface, radius, radius));
-            }
+                if (radius > 0)
+                {
+                    drawingContext.PushClip(new RectangleGeometry(surface, radius, radius));
+                }
 
-            ImageSource frame = CurrentFrame();
-            if (frame != null)
-            {
-                drawingContext.DrawImage(frame, FitBounds(surface, frame));
-            }
+                ImageSource frame = CurrentFrame();
+                if (frame != null)
+                {
+                    drawingContext.DrawImage(frame, FitBounds(surface, frame));
+                }
 
-            if (radius > 0)
-            {
-                drawingContext.Pop();
-            }
+                if (radius > 0)
+                {
+                    drawingContext.Pop();
+                }
 
-            if (!ShowBorder)
-            {
-                return;
-            }
+                if (!ShowBorder)
+                {
+                    return;
+                }
 
-            Rect edge = new Rect(BorderInset, BorderInset, Math.Max(0, surface.Width - 1), Math.Max(0, surface.Height - 1));
-            if (radius > 0)
-            {
-                FluentPainting.DrawElevationBorder(drawingContext, palette, edge, radius);
-            }
-            else
-            {
-                drawingContext.DrawRectangle(null, new Pen(palette.ControlStrokeDefaultBrush, 1), edge);
+                Rect edge = new Rect(BorderInset, BorderInset, Math.Max(0, surface.Width - 1), Math.Max(0, surface.Height - 1));
+                if (radius > 0)
+                {
+                    FluentPainting.DrawElevationBorder(drawingContext, palette, edge, radius);
+                }
+                else
+                {
+                    drawingContext.DrawRectangle(null, new Pen(palette.ControlStrokeDefaultBrush, 1), edge);
+                }
             }
         }
 

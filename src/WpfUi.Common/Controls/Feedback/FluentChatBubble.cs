@@ -264,65 +264,69 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            BubbleLayout layout = BuildLayout();
-            if (layout.Bubble.Width <= 0 || layout.Bubble.Height <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
+                BubbleLayout layout = BuildLayout();
+                if (layout.Bubble.Width <= 0 || layout.Bubble.Height <= 0)
+                {
+                    return;
+                }
 
-            FluentPalette palette = ApplicationThemeManager.Palette;
-            bool mine = Placement == FluentChatPlacement.Right;
-            bool accent = mine && UseAccent;
-            bool disabled = !IsEnabled;
+                FluentPalette palette = ApplicationThemeManager.Palette;
+                bool mine = Placement == FluentChatPlacement.Right;
+                bool accent = mine && UseAccent;
+                bool disabled = !IsEnabled;
 
-            Brush fill = accent
-                ? (disabled ? palette.AccentFillDisabledBrush : palette.SystemAccentColorPrimaryBrush)
-                : (disabled ? palette.ControlFillDisabledBrush : palette.ControlFillDefaultBrush);
-            Brush textBrush = accent
-                ? (disabled ? palette.TextOnAccentDisabledBrush : palette.TextOnAccentPrimaryBrush)
-                : (disabled ? palette.TextFillDisabledBrush : palette.TextFillPrimaryBrush);
-            Brush headerBrush = disabled
-                ? textBrush
-                : (accent ? palette.TextOnAccentSecondaryBrush : palette.TextFillSecondaryBrush);
+                Brush fill = accent
+                    ? (disabled ? palette.AccentFillDisabledBrush : palette.SystemAccentColorPrimaryBrush)
+                    : (disabled ? palette.ControlFillDisabledBrush : palette.ControlFillDefaultBrush);
+                Brush textBrush = accent
+                    ? (disabled ? palette.TextOnAccentDisabledBrush : palette.TextOnAccentPrimaryBrush)
+                    : (disabled ? palette.TextFillDisabledBrush : palette.TextFillPrimaryBrush);
+                Brush headerBrush = disabled
+                    ? textBrush
+                    : (accent ? palette.TextOnAccentSecondaryBrush : palette.TextFillSecondaryBrush);
 
-            if (ShowAvatar)
-            {
-                DrawAvatar(drawingContext, palette, layout.AvatarRect, accent);
-            }
+                if (ShowAvatar)
+                {
+                    DrawAvatar(drawingContext, palette, layout.AvatarRect, accent);
+                }
 
-            double radius = Radius;
-            double flat = Math.Max(1, radius * FlatCornerFactor);
-            double bottomLeft = mine ? radius : flat;
-            double bottomRight = mine ? flat : radius;
+                double radius = Radius;
+                double flat = Math.Max(1, radius * FlatCornerFactor);
+                double bottomLeft = mine ? radius : flat;
+                double bottomRight = mine ? flat : radius;
 
-            Geometry body = BuildBubbleGeometry(layout.Bubble, radius, radius, bottomRight, bottomLeft, layout.Tail);
-            drawingContext.DrawGeometry(fill, null, body);
+                Geometry body = BuildBubbleGeometry(layout.Bubble, radius, radius, bottomRight, bottomLeft, layout.Tail);
+                drawingContext.DrawGeometry(fill, null, body);
 
-            if (!accent)
-            {
-                Rect edge = new Rect(
-                    layout.Bubble.X + 0.5,
-                    layout.Bubble.Y + 0.5,
-                    Math.Max(1, layout.Bubble.Width - 1),
-                    Math.Max(1, layout.Bubble.Height - 1));
-                Geometry outline = BuildBubbleGeometry(edge, radius, radius, bottomRight, bottomLeft, null);
-                drawingContext.DrawGeometry(null, new Pen(palette.CardStrokeDefaultSolidBrush, 1), outline);
-            }
+                if (!accent)
+                {
+                    Rect edge = new Rect(
+                        layout.Bubble.X + 0.5,
+                        layout.Bubble.Y + 0.5,
+                        Math.Max(1, layout.Bubble.Width - 1),
+                        Math.Max(1, layout.Bubble.Height - 1));
+                    Geometry outline = BuildBubbleGeometry(edge, radius, radius, bottomRight, bottomLeft, null);
+                    drawingContext.DrawGeometry(null, new Pen(palette.CardStrokeDefaultSolidBrush, 1), outline);
+                }
 
-            if (layout.Header != null)
-            {
-                drawingContext.DrawText(layout.Header, new Point(layout.HeaderRect.X, layout.HeaderRect.Y));
-            }
+                if (layout.Header != null)
+                {
+                    drawingContext.DrawText(layout.Header, new Point(layout.HeaderRect.X, layout.HeaderRect.Y));
+                }
 
-            if (layout.Content != null)
-            {
-                drawingContext.DrawText(layout.Content, new Point(layout.ContentRect.X, layout.ContentRect.Y));
-            }
+                if (layout.Content != null)
+                {
+                    drawingContext.DrawText(layout.Content, new Point(layout.ContentRect.X, layout.ContentRect.Y));
+                }
 
-            ImageSource image = Image;
-            if (image != null && layout.ImageRect.Width > 0 && layout.ImageRect.Height > 0)
-            {
-                drawingContext.DrawImage(image, layout.ImageRect);
+                ImageSource image = Image;
+                if (image != null && layout.ImageRect.Width > 0 && layout.ImageRect.Height > 0)
+                {
+                    drawingContext.DrawImage(image, layout.ImageRect);
+                }
             }
         }
 

@@ -17,6 +17,9 @@ Style integration only requires merging `Themes/Controls.xaml` in `App.xaml` (th
 <ui:ControlsDictionary />
 ```
 
+Every control in this chapter that draws in `OnRender` wraps its whole paint pass in `FluentPainting.ClipToSelf`, so ink stays inside the control's own rectangle. The wrap is not defensive noise: the blueprint's GDI+ `Graphics` is clipped to the client area by construction, which is why a half-row below the baseline or an edge-straddling handle is simply invisible in WinForms, whereas WPF keeps `ClipToBounds=false` on `FrameworkElement` and the same arithmetic paints over sibling controls. The clip is to the control box only, never to a sub-rectangle — deliberate insets and overshoot such as focus rings keep their blueprint geometry.
+
+
 ---
 
 # 1. The icon system

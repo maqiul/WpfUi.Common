@@ -151,27 +151,31 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            FluentPalette palette = Palette;
-            double width = ActualWidth;
-            double height = ActualHeight;
-            if (width <= 0 || height <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
+                FluentPalette palette = Palette;
+                double width = ActualWidth;
+                double height = ActualHeight;
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
+
+                DrawShellFill(drawingContext);
+
+                TimeSpan time = SelectedTime;
+                string text = string.Format(CultureInfo.CurrentCulture, "{0:00}:{1:00}", time.Hours, time.Minutes);
+                Brush textBrush = IsEnabled ? palette.TextFillPrimaryBrush : palette.TextFillDisabledBrush;
+                DrawText(drawingContext, text, textBrush, new Rect(TextLeftIndent, 0, Math.Max(1, width - TextLeftIndent - GlyphRightInset), height), TextAlignment.Left);
+
+                Brush glyphBrush = IsEnabled ? palette.TextFillSecondaryBrush : palette.TextFillDisabledBrush;
+                DrawGlyph(drawingContext, SymbolRegular.Clock24, glyphBrush, GlyphSize,
+                    new Rect(width - GlyphRightInset, (height - GlyphSize) / 2, GlyphSize, GlyphSize));
+
+                DrawShellBorder(drawingContext);
+                DrawShellFocus(drawingContext);
             }
-
-            DrawShellFill(drawingContext);
-
-            TimeSpan time = SelectedTime;
-            string text = string.Format(CultureInfo.CurrentCulture, "{0:00}:{1:00}", time.Hours, time.Minutes);
-            Brush textBrush = IsEnabled ? palette.TextFillPrimaryBrush : palette.TextFillDisabledBrush;
-            DrawText(drawingContext, text, textBrush, new Rect(TextLeftIndent, 0, Math.Max(1, width - TextLeftIndent - GlyphRightInset), height), TextAlignment.Left);
-
-            Brush glyphBrush = IsEnabled ? palette.TextFillSecondaryBrush : palette.TextFillDisabledBrush;
-            DrawGlyph(drawingContext, SymbolRegular.Clock24, glyphBrush, GlyphSize,
-                new Rect(width - GlyphRightInset, (height - GlyphSize) / 2, GlyphSize, GlyphSize));
-
-            DrawShellBorder(drawingContext);
-            DrawShellFocus(drawingContext);
         }
     }
 }

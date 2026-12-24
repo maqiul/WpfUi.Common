@@ -106,6 +106,41 @@ namespace WpfUi.Common.Theming
         }
 
         /// <summary>
+        /// 把绘制裁到控件自身矩形，返回 <c>using</c> 用完即弹出。WPF 的 <see cref="FrameworkElement"/> 默认
+        /// <c>ClipToBounds=false</c>，而蓝本的 GDI+ <c>Graphics</c> 天生裁在客户区里——自绘控件照搬
+        /// 绘制算术后，跨边界的半行、半块与「最短长度顶过视口」的滚动条在 WPF 会画到兄弟控件身上。
+        /// <see cref="DrawingContext.PushClip"/> 只有配对的 <c>Pop</c>，这里包成令牌免得中途 return 漏弹。
+        /// </summary>
+        public static IDisposable ClipToSelf(DrawingContext drawingContext, FrameworkElement element)
+        {
+            drawingContext.PushClip(new RectangleGeometry(
+                new Rect(0, 0, Math.Max(0, element.ActualWidth), Math.Max(0, element.ActualHeight))));
+            return new PopOnDispose(drawingContext);
+        }
+
+        private sealed class PopOnDispose : IDisposable
+        {
+            private DrawingContext _drawingContext;
+
+            internal PopOnDispose(DrawingContext drawingContext)
+            {
+                _drawingContext = drawingContext;
+            }
+
+            public void Dispose()
+            {
+                DrawingContext drawingContext = _drawingContext;
+                if (drawingContext == null)
+                {
+                    return;
+                }
+
+                _drawingContext = null;
+                drawingContext.Pop();
+            }
+        }
+
+        /// <summary>
         /// 排版框宽度取值域。FormattedText 的 MaxTextWidth 只接受 (0, 上限] 内的有限值，
         /// 传入 NaN、无穷或超上限会直接抛异常，控件在 OnRender 里算出的宽度必须先夹一道。
         /// </summary>

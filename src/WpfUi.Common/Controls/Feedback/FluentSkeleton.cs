@@ -351,24 +351,28 @@ namespace WpfUi.Common.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
-            double width = ActualWidth;
-            double height = ActualHeight;
-            if (width <= 0 || height <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
+                double width = ActualWidth;
+                double height = ActualHeight;
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
+
+                FluentPalette palette = ApplicationThemeManager.Palette;
+                Brush fill = IsEnabled ? palette.SubtleFillTertiaryBrush : palette.SubtleFillDisabledBrush;
+                DrawShape(drawingContext, fill, width, height);
+
+                if (!_animating)
+                {
+                    return;
+                }
+
+                Brush band = BuildBand(palette, width);
+                DrawShape(drawingContext, band, width, height);
             }
-
-            FluentPalette palette = ApplicationThemeManager.Palette;
-            Brush fill = IsEnabled ? palette.SubtleFillTertiaryBrush : palette.SubtleFillDisabledBrush;
-            DrawShape(drawingContext, fill, width, height);
-
-            if (!_animating)
-            {
-                return;
-            }
-
-            Brush band = BuildBand(palette, width);
-            DrawShape(drawingContext, band, width, height);
         }
 
         /// <summary>按当前形状用给定画笔画一遍，占位块与高光带走同一条路径。</summary>

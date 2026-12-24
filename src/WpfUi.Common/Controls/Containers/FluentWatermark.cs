@@ -219,53 +219,57 @@ namespace WpfUi.Common.Controls
         {
             base.OnRender(drawingContext);
 
-            string text = Text;
-            double opacity = WatermarkOpacity;
-            if (string.IsNullOrEmpty(text) || opacity <= 0)
+            // 蓝本的 GDI+ Graphics 天生裁在客户区里，WPF 控件默认 ClipToBounds=false：整段绘制包进自裁剪，越界的半行与贴边把手不会画到兄弟控件身上
+            using (FluentPainting.ClipToSelf(drawingContext, this))
             {
-                return;
-            }
-
-            double width = RenderSize.Width;
-            double height = RenderSize.Height;
-            if (width <= 0 || height <= 0)
-            {
-                return;
-            }
-
-            Color baseColor = WatermarkColor == Colors.Transparent ? ApplicationThemeManager.Palette.TextFillSecondary : WatermarkColor;
-            byte alpha = (byte)Math.Round((double)baseColor.A * Math.Min(1d, opacity));
-            SolidColorBrush brush = new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B));
-            brush.Freeze();
-
-            double tileWidth = TileWidth;
-            double tileHeight = TileHeight;
-            FormattedText formatted = FluentPainting.Text(
-                text,
-                brush,
-                FluentTypography.Text,
-                FontSize,
-                FontWeights.Bold,
-                Tile ? tileWidth : width,
-                TextAlignment.Center,
-                this);
-
-            if (Tile)
-            {
-                int columns = (int)(width / tileWidth) + 2;
-                int rows = (int)(height / tileHeight) + 2;
-                for (int row = -1; row < rows; row++)
+                string text = Text;
+                double opacity = WatermarkOpacity;
+                if (string.IsNullOrEmpty(text) || opacity <= 0)
                 {
-                    for (int column = -1; column < columns; column++)
-                    {
-                        DrawMark(drawingContext, formatted, column * tileWidth + tileWidth / 2, row * tileHeight + tileHeight / 2);
-                    }
+                    return;
                 }
 
-                return;
-            }
+                double width = RenderSize.Width;
+                double height = RenderSize.Height;
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
 
-            DrawMark(drawingContext, formatted, width / 2, height / 2);
+                Color baseColor = WatermarkColor == Colors.Transparent ? ApplicationThemeManager.Palette.TextFillSecondary : WatermarkColor;
+                byte alpha = (byte)Math.Round((double)baseColor.A * Math.Min(1d, opacity));
+                SolidColorBrush brush = new SolidColorBrush(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B));
+                brush.Freeze();
+
+                double tileWidth = TileWidth;
+                double tileHeight = TileHeight;
+                FormattedText formatted = FluentPainting.Text(
+                    text,
+                    brush,
+                    FluentTypography.Text,
+                    FontSize,
+                    FontWeights.Bold,
+                    Tile ? tileWidth : width,
+                    TextAlignment.Center,
+                    this);
+
+                if (Tile)
+                {
+                    int columns = (int)(width / tileWidth) + 2;
+                    int rows = (int)(height / tileHeight) + 2;
+                    for (int row = -1; row < rows; row++)
+                    {
+                        for (int column = -1; column < columns; column++)
+                        {
+                            DrawMark(drawingContext, formatted, column * tileWidth + tileWidth / 2, row * tileHeight + tileHeight / 2);
+                        }
+                    }
+
+                    return;
+                }
+
+                DrawMark(drawingContext, formatted, width / 2, height / 2);
+            }
         }
 
         /// <summary>把坐标系挪到单元中心并旋转，然后在原点居中画一枚水印。</summary>
