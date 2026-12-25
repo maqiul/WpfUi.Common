@@ -288,6 +288,17 @@ Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
 
+### 1.3.4
+
+- 大数据量渲染审计轮：列表族八处修复 + 一处容器焦点修复，公开 API 只多出 `FluentTreeNode.IsSelected` 一个成员，其余全是样式 setter 与内部实现，宿主无需改代码。三处数据修复同一个根因——本库的隐式样式不 `BasedOn` 原生样式，原生那条虚拟化 setter 就静默丢了：`ScrollViewer.CanContentScroll` 对非 `ItemsControl` 的元数据默认是 `False`，`FluentDataGrid` 因此退回像素滚动，1 万行首屏 21.5 秒、每帧约 1 秒，补回 setter 后是 71 毫秒 / 11 个行容器 / 每帧 5 毫秒。`ComboBox` 与 `ItemsControl` 的原生 `ItemsPanel` 是普通 `StackPanel`（`ListBox` 系才是虚拟面板），下拉浮层因此两条都要补，`FluentComboBox` 展开 1 万条从 11.1 秒降到 26 毫秒、浮层只有 12 个条目容器；多选下拉的勾选态存在控件侧、容器 `Prepare` 时按数据回读，滚出再滚回不丢勾。
+- `FluentGridView` 的面板由蓝本同款 `WrapPanel` 换成库内新增的自绘 `VirtualWrapPanel`（`internal`，`VirtualizingPanel` + `IScrollInfo`），只生成视口加上下各一行缓冲的容器：460×380 视口下 200 / 1000 / 2000 / 5000 个图块都恒定 20 个容器、首屏 91~117 毫秒、每帧 4.7~5.1 毫秒，860×640 放 3000 个图块稳定在 66~72 个容器。自绘虚拟面板的四个框架坑在实现里一并处理：`IScrollInfo` 没有视口回调 setter（只能从 measure 约束推）、面板首轮 measure 时 `ItemContainerGenerator` 还是 null（要问 `ItemsControl.GetItemsOwner`）、刚 `PrepareItemContainer` 的容器拿到的是套样式前的 `DesiredSize`、宿主 `ActualWidth` 含内边距/边框/滚动条——所以格子度量每轮向宿主重读并按面板自己的视口宽重算。
+- `FluentTreeView` 三条开关一起上，最后一条最容易漏：`VirtualizingPanel.IsVirtualizing` 在 TreeView 这条链上不随面板继承，必须显式写死。实测 4000 个根节点首屏 90~120 毫秒、只建 20 上下个容器、每帧 9~16 毫秒；同口径原生 `TreeView` 是 2.4~3 秒 / 4000 容器 / 132 毫秒，本库修复前 6.1 秒。根层虚拟化后未展开的节点没有容器，所以选中搬到数据侧——新增公开的 `FluentTreeNode.IsSelected` 与容器样式双向绑定，`SelectNode` 先写数据再逐层展开祖先，节点在不在视口里都能选中、滚进视口自然点亮，`SelectedNodeChanged` 按节点身份去重，不会出现「数据先中、容器后亮」报两次。展开出来的子层由父容器持有、不在虚拟化范围内，手册连同两条出路（按需加载、改用 `FluentTreeGrid`）一起写明。
+- 两处自绘面不再「首屏画全量 / 续写重抄整段」：排布完成前滚动宿主拿不到视口（`ViewportHeight` 与 `ActualHeight` 都是 0），原先按面自身高度（行高 × 行数）兜底等于把整份日志重画一遍，1 万条首屏 6.7 秒；现在未知那一帧只画一行占位并挂一次 `Loaded` 优先级补画，同一口径 89 毫秒。控制台的行尾巴改成 `StringBuilder` 缓冲、换色或落行才结清成文本段，早先逐段 `+=` 让宿主按字符流式写入时每次重抄整段，5000 段 × 200 字符要 106 秒，现在 23 毫秒。
+- `FluentTreeGrid` 的 `RootNodes` / `Nodes` 纯新增改成合批到本轮派发末尾：逐条 `Add` 各自触发整表重建会走到 O(N²)，1 万个根节点实测 165 秒，合批后同量级 8 毫秒。`VisibleRows`、设置 `SelectedNode`、`FindRow`、模板应用这些要立刻读到行的入口会先把挂着的重建补掉，语义对宿主不变；**移除仍当场重建**，保证「选中节点离开树」的广播不延后。
+- 容器焦点修复：WPF 把 `Control` 的 `Focusable` 元数据默认值改成了 `true`，于是只作表面用的面板也占 Tab 位、`Focus()` 还能成功，宿主若挂了强调色 `FocusVisualStyle` 就表现成「点一下面板套一圈环」——有宿主为此自己重写了零 Trigger 的卡片样式。库的卡片模板本身是清白的（Trigger 数为 0），焦点框令牌也永远不是强调色。新增内部 `FluentContainerDefaults.Apply` 覆盖 `Focusable` + `IsTabStop` 两条元数据（宿主显式赋值仍覆盖得回来），按蓝本 `Panel` / `Label` 语义关掉 13 个纯展示类型：`FluentCard`（`FluentCardColor` 继承）、`FluentClientAreaBorder`、`FluentStatusStrip` / `FluentStatusBar`、`FluentEmptyState`、`FluentInfoBadge`、`FluentInfoBar`、`FluentTimeline` + `FluentTimelineItem`、`FluentProgressBar` / `FluentProgressRing`、`FluentStepBar`、`FluentTransitioningContentControl`、`FluentArc`。可点击的 `FluentCardAction` 与 `FluentShield` 保留按钮焦点语义与库内焦点框；宿主把 `Focusable` 设回 `true` 时要自备 `FocusVisualStyle`，中英手册都写了。
+- 冒烟 222 → 232 项：「大数据：」九项用容器数与语义断言（读时对齐、移除当场生效）加上至少十倍余量的耗时上界，刻意不用 n 对 2n 的计时比，那在忙碌的 CI 机器上会翻；容器焦点项逐个断 15 个实例 `Focus()` 失败、`MoveFocus` 真的跳过夹在两个按钮之间的卡片、可点击卡片仍可聚焦且保留库内焦点框。七个目标框架全绿，`-warnaserror` 零警告。
+- 中英手册同步：`controls-collections.md` 补 DataGrid / TreeGrid / GridView / TreeView / LogView / Console 的口径与实测数字，`controls-inputs.md` 补 ComboBox 与 CheckComboBox 两段备注，`controls-layouts.md` / `controls-feedback.md` / `controls-widgets.md` 写容器焦点约定与名单。
+
 ### 1.3.3
 
 - 自绘审计轮：库里 22 个自绘控件的整段 `OnRender` 都补上了「裁进自身矩形」。蓝本走 GDI+ `Graphics`，
