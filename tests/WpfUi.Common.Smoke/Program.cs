@@ -440,6 +440,44 @@ namespace WpfUi.Common.Smoke
                 AreEqual(Colors.Transparent, colorCard.AccentColor);
             });
 
+            Check("容器：纯展示控件不聚焦也不占 Tab 位，可点击卡片仍保留按钮焦点", delegate
+            {
+                // 蓝本这些类型是 Panel / Label：不参与焦点。WPF 的 Control 默认 Focusable=true +
+                // IsTabStop=true + 框架虚线焦点框，照搬会让面板变成 Tab 停靠点、被聚焦时套一圈描边。
+                Control[] containers = new Control[]
+                {
+                    new FluentCard(), new FluentCardColor(), new FluentClientAreaBorder(),
+                    new FluentStatusStrip(), new FluentStatusBar(), new FluentEmptyState(),
+                    new FluentInfoBadge(), new FluentTimeline(), new FluentTimelineItem(),
+                    new FluentProgressBar(), new FluentProgressRing(), new FluentStepBar(),
+                    new FluentTransitioningContentControl(), new FluentArc(), new FluentInfoBar(),
+                };
+                foreach (Control container in containers)
+                {
+                    string name = container.GetType().Name;
+                    True(!container.Focusable, name + " 不该可聚焦");
+                    True(!container.IsTabStop, name + " 不该占 Tab 位");
+                    True(!container.Focus(), name + " 程序聚焦应失败");
+                }
+
+                // Tab 序里真的跳得过容器：从按钮起 Tab，应直接落到下一个按钮，而不是停在卡片上
+                var head = new FluentButton { Content = "起点" };
+                var tail = new FluentButton { Content = "终点" };
+                var strip = new StackPanel();
+                strip.Children.Add(head);
+                strip.Children.Add(new FluentCard { Content = "面板" });
+                strip.Children.Add(tail);
+                HostShown(strip);
+                head.Focus();
+                True(head.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)), "Tab 应能移动");
+                True(ReferenceEquals(Keyboard.FocusedElement, tail),
+                    "Tab 应跳过卡片，实际停在 " + (Keyboard.FocusedElement == null ? "null" : Keyboard.FocusedElement.GetType().Name));
+
+                FluentCardAction actionCard = Host(new FluentCardAction { Content = "点我" });
+                True(actionCard.Focusable && actionCard.IsTabStop, "可点击卡片仍可聚焦");
+                True(actionCard.FocusVisualStyle != null, "可点击卡片仍画库内焦点框");
+            });
+
             Check("折叠面板：默认折叠且状态变更会广播", delegate
             {
                 int raised = 0;
@@ -4003,6 +4041,237 @@ namespace WpfUi.Common.Smoke
                 True(threw, "非 IEnumerable 的 DataSource 按蓝本语义抛异常");
             });
 
+            Check("大数据：数据表格只建视口内的行", delegate
+            {
+                var rows = new List<SmokePerfRow>();
+                for (int i = 0; i < 10000; i++)
+                {
+                    rows.Add(new SmokePerfRow("行 " + i, i));
+                }
+
+                var grid = Shown(new FluentDataGrid { AutoGenerateColumns = true }, 420, 260);
+                grid.ItemsSource = rows;
+                grid.UpdateLayout();
+                PumpDispatcher(60);
+                True(ScrollViewer.GetCanContentScroll(grid), "本库样式不 BasedOn 原生 DataGrid，得自己把条目滚动开回来");
+                int realized = CountVisual(grid, typeof(DataGridRow));
+                True(realized > 0, "首屏至少画出一批行");
+                True(realized < 200, "一万行只建视口内的行（实际 " + realized + " 行）");
+            });
+
+            Check("大数据：下拉框展开只建视口内的条目", delegate
+            {
+                var combo = Shown(new FluentComboBox(), 240, 32);
+                combo.DataSource = PerfRows(10000);
+                combo.IsDropDownOpen = true;
+                combo.UpdateLayout();
+                PumpDispatcher(80);
+                DependencyObject popup = PopupRoot(combo);
+                True(popup != null, "浮层已展开");
+                int realized = CountVisual(popup, typeof(FluentComboBoxItem));
+                True(realized > 0, "浮层里建出了条目");
+                True(realized < 200, "一万条只建视口内的条目（实际 " + realized + " 条）");
+                combo.IsDropDownOpen = false;
+            });
+
+            Check("大数据：多选下拉展开只建视口内的条目且不丢勾选", delegate
+            {
+                var combo = Shown(new FluentCheckComboBox(), 240, 32);
+                combo.DataSource = PerfRows(10000);
+                combo.UpdateLayout();
+                combo.SetItemChecked(7000, true);
+                combo.IsDropDownOpen = true;
+                combo.UpdateLayout();
+                PumpDispatcher(80);
+                DependencyObject popup = PopupRoot(combo);
+                True(popup != null, "浮层已展开");
+                int realized = CountVisual(popup, typeof(FluentCheckComboBoxItem));
+                True(realized > 0, "浮层里建出了条目");
+                True(realized < 200, "一万条只建视口内的条目（实际 " + realized + " 条）");
+                AreEqual(1, combo.CheckedItems.Count, "远端下标的勾在数据侧，容器回收不丢");
+                combo.IsDropDownOpen = false;
+            });
+
+            Check("大数据：树形表格逐条灌根节点不再整表重建", delegate
+            {
+                var grid = new FluentTreeGrid();
+                grid.Columns.Add(new FluentTreeGridColumn("名称", 160));
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 3000; i++)
+                {
+                    grid.RootNodes.Add(new FluentTreeGridNode("节点 " + i));
+                }
+
+                int rows = grid.VisibleRows.Count;
+                long elapsed = watch.ElapsedMilliseconds;
+                AreEqual(3000, rows, "读到行时把合批挂着的重建补掉");
+                True(elapsed < 3000, "逐条 Add 3000 个根节点在 3 秒内（实际 " + elapsed + " ms，未合批时要几十秒）");
+                watch.Restart();
+                grid.RootNodes.RemoveAt(0);
+                watch.Stop();
+                AreEqual(2999, grid.VisibleRows.Count, "移除当场生效，不等下一轮派发");
+            });
+
+            Check("大数据：日志视图首屏不按条目数重画", delegate
+            {
+                var view = new FluentLogView { MaxEntries = 20000 };
+                for (int i = 0; i < 10000; i++)
+                {
+                    view.Info("日志行 " + i + " 的正文内容", "自检");
+                }
+
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                Shown(view, 420, 260);
+                PumpDispatcher(80);
+                long elapsed = watch.ElapsedMilliseconds;
+                True(elapsed < 1500, "一万条首屏在 1.5 秒内（实际 " + elapsed + " ms，按内容高兜底整表重画时要 6 秒以上）");
+                True(view.ActualHeight > 0, "首屏走完了布局");
+            });
+
+            Check("大数据：控制台往同一行里续写不按长度重抄", delegate
+            {
+                var box = Shown(new FluentConsole { MaxLines = 20000 }, 420, 260);
+                string chunk = new string('m', 200);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 5000; i++)
+                {
+                    box.AppendText(chunk);
+                }
+
+                long elapsed = watch.ElapsedMilliseconds;
+                watch.Stop();
+                True(box.LineCount <= 1, "续写没换行仍是一行");
+                True(elapsed < 1500, "一百万字符续写在 1.5 秒内（实际 " + elapsed + " ms，逐段重抄要分钟级）");
+            });
+
+            Check("大数据：图块视图只建视口内的图块且窗口随滚动位移", delegate
+            {
+                var grid = Shown(new FluentGridView(), 420, 300);
+                grid.ItemsSource = PerfRows(8000);
+                grid.UpdateLayout();
+                PumpDispatcher(80);
+                var scroll = NamedElement(grid, "GridScroll") as ScrollViewer;
+                True(scroll != null && ScrollViewer.GetCanContentScroll(scroll), "图块外壳按条目滚动，面板量到的是视口而不是全部图块");
+                int realized = CountVisual(grid, typeof(FluentGridViewItem));
+                True(realized > 0, "首屏画出了图块");
+                True(realized < 300, "八千个图块只建视口内的（实际 " + realized + " 个，用原生 WrapPanel 排是 8000 个）");
+
+                var head = new List<int>();
+                CollectRealizedIndices(grid, grid, head);
+                True(head.Count > 0 && Min(head) == 0, "首屏窗口从头开始（实际 " + Min(head) + " 起）");
+                True(Max(head) < 600, "首屏不预建到尾（最大下标 " + Max(head) + "）");
+
+                grid.SelectedIndex = 7000;
+                grid.UpdateLayout();
+                PumpDispatcher(80);
+                AreEqual(7000, grid.SelectedIndex, "选中在数据侧，容器没生成也记着");
+                AreEqual(0, CountSelectedContainers(grid), "选中项还在视口外，视图上不该有亮点");
+
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * 7000 / 7999);
+                grid.UpdateLayout();
+                PumpDispatcher(80);
+                AreEqual(1, CountSelectedContainers(grid), "滚进视口的选中容器自动带上选中，且只有一个亮点");
+
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);
+                grid.UpdateLayout();
+                PumpDispatcher(80);
+                var tail = new List<int>();
+                CollectRealizedIndices(grid, grid, tail);
+                AreEqual(7000, grid.SelectedIndex, "滚过一整屏选中不丢");
+                True(CountSelectedContainers(grid) <= 1, "回收容器不会留下多余的选中亮点");
+                True(tail.Count > 0 && Max(tail) >= 7999, "滚到底窗口跟到末条（最大下标 " + Max(tail) + "）");
+                True(Min(tail) > 600, "滚到底已经把首屏那批图块丢掉（最小下标 " + Min(tail) + "）");
+                grid.SelectedIndex = -1;
+            });
+
+            Check("大数据：树视图根层只建视口内的节点，选中未生成的节点照样落地", delegate
+            {
+                var nodes = new List<FluentTreeNode>();
+                for (int i = 0; i < 6000; i++)
+                {
+                    nodes.Add(new FluentTreeNode { Text = "节点 " + i });
+                }
+
+                var tree = Shown(new FluentTreeView(), 360, 300);
+                tree.ItemsSource = nodes;
+                tree.UpdateLayout();
+                PumpDispatcher(80);
+                var scroll = FindByType(tree, typeof(ScrollViewer), delegate (DependencyObject d) { return true; }) as ScrollViewer;
+                True(scroll != null && ScrollViewer.GetCanContentScroll(scroll), "树外壳按条目滚动，面板量到的是视口而不是整棵树");
+                int realized = CountVisual(tree, typeof(TreeViewItem));
+                True(realized > 0, "首屏画出了节点");
+                True(realized < 200, "六千个根节点只建视口内的（实际 " + realized + " 个，原生 TreeView 是 6000 个）");
+
+                var middle = nodes[3000];
+                tree.SelectNode(middle);
+                tree.UpdateLayout();
+                PumpDispatcher(80);
+                True(ReferenceEquals(tree.SelectedNode, middle), "目标没生成容器也能选中：选中落在数据侧");
+                True(middle.IsSelected, "选中状态随节点数据走");
+                AreEqual(0, CountSelectedContainers(tree), "容器还没生成，视图上不会有亮点");
+
+                // 按条目数均分的高度把选中项滚进视口，容器生成时应自动带上选中
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * 3000 / (nodes.Count - 1));
+                tree.UpdateLayout();
+                PumpDispatcher(80);
+                AreEqual(1, CountSelectedContainers(tree), "滚过去之后容器亮起来，且只有一个亮点");
+                True(ReferenceEquals(tree.SelectedNode, middle), "选中项进视口前后都读得到");
+
+                var last = nodes[nodes.Count - 1];
+                tree.SelectNode(last);
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);
+                tree.UpdateLayout();
+                PumpDispatcher(80);
+                AreEqual(1, CountSelectedContainers(tree), "选中末条同样只有一个亮点");
+                tree.Rebuild();
+                True(ReferenceEquals(tree.SelectedNode, last), "Rebuild 之后选中按数据侧还原，不受容器重建影响");
+                tree.SelectNode(null);
+                AreEqual(0, CountSelectedContainers(tree), "取消选中把亮点收干净");
+                True(!last.IsSelected && !middle.IsSelected, "取消选中后节点数据上的标记也回收");
+            });
+
+            Check("大数据：树视图键盘链在虚拟化下照样逐条移动", delegate
+            {
+                var items = new List<FluentTreeNode>();
+                for (int i = 0; i < 4000; i++)
+                {
+                    items.Add(new FluentTreeNode { Text = "节点 " + i });
+                }
+
+                var tree = Shown(new FluentTreeView(), 360, 300);
+                tree.ItemsSource = items;
+                tree.UpdateLayout();
+                PumpDispatcher(80);
+                tree.SelectNode(items[0]);
+                tree.UpdateLayout();
+                PumpDispatcher(40);
+                var head = tree.ItemContainerGenerator.ContainerFromIndex(0) as TreeViewItem;
+                True(head != null, "首行容器已生成");
+                Keyboard.Focus(head);
+                PresentationSource source = PresentationSource.FromVisual(tree);
+                True(source != null, "控件挂在呈现源上，键盘事件能走");
+                for (int i = 0; i < 30; i++)
+                {
+                    UIElement sink = (Keyboard.FocusedElement as UIElement) ?? tree;
+                    sink.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Down) { RoutedEvent = UIElement.KeyDownEvent });
+                    tree.UpdateLayout();
+                }
+
+                PumpDispatcher(60);
+                FluentTreeNode moved = tree.SelectedNode;
+                True(moved != null && items.IndexOf(moved) >= 20, "向下 30 次选中跟着走（实际 " + (moved == null ? "null" : moved.Text) + "）");
+                AreEqual(1, CountSelectedContainers(tree), "键盘移动后仍只有一个亮点");
+                var scroll = FindByType(tree, typeof(ScrollViewer), delegate (DependencyObject d) { return true; }) as ScrollViewer;
+                True(scroll != null && scroll.VerticalOffset > 0, "选中项被滚进视口（偏移 " + (scroll == null ? 0 : scroll.VerticalOffset) + "）");
+                UIElement endSink = (Keyboard.FocusedElement as UIElement) ?? tree;
+                endSink.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.End) { RoutedEvent = UIElement.KeyDownEvent });
+                tree.UpdateLayout();
+                PumpDispatcher(60);
+                True(ReferenceEquals(tree.SelectedNode, items[items.Count - 1]), "End 跳到末条（实际 " + (tree.SelectedNode == null ? "null" : tree.SelectedNode.Text) + "）");
+                AreEqual(1, CountSelectedContainers(tree), "跳到末条也只有一个亮点");
+                True(CountVisual(tree, typeof(TreeViewItem)) < 200, "跳到末条也只建视口内的容器（实际 " + CountVisual(tree, typeof(TreeViewItem)) + " 个）");
+            });
+
             Check("树形表格：列与根节点建行、展开折叠、选中随 Rebuild 保留", delegate
             {
                 FluentTreeGrid grid = new FluentTreeGrid();
@@ -7460,6 +7729,128 @@ namespace WpfUi.Common.Smoke
             return control;
         }
 
+        /// <summary>大数据门禁的条目源。</summary>
+        private static List<string> PerfRows(int count)
+        {
+            var items = new List<string>(count);
+            for (int i = 0; i < count; i++)
+            {
+                items.Add("条目 " + i);
+            }
+
+            return items;
+        }
+
+        /// <summary>带尺寸地真正显示控件并返回它：虚拟化门禁要的是走完布局的真树。</summary>
+        private static T Shown<T>(T control, double width, double height) where T : FrameworkElement
+        {
+            control.Width = width;
+            control.Height = height;
+            HostShown(control);
+            return control;
+        }
+
+        /// <summary>数视觉树里某类型的元素个数：容器只该随视口增长，不随条数增长。</summary>
+        private static int CountVisual(DependencyObject root, Type type)
+        {
+            int found = 0;
+            int children = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < children; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(root, i);
+                if (type.IsInstanceOfType(child))
+                {
+                    found++;
+                }
+
+                found += CountVisual(child, type);
+            }
+
+            return found;
+        }
+
+        /// <summary>数视觉树里处于选中态的条目容器：虚拟化下选中靠数据走，视图上同一时刻只能有一个亮点。</summary>
+        private static int CountSelectedContainers(DependencyObject root)
+        {
+            int found = 0;
+            int children = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < children; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(root, i);
+                var box = child as ListBoxItem;
+                if (box != null && box.IsSelected)
+                {
+                    found++;
+                }
+
+                var node = child as TreeViewItem;
+                if (node != null && node.IsSelected)
+                {
+                    found++;
+                }
+
+                found += CountSelectedContainers(child);
+            }
+
+            return found;
+        }
+
+        /// <summary>收集已生成条目容器承载的数据下标，用来核对虚拟化的窗口是否随滚动整体位移。</summary>
+        private static void CollectRealizedIndices(DependencyObject root, ItemsControl owner, List<int> into)
+        {
+            int children = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < children; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(root, i);
+                if (child is ListBoxItem || child is TreeViewItem)
+                {
+                    int index = owner.ItemContainerGenerator.IndexFromContainer(child);
+                    if (index >= 0)
+                    {
+                        into.Add(index);
+                    }
+                }
+
+                CollectRealizedIndices(child, owner, into);
+            }
+        }
+
+        /// <summary>下标区间的两端，读日志方便。</summary>
+        private static int Min(List<int> values)
+        {
+            int best = int.MaxValue;
+            for (int i = 0; i < values.Count; i++)
+            {
+                if (values[i] < best)
+                {
+                    best = values[i];
+                }
+            }
+
+            return best == int.MaxValue ? -1 : best;
+        }
+
+        private static int Max(List<int> values)
+        {
+            int best = int.MinValue;
+            for (int i = 0; i < values.Count; i++)
+            {
+                if (values[i] > best)
+                {
+                    best = values[i];
+                }
+            }
+
+            return best == int.MinValue ? -1 : best;
+        }
+
+        /// <summary>取下拉浮层的可视根：浮层在独立弹窗里，控件自身树下读不到条目容器。</summary>
+        private static DependencyObject PopupRoot(ItemsControl owner)
+        {
+            Popup popup = owner.Template != null ? owner.Template.FindName("PART_Popup", owner) as Popup : null;
+            return popup != null && popup.IsOpen ? popup.Child : null;
+        }
+
         /// <summary>
         /// 用常规窗口承载控件：标题栏要读 Window.ResizeMode / Title，
         /// 而 Host 为了避开 AllowsTransparency 限制用的是无边框窗口，不适合这组断言。
@@ -9099,6 +9490,20 @@ namespace WpfUi.Common.Smoke
             EnterCount++;
             LastMode = e.Mode;
         }
+    }
+
+    /// <summary>大数据门禁的行样例：两列自动生成，够让表格算出真实行宽。</summary>
+    public class SmokePerfRow
+    {
+        public SmokePerfRow(string name, int value)
+        {
+            Name = name;
+            Value = value;
+        }
+
+        public string Name { get; set; }
+
+        public int Value { get; set; }
     }
 
     /// <summary>属性网格自检的样例对象：两个中文分类、一条只读行与一条不可浏览行。</summary>

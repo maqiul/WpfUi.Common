@@ -26,7 +26,7 @@
             <ui:FluentScrollViewer x:Name="GridScroll"
                                    Focusable="False"
                                    Padding="{TemplateBinding Padding}"
-                                   ScrollViewer.CanContentScroll="False">
+                                   ScrollViewer.CanContentScroll="True">
                 <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
             </ui:FluentScrollViewer>
         </Border>
@@ -122,10 +122,15 @@
         <Setter Property="Padding" Value="2" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <!--
+          换行排布但只生成视口内的图块：原生 WrapPanel 是纯布局面板，一万块就把一万块全实例化，
+          这里换成库内的 VirtualWrapPanel（自报 IScrollInfo，像素滚动语义不变），
+          配套的滚动宿主因此要走条目滚动（见 FluentGridViewShellTemplate 的 CanContentScroll）。
+        -->
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
-                    <WrapPanel HorizontalAlignment="Left" />
+                    <ui:VirtualWrapPanel HorizontalAlignment="Left" />
                 </ItemsPanelTemplate>
             </Setter.Value>
         </Setter>
@@ -517,6 +522,10 @@
         <Setter Property="ColumnHeaderHeight" Value="36" />
         <Setter Property="RowHeight" Value="32" />
         <Setter Property="RowHeaderWidth" Value="0" />
+        <!-- 本库的隐式样式不 BasedOn 原生 DataGrid 样式，原生那条 setter 于是丢了：
+             ScrollViewer.CanContentScroll 对 DataGrid 的元数据默认是 False，缺这条就退回像素滚动，
+             行虚拟化整体失效（一万行首屏 21 秒、每帧 1 秒）。补回条目滚动，与原生同语义。 -->
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="ColumnHeaderStyle" Value="{StaticResource FluentDataGridColumnHeaderStyle}" />
         <Setter Property="RowStyle" Value="{StaticResource FluentDataGridRowStyle}" />
         <Setter Property="CellStyle" Value="{StaticResource FluentDataGridCellStyle}" />

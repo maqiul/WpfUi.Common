@@ -34,6 +34,7 @@ namespace WpfUi.Common.Controls
         private readonly Func<double> _rowHeight;
         private readonly Action<DrawingContext, int, Rect> _paintRow;
         private ScrollViewer _scroll;
+        private bool _viewportPending;
 
         internal LogRowSurface(Func<int> rowCount, Func<double> rowHeight, Action<DrawingContext, int, Rect> paintRow)
         {
@@ -76,6 +77,43 @@ namespace WpfUi.Common.Controls
             InvalidateVisual();
         }
 
+        /// <summary>
+        /// 这一帧真正能看见多高。排布完成之前滚动宿主还没拿到约束，<c>ViewportHeight</c> 与
+        /// <see cref="FrameworkElement.ActualHeight" /> 都是 0，此时按面自身高度（= 行高 × 行数）画
+        /// 等于把整份日志重画一遍（实测 1 万行首屏 6.7 秒）。未知的那一帧只画一行占位，
+        /// 并挂一次 <c>Loaded</c> 优先级重画，等排布结果出来再补上真正的视口。
+        /// </summary>
+        private double VisibleHeight(ScrollViewer scroll, double rowHeight)
+        {
+            double visible;
+            if (scroll != null)
+            {
+                visible = scroll.ViewportHeight > 0 ? scroll.ViewportHeight : scroll.ActualHeight;
+            }
+            else
+            {
+                Window host = Window.GetWindow(this);
+                visible = host != null && host.ActualHeight > 0 ? host.ActualHeight : ActualHeight;
+            }
+
+            if (visible > 0)
+            {
+                return visible;
+            }
+
+            if (!_viewportPending)
+            {
+                _viewportPending = true;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(delegate
+                {
+                    _viewportPending = false;
+                    InvalidateVisual();
+                }));
+            }
+
+            return rowHeight;
+        }
+
         /// <summary>把行内容重画一遍（选中、悬停、主题切换这类不改尺寸的变化用）。</summary>
         internal void Repaint()
         {
@@ -103,11 +141,7 @@ namespace WpfUi.Common.Controls
 
             ScrollViewer scroll = ScrollHost;
             double top = scroll != null ? scroll.VerticalOffset : 0;
-            double viewport = scroll != null && scroll.ViewportHeight > 0 ? scroll.ViewportHeight : ActualHeight;
-            if (viewport <= 0)
-            {
-                viewport = rowHeight;
-            }
+            double viewport = VisibleHeight(scroll, rowHeight);
 
             int first = Math.Max(0, (int)(top / rowHeight));
             int last = Math.Min(rows - 1, (int)((top + viewport) / rowHeight) + 1);

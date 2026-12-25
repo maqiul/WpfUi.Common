@@ -1557,7 +1557,7 @@ namespace WpfUi.Common.Controls
         /// <summary>画一行的文本段，返回实际占用宽度（光标要落在末尾）。多段超出可视区的部分靠裁剪收边。</summary>
         private double PaintRuns(DrawingContext drawingContext, ConsoleLine line, Rect area, FluentPalette palette)
         {
-            List<ConsoleRun> runs = line.Runs;
+            List<ConsoleRun> runs = line.RunsForPaint();
             if (runs.Count == 0)
             {
                 return 0;
@@ -1800,6 +1800,8 @@ namespace WpfUi.Common.Controls
         {
             internal readonly List<ConsoleRun> Runs = new List<ConsoleRun>();
             internal readonly StringBuilder Plain = new StringBuilder();
+            private StringBuilder _tail;
+            private int _tailColor;
             internal readonly DateTime Stamp = DateTime.Now;
             internal FluentLogLevel Level;
             internal bool Bold;
@@ -1815,23 +1817,53 @@ namespace WpfUi.Common.Controls
             {
                 Runs.Clear();
                 Plain.Clear();
+                _tail = null;
                 Bold = false;
             }
 
+            /// <summary>
+            /// 追加一段文本。同色文本先进 <c>_tail</c> 缓冲，换色或结清时才落成 <see cref="ConsoleRun" />：
+            /// 早先是把尾巴字符串 <c>+=</c> 一下，宿主逐字符写入时每次都要重抄整段，一段 6 万字符能拖到 0.4 秒，
+            /// 8 千行 × 128 字符的日志要 106 秒。
+            /// </summary>
             internal void Append(string text, int color, FluentLogLevel level)
             {
                 Level = level;
                 Plain.Append(text);
-                if (Runs.Count > 0 && Runs[Runs.Count - 1].Color == color)
+                if (_tail != null && _tailColor != color)
                 {
-                    ConsoleRun tail = Runs[Runs.Count - 1];
-                    tail.Text += text;
-                    Runs[Runs.Count - 1] = tail;
+                    SettleTail();
+                }
+
+                if (_tail == null)
+                {
+                    _tail = new StringBuilder();
+                    _tailColor = color;
+                }
+
+                _tail.Append(text);
+            }
+
+            /// <summary>取本轮要绘制的文本段：先把尾巴上那段还没结清的文本收进列表。</summary>
+            internal List<ConsoleRun> RunsForPaint()
+            {
+                SettleTail();
+                return Runs;
+            }
+
+            private void SettleTail()
+            {
+                if (_tail == null)
+                {
                     return;
                 }
 
-                var run = new ConsoleRun { Text = text, Color = color };
-                Runs.Add(run);
+                if (_tail.Length > 0)
+                {
+                    Runs.Add(new ConsoleRun { Text = _tail.ToString(), Color = _tailColor });
+                }
+
+                _tail = null;
             }
         }
 

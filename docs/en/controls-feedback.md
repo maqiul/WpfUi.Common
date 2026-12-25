@@ -4,6 +4,7 @@
 
 This document covers the WpfUi.Common controls that communicate status and results to the user: `FluentProgressBar`, `FluentProgressRing`, `FluentStepBar`, `FluentTaskbarProgress`, `FluentInfoBar`, `FluentBadge`, `FluentInfoBadge`, `FluentSnackbar`, `FluentErrorProvider`, `FluentLoadingScreen`, `FluentChatBubble`, `FluentEmptyState`, `FluentSkeleton`.
 
+- The purely presentational controls in this chapter do not participate in focus: `FluentEmptyState`, `FluentInfoBadge`, `FluentInfoBar`, `FluentProgressBar`, `FluentProgressRing` and `FluentStepBar` follow the same rule as `FluentCard`, with `Focusable` and `IsTabStop` both false (the blueprint treats them as panels / labels); `FluentShield` derives from `ButtonBase` and stays focusable.
 - All types live in the namespace `WpfUi.Common.Controls`, assembly `WpfUi.Common`. Use a single XAML prefix:
 
 ```xml

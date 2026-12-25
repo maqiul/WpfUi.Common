@@ -17,6 +17,7 @@ namespace WpfUi.Common.Controls
     {
         static FluentCard()
         {
+            FluentContainerDefaults.Apply(typeof(FluentCard));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentCard), new FrameworkPropertyMetadata(typeof(FluentCard)));
             PaddingProperty.OverrideMetadata(typeof(FluentCard), new FrameworkPropertyMetadata(new Thickness(FluentMetrics.PageMargin)));
         }

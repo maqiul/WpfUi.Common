@@ -389,6 +389,12 @@
         <Setter Property="ItemContainerStyle" Value="{DynamicResource FluentTreeViewItemStyle}" />
         <!-- 数据项是 FluentTreeNode 时，展开状态与节点双向同步 -->
         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+        <!--
+          选中状态同样落在数据侧。根层虚拟化之后，未展开/未滚到的节点根本没有容器，
+          只靠容器 IsSelected 的程序化选中会静默失败；绑定让容器一被生成就带上选中。
+          绑定让容器一被生成就带上选中；单选仍由 TreeView 维持，换选时旧容器的取消会回写到旧节点。
+        -->
+        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TreeViewItem}">
@@ -458,6 +464,21 @@
         <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource UiFocusVisual}" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource FluentTreeViewItemStyle}" />
+        <!--
+          根层条目虚拟化。三件事缺一不可，实测（4000 个根节点，460x380 视口）：
+          只换面板 + 开条目滚动仍是 4000 个容器、首屏 1.5 秒；三条一起上才是 19~24 个容器、90~130 毫秒。
+          最后一条最容易漏：VirtualizingStackPanel 读的是宿主 ItemsControl 上的 IsVirtualizing，
+          TreeView 这条链上它没生效，必须显式写死（原生 TreeView 同款配方同样如此）。
+          展开出来的子层由父容器持有，不在虚拟化范围内——那一层要控量得靠使用方自己按需加载。
+        -->
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ui:FluentTreeView}">
@@ -467,7 +488,7 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding CornerRadius}"
                             SnapsToDevicePixels="True">
-                        <ui:FluentScrollViewer Focusable="False" Padding="{TemplateBinding Padding}">
+                        <ui:FluentScrollViewer Focusable="False" Padding="{TemplateBinding Padding}" CanContentScroll="True">
                             <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                         </ui:FluentScrollViewer>
                     </Border>

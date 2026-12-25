@@ -35,6 +35,7 @@ namespace WpfUi.Common.Controls
 
         static FluentProgressRing()
         {
+            FluentContainerDefaults.Apply(typeof(FluentProgressRing));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentProgressRing), new FrameworkPropertyMetadata(typeof(FluentProgressRing)));
         }
 

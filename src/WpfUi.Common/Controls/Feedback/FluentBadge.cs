@@ -91,6 +91,7 @@ namespace WpfUi.Common.Controls
 
         static FluentInfoBadge()
         {
+            FluentContainerDefaults.Apply(typeof(FluentInfoBadge));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentInfoBadge), new FrameworkPropertyMetadata(typeof(FluentInfoBadge)));
         }
 

@@ -36,6 +36,7 @@ namespace WpfUi.Common.Controls
 
         static FluentProgressBar()
         {
+            FluentContainerDefaults.Apply(typeof(FluentProgressBar));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentProgressBar), new FrameworkPropertyMetadata(typeof(FluentProgressBar)));
 
             // RangeBase 默认 0~1（滑条用的），进度条要跟 WinformUi 一样是百分比刻度；

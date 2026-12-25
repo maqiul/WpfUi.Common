@@ -25,6 +25,7 @@ namespace WpfUi.Common.Controls
     {
         static FluentEmptyState()
         {
+            FluentContainerDefaults.Apply(typeof(FluentEmptyState));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentEmptyState), new FrameworkPropertyMetadata(typeof(FluentEmptyState)));
         }
 

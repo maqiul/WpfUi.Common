@@ -43,6 +43,11 @@ namespace WpfUi.Common.Controls
     [Description("步骤条，圆标 + 连接线，支持横竖排列、成功与失败态。")]
     public class FluentStepBar : Control
     {
+        static FluentStepBar()
+        {
+            FluentContainerDefaults.Apply(typeof(FluentStepBar));
+        }
+
         /// <summary>圆标直径。</summary>
         public const double MarkerSize = 28;
 

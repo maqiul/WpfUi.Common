@@ -427,6 +427,11 @@ Fluent 下拉框:直接继承原生 `ComboBox`,外壳与文本框同款(四态�
                    PlaceholderText="请选择省份" Width="200" />
 ```
 
+### 备注
+
+- **下拉只建视口内的条目**：`ComboBox` 的原生 `ItemsPanel` 是 `StackPanel`，而 `ScrollViewer.CanContentScroll` 对非 `ItemsControl` 元素的元数据默认是 `False`——两处都得在本库样式里补上：浮层的 `FluentScrollViewer` 设 `CanContentScroll="True"`，`ItemsPanel` 换成 `VirtualizingStackPanel`。实测 1 万条展开从 11.1 秒降到 26 ms，浮层里只有 12 个条目容器。条目回收不影响选择框文字：`ApplyTextToContainers` 对拿不到容器的下标直接跳过，`PrepareContainerForItemOverride` 在实化时补写。
+
+
 ## FluentCheckComboBox
 
 多选下拉框:一枚 Fluent 输入壳 + 箭头,展开后是可勾选的条目列表,勾选项按分隔符汇总在壳内。派生自 `ItemsControl`(多选没有「唯一选中项」语义,不走 Selector),勾选集合按条目对象保存,中间插入/删除不会串位,换数据源时自动丢弃已不在列表里的项并广播 `CheckedItemsChanged`。
@@ -485,6 +490,11 @@ picker.ItemCheck += delegate(object sender, FluentItemCheckEventArgs e)
     e.Cancel = !CanToggle(e.Index);
 };
 ```
+
+### 备注
+
+- **勾选态不随容器回收丢失**：勾存在控件侧的 `_checked` 列表里，容器在 `PrepareContainerForItemOverride` 时按数据回读状态，因此下拉换成 `VirtualizingStackPanel`、浮层 `FluentScrollViewer` 开 `CanContentScroll="True"` 之后，滚出再滚回 1 万条里的第 7000 项仍然是勾上的。`ItemsControl` 的默认面板是 `StackPanel`，不改这里浮层会一次性生成全部容器（实测展开 7.6 秒）。
+
 
 ## FluentPinBox
 

@@ -77,6 +77,7 @@ namespace WpfUi.Common.Controls
 
         static FluentTransitioningContentControl()
         {
+            FluentContainerDefaults.Apply(typeof(FluentTransitioningContentControl));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentTransitioningContentControl),
                 new FrameworkPropertyMetadata(typeof(FluentTransitioningContentControl)));
         }

@@ -320,6 +320,14 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <!-- 勾选态存在控件的 _checked 里、容器在 Prepare 时回读，所以换虚拟面板不丢勾选；ItemsControl 默认面板是 StackPanel，不改这里浮层会一次性生成全部容器 -->
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
         <Setter Property="ItemContainerStyle" Value="{StaticResource FluentCheckComboBoxItemStyle}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -407,7 +415,7 @@
                                     BorderThickness="{DynamicResource ControlBorderThickness}"
                                     CornerRadius="{DynamicResource OverlayCornerRadius}"
                                     SnapsToDevicePixels="True">
-                                <ui:FluentScrollViewer Focusable="False" Padding="0,4" VerticalScrollBarVisibility="Auto">
+                                <ui:FluentScrollViewer Focusable="False" Padding="0,4" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
                                     <ItemsPresenter />
                                 </ui:FluentScrollViewer>
                             </Border>

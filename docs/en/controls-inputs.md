@@ -428,6 +428,11 @@ No custom events; use the native `SelectionChanged`, `DropDownOpened`, `DropDown
                    PlaceholderText="Select a province" Width="200" />
 ```
 
+### Notes
+
+- **The drop-down realizes only the items inside the viewport**: the native ComboBox `ItemsPanel` is a `StackPanel`, and the metadata default of `ScrollViewer.CanContentScroll` is `False` for elements that are not `ItemsControl` derivatives. Both gaps are closed in this library style: the popup `FluentScrollViewer` sets `CanContentScroll="True"` and `ItemsPanel` becomes a `VirtualizingStackPanel`. Measured, opening 10k items went from 11.1 s to 26 ms with 12 item containers realized. Recycling does not disturb the selection box text: `ApplyTextToContainers` skips indices with no container and `PrepareContainerForItemOverride` writes the text when the container is realized.
+
+
 ## FluentCheckComboBox
 
 A multi-select drop-down: a Fluent input shell with an arrow that opens a list of checkable items, the checked ones summarized inside the shell behind a separator. Derived from `ItemsControl` (multi-selection has no "single selected item" semantics, so Selector is not used); the checked set is stored per item object, so inserting or removing in the middle cannot shift it, and swapping the data source drops items no longer in the list automatically and raises `CheckedItemsChanged`.
@@ -486,6 +491,11 @@ picker.ItemCheck += delegate(object sender, FluentItemCheckEventArgs e)
     e.Cancel = !CanToggle(e.Index);
 };
 ```
+
+### Notes
+
+- **Checked state survives container recycling**: checks live in the control-side `_checked` list and each container reads its state back from data in `PrepareContainerForItemOverride`, so switching the drop-down to a `VirtualizingStackPanel` and setting `CanContentScroll="True"` on the popup `FluentScrollViewer` keeps item 7000 of 10k checked after it scrolls out and back. The default `ItemsControl` panel is a `StackPanel`; without the change the popup realizes every container at once (measured 7.6 s to open).
+
 
 ## FluentPinBox
 

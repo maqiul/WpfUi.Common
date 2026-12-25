@@ -39,6 +39,7 @@ namespace WpfUi.Common.Controls
 
         static FluentClientAreaBorder()
         {
+            FluentContainerDefaults.Apply(typeof(FluentClientAreaBorder));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentClientAreaBorder), new FrameworkPropertyMetadata(typeof(FluentClientAreaBorder)));
             PaddingProperty.OverrideMetadata(typeof(FluentClientAreaBorder), new FrameworkPropertyMetadata(new Thickness(0), OnPaddingChanged));
         }

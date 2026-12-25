@@ -4,6 +4,7 @@
 
 本篇介绍 WpfUi.Common 中用于向用户传达状态与结果的控件：`FluentProgressBar`、`FluentProgressRing`、`FluentStepBar`、`FluentTaskbarProgress`、`FluentInfoBar`、`FluentBadge`、`FluentInfoBadge`、`FluentSnackbar`、`FluentErrorProvider`、`FluentLoadingScreen`、`FluentChatBubble`、`FluentEmptyState`、`FluentSkeleton`。
 
+- 本篇的纯展示控件不参与焦点：`FluentEmptyState`、`FluentInfoBadge`、`FluentInfoBar`、`FluentProgressBar`、`FluentProgressRing`、`FluentStepBar` 与 `FluentCard` 同口径，`Focusable` / `IsTabStop` 均为 False（蓝本是 Panel / Label 语义）；`FluentShield` 派生自 `ButtonBase`，照常可聚焦。
 - 所有类型位于命名空间 `WpfUi.Common.Controls`，程序集 `WpfUi.Common`。XAML 前缀统一用：
 
 ```xml

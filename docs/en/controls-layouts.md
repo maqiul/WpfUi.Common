@@ -40,6 +40,7 @@ A Fluent card: one rounded surface with a 1px stroke, hosting arbitrary single-e
 
 - The style template is a Border (corner radius + stroke) plus a ContentPresenter; Foreground uses TextFillPrimaryBrush and the font uses UiTextFontFamily / BodyFontSize. For a radius above 8, or for a square corner, set CornerRadius directly.
 - Use `FluentCardAction` when clickable semantics are needed, and `FluentCardColor` when a status color bar is needed.
+- Container semantics: `FluentCard` has both `Focusable` and `IsTabStop` set to false (the blueprint’s `FluentCard` derives from `Panel`), so it never takes a Tab stop and can never be handed a focus rectangle by gaining keyboard focus — a host no longer has to ship a trigger-free template just because “clicking the panel adds an outer border”. The same rule covers `FluentCardColor`, `FluentClientAreaBorder`, `FluentStatusStrip` / `FluentStatusBar` and `FluentArc` here, plus `FluentEmptyState` / `FluentInfoBadge` / `FluentInfoBar` / `FluentProgressBar` / `FluentProgressRing` / `FluentStepBar` in `controls-feedback.md`, `FluentTimeline` / `FluentTimelineItem` in `controls-collections.md`, and `FluentTransitioningContentControl` in `controls-widgets.md`. Use `FluentCardAction` when clicking is the point; if a host sets a container back to `Focusable=True`, it has to supply the focus visual itself (the library no longer does).
 
 ## FluentCardAction
 

@@ -40,6 +40,7 @@ Fluent 卡片:一层圆角表面加 1px 描边,承载任意单元素内容;对�
 
 - 样式模板为「Border(圆角 + 描边)+ ContentPresenter」,Foreground 取 TextFillPrimaryBrush,字体取 UiTextFontFamily / BodyFontSize;圆角大于 8 或需要平角时直接设 CornerRadius。
 - 需要可点击语义时改用 `FluentCardAction`,需要状态色条时改用 `FluentCardColor`。
+- 纯容器口径:`FluentCard` 的 `Focusable` 与 `IsTabStop` 都是 False(蓝本 `FluentCard` 派生自 `Panel`),既不占 Tab 位,也不可能因拿到键盘焦点而被套一圈焦点框——宿主不必再为「点一下面板就多出外边框」去写零 Trigger 的覆盖样式。库里同口径的还有 `FluentCardColor`、`FluentClientAreaBorder`、`FluentStatusStrip` / `FluentStatusBar`、`FluentArc`,以及 `controls-feedback.md` 的 `FluentEmptyState` / `FluentInfoBadge` / `FluentInfoBar` / `FluentProgressBar` / `FluentProgressRing` / `FluentStepBar`、`controls-collections.md` 的 `FluentTimeline` / `FluentTimelineItem`、`controls-widgets.md` 的 `FluentTransitioningContentControl`。要可点击语义就用 `FluentCardAction`;若宿主自己把容器设回 `Focusable=True`,焦点框样式也得自己给(库不再代设)。
 
 ## FluentCardAction
 

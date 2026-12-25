@@ -4,6 +4,8 @@
 
 本章覆盖 `WpfUi.Common.Controls` 命名空间中负责“列表、树、表格、穿梭、分页、属性编辑、时间线、日志”的十三个控件：`FluentListBox`、`FluentCheckedListBox`、`FluentListView`、`FluentTreeView`、`FluentDataGrid`、`FluentGridView`、`FluentTreeGrid`、`FluentTransfer`、`FluentPagination`、`FluentPropertyGrid`、`FluentTimeline`、`FluentLogView`、`FluentConsole`，以及它们的配套模型类型（`FluentTreeNode`、`FluentGridViewItem`、`FluentTreeGridColumn` / `FluentTreeGridNode` / `FluentTreeGridRow`、`FluentPropertyGridRow`、`FluentTimelineItem` / `FluentTimelineState`、`FluentLogEntry` / `FluentLogLevel` / `FluentLogLevels` / `FluentLogSearchFields` / `FluentLogExportFormat` / `FluentLogEntryEventArgs` / `FluentLogTrimmedEventArgs` / `FluentLogTraceListener` / `FluentLogWriter`、`FluentConsoleAnsi` / `FluentConsoleLineEventArgs`）。全部控件在构造时调用 `ApplicationThemeManager.EnsureInstalled(this)`，外观取主题令牌，随主题切换自动换肤；样式分别落在 `Themes/Controls/FluentList.xaml`（列表族与树）、`FluentData.xaml`（图块网格、树形表格、数据表格）、`FluentProperty.xaml`（属性网格）、`FluentMisc.xaml`（时间线及其条目）、`FluentLog.xaml`（日志视图与流式终端），由 `Themes/Controls.xaml` 汇总、`Themes/Generic.xaml` 装载。`FluentTransfer` 不自绘也不单独落样式，它由本库的 `FluentListBox` 与 `FluentButton` 在代码里组合而成；`FluentLogView` 与 `FluentConsole` 则相反，两者都不套 `ItemsControl`，行由内部件 `LogRowSurface` 自绘。
 
+纯展示的时间线不参与焦点：`FluentTimeline` 与条目类 `FluentTimelineItem` 的 `Focusable` / `IsTabStop` 均为 False，Tab 键会直接跳过它们（同口径见 `controls-layouts.md` 的 FluentCard 备注）。
+
 XAML 统一使用：
 
 ```xml
@@ -143,6 +145,7 @@ public sealed class ListDemoPanel : StackPanel
 - `TextSelector` 与 `DisplayMemberPath` 同时给出时，委托赢的不只是取字口径：WPF 会往容器上挂一个内部的 `DisplayMemberTemplateSelector`，内容换成委托给的字符串后它仍按路径去绑这个字符串，结果是「内容明明有字、行里一片空白」。因此委托生效期间本库会摘掉那个内部选择器（只认框架自己的类型，宿主设的 `ItemTemplateSelector` 原样保留），撤掉委托时由容器重新生成流程挂回，路径口径照常生效。列表族（`FluentListBox` / `FluentComboBox` 下拉行 / `FluentCheckComboBox` / `FluentDropDownList` / `FluentButtonGroup`）走的是同一条路。
 - `DataSource` / `DataMember` 走 `FluentListBinding` 反射展开，本库不引 `System.Data`；`DataSet` 不给 `DataMember` 时枚举到的是表而非行（与蓝本一致）。换 `DataSource` 或 `DataMember` 才会重挂 `ItemsSource`，同一实例（`Equals` 相等）赋值不重解析。
 - 禁用态由模板触发器统一换成 `ControlFillDisabled` 底与 `TextFillDisabled` 文字色。
+- 实测基线（.NET 8，420×260 窗口，首屏含一次渲染）：5 万条首屏 90–100 ms、视觉树里恒定 15–18 个容器、每帧滚动 13–20 ms。这条线也是数据族其余控件的对照口径。
 
 ## FluentCheckedListBox
 
@@ -300,14 +303,14 @@ Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP
 | Items / ItemsSource | 继承 | — | 蓝本的 `RootNodes` 在这里就是往 `Items` / `ItemsSource` 放 `FluentTreeNode` 实例。 |
 | RootNodes | ItemCollection | 同 `Items`（只读，`[Browsable(false)]`） | 蓝本 `RootNodes` 的同名别名：返回的就是 `ItemsControl.Items` **本身**，同一实例而非快照，`Items.Add` 与 `RootNodes.Add` 完全等价，蓝本的 `treeView.RootNodes.Add(node)` 可原样搬过来。原生名 `Items` 仍是主用法，XAML 隐式集合也写 `Items`。 |
 | ItemTemplate | DataTemplate | 构造时预置内置层级模板 | 模板内容为「图标 + 文字」的水平 `StackPanel`，子层级绑定 `FluentTreeNode.Nodes`；用户在 XAML 或代码里另赋 `ItemTemplate` / `ItemTemplateSelector` 即覆盖。 |
-| SelectedNode | FluentTreeNode | null | 类型化的选中节点，对应蓝本同名属性（`[Browsable(false)]`，不参与设计器）。读取时把 `SelectedItem` 归一为节点数据：数据绑定形态下 `SelectedItem` 直接就是 `FluentTreeNode`，往 `Items` 里塞 `TreeViewItem` 时取其 `DataContext`。**写入**会沿数据树定位该节点、逐层展开祖先容器并选中；节点不在树里或容器生成不出来时是空操作；赋 null 取消当前选中。 |
+| SelectedNode | FluentTreeNode | null | 类型化的选中节点，对应蓝本同名属性（`[Browsable(false)]`，不参与设计器）。读取时把 `SelectedItem` 归一为节点数据：数据绑定形态下 `SelectedItem` 直接就是 `FluentTreeNode`，往 `Items` 里塞 `TreeViewItem` 时取其 `DataContext`；选中还留在数据侧而容器没生成时，回落到该节点。**写入**会沿数据树定位该节点、把各级祖先的 `IsExpanded` 逐层展开、再把节点的 `IsSelected` 置上，因此节点在不在视口里都能选中；节点不在树里时是空操作；赋 null 取消当前选中。 |
 
 ### 事件
 
 | 事件 | 签名 | 说明 |
 | --- | --- | --- |
 | NodeExpandedChanged | `EventHandler<FluentTreeNodeEventArgs>` | 控件在 `TreeViewItem.Expanded` / `Collapsed` 路由事件上挂处理器后转发；参数 `Node` 为对应的 `FluentTreeNode`，数据不是该类型时为 null。 |
-| SelectedNodeChanged | `event EventHandler`（`EventArgs.Empty`） | 选中节点变化后触发，命名对齐蓝本。挂在 `Selector.SelectedItem` 的属性变化回调上，因此点选、键盘切换、代码写 `SelectedNode` / `SelectedItem` 都会触发。派生类可覆写 `OnSelectedNodeChanged(EventArgs)`。 |
+| SelectedNodeChanged | `event EventHandler`（`EventArgs.Empty`） | 选中节点变化后触发，命名对齐蓝本。挂在 `Selector.SelectedItem` 的属性变化回调上，因此点选、键盘切换、代码写 `SelectedNode` / `SelectedItem` 都会触发；按节点身份去重，选中先落数据、容器后进视口点亮不会重复通知。派生类可覆写 `OnSelectedNodeChanged(EventArgs)`。 |
 
 选中变化既可用原生 `Selector.SelectionChanged`，也可用蓝本命名的 `SelectedNodeChanged`。
 
@@ -315,7 +318,7 @@ Fluent 树视图：继承原生 `TreeView`，行高 30 DIP、每层缩进 18 DIP
 
 | 方法 | 说明 |
 | --- | --- |
-| void SelectNode(FluentTreeNode node) | 选中指定节点：先在数据树里找到从根到该节点的路径，再逐层取出（必要时补排版生成）条目容器、把各级祖先展开，最后把末级容器置为选中。传 null 取消当前选中。等价于给 `SelectedNode` 赋值。 |
+| void SelectNode(FluentTreeNode node) | 选中指定节点：先在数据树里找到从根到该节点的路径（不在树里就空操作），再把各级祖先的 `IsExpanded` 按数据展开、把目标节点的 `IsSelected` 置上，并清掉原先记在数据侧的选中。根层虚拟化下目标可能还没有容器，选中照样成立，等它滚进视口由样式绑定点亮。传 null 取消当前选中。等价于给 `SelectedNode` 赋值。 |
 | void Rebuild() | 蓝本同名方法：把数据树重新灌进条目容器——挂了 `ItemsSource` 就摘掉再挂回，否则按 `Items` 当前内容清空重填，随后补一次排版。WPF 下 `FluentTreeNode` 自带属性通知、`Nodes` 是可通知集合，**正常改数据不需要调用**；只在换绑了不支持通知的数据源、或复用同一批对象改完内容界面没跟上时兜底。调用后按**对象引用**还原原先选中的节点（走 `SelectNode`，祖先链会被展开），不会像重新赋值 `ItemsSource` 那样把选择丢掉。 |
 
 ### 示例
@@ -364,6 +367,7 @@ private void OnNodeExpandedChanged(object sender, FluentTreeNodeEventArgs e)
 | Icon | IconElement | null | 节点图标。`IconElement` 带 `IconElementTypeConverter`，XAML 里可直接写图标名字符串；C# 侧有 `SymbolRegular` / `SymbolFilled` 到 `IconElement` 的隐式转换。 |
 | Tag | object | null | 随节点携带的业务数据。 |
 | IsExpanded | bool | `false` | 展开状态；`FluentTreeViewItemStyle` 里以 `IsExpanded` 双向绑定与容器同步，改值即刷新界面并触发 `NodeExpandedChanged`。 |
+| IsSelected | bool | `false` | 选中状态；同样在 `FluentTreeViewItemStyle` 里双向绑定。根层虚拟化后容器可能不存在，程序化选中只能落在这里（见 `SelectNode`），单选仍由 `TreeView` 维持——换选时旧节点的这项被写回 `false`。 |
 | Nodes | ObservableCollection&lt;FluentTreeNode&gt; | 构造时创建的空集合 | 子节点；保留 setter 以便 XAML 里用隐式集合语法写树。集合变化由 `ObservableCollection` 自动反映。构造时创建的是带**成环守卫**的子类：把节点装进它自己或它的后代里会抛 `ArgumentException`（蓝本同名守卫），避免层级遍历死循环；用 setter 换成外部普通集合就没有这层防护。 |
 
 构造函数只有一个无参版本 `FluentTreeNode()`（蓝本的 `FluentTreeNode(string, params FluentTreeNode[])` 重载未提供，请用对象初始化器 + `Nodes.Add`）。
@@ -375,6 +379,9 @@ private void OnNodeExpandedChanged(object sender, FluentTreeNodeEventArgs e)
 - 无子节点的分支由模板触发器把箭头收起（`HasItems` 为 False），点箭头只展开不选中，点其余区域选中行。
 - 绑定自有数据类时用 `HierarchicalDataTemplate`，并把 `ItemsSource` 指向子集合属性；此时 `NodeExpandedChanged` 的参数 `Node` 为 null。
 - 按字段取文本（`DisplayMemberPath`）要先把手上的模板置空：`tree.ItemTemplate = null; tree.DisplayMemberPath = "Name";`。构造时预置了匹配 `FluentTreeNode` 的层级模板，而原生 `ItemsControl` 认定 `DisplayMemberPath` 与 `ItemTemplate` / `ItemTemplateSelector` 互斥，直接设路径会抛异常（原生 `ListBox` 同款语义，不是本库的限制）。
+- **根层做了条目虚拟化**：样式里三条一起上——`ItemsPanel` 换成 `VirtualizingStackPanel`、外壳 `CanContentScroll="True"`、以及最容易漏的 `VirtualizingPanel.IsVirtualizing="True"`（原生 `TreeView` 这条链上它不随面板继承，必须显式写死）。实测 4000 个根节点、460×380 视口：首屏 90~120 ms、只建 20 上下个容器、滚动每帧 9~16 ms；同口径原生 `TreeView` 是 2.4~3 s、4000 个容器、每帧 132 ms，本库修复前是 6.1 s。
+- **选中跟着数据走**：`FluentTreeNode.IsSelected` 与容器双向绑定（与 `IsExpanded` 同一口径），因此 `SelectedNode`/`SelectNode` 对还没生成容器的节点照样有效——赋值时先写数据、并把各级祖先的 `IsExpanded` 逐层展开，等节点滚进视口自然点亮；`SelectedNodeChanged` 按节点去重，不会因「数据先中、容器后亮」报两次。滚出视口、`Rebuild`、折叠父级后选中都不丢，也不会出现第二个亮点；节点被移出树或整表重置时期望选中随即回收。
+- 展开出来的**子层不在虚拟化范围内**：子容器由父 `TreeViewItem` 持有，一展开就整层实化。单层子项很多时请按需加载（展开时再填 `Nodes`），或改用 `FluentTreeGrid`（行虚拟化，1 万节点首屏 100 ms）。
 
 ## FluentDataGrid
 
@@ -434,10 +441,11 @@ grid.ItemsSource = orders;   // orders 为业务侧的 List<T> 或 ObservableCol
 - 只读语义直接用原生 `IsReadOnly`（表级）与列/单元格 `IsReadOnly`；编辑态视觉（输入底 `ControlFillInputActive` + 2 宽强调描边）只出现在可编辑单元格上。
 - 滚动条由本库 `FluentScrollBar` 样式接管，不再需要蓝本那样的窗口子类化换肤。
 - 主题切换时只做一次 `InvalidateMeasure()`，用于修正星号列宽与表头对齐。
+- **行虚拟化由本库样式自己补齐**：`FluentDataGrid` 的隐式样式不 `BasedOn` 原生 `DataGrid` 样式，而 `ScrollViewer.CanContentScroll` 对 `DataGrid` 的元数据默认是 `False`——少这条 setter 就退回像素滚动，一万行首屏 21 秒、每帧 1 秒。样式里已显式设 `ScrollViewer.CanContentScroll="True"`：实测 1 万行首屏 71 ms、只建 11 行、每帧 5 ms。
 
 ## FluentGridView
 
-Fluent 图块网格：派生 `ListBox` + `WrapPanel` 面板，圆角图块（默认 88×88、间距 6、圆角 6）自动换行，滚动条、滚轮与上下/左右/Home/End 键盘导航、`EnsureVisible` 全部由原生 `Selector` 机制承担。对应蓝本的 `FluentGridView`。
+Fluent 图块网格：派生 `ListBox`，面板是本库自绘的 `VirtualWrapPanel`（`VirtualizingPanel` + `IScrollInfo`，蓝本用的是整表实化的 `WrapPanel`），圆角图块（默认 88×88、间距 6、圆角 6）自动换行，滚动条、滚轮与上下/左右/Home/End 键盘导航、`EnsureVisible` 全部由原生 `Selector` 机制承担。对应蓝本的 `FluentGridView`。
 
 ### 属性
 
@@ -445,7 +453,7 @@ Fluent 图块网格：派生 `ListBox` + `WrapPanel` 面板，圆角图块（默
 | --- | --- | --- | --- |
 | CornerRadius | CornerRadius | `4`（`AddOwner`） | 外壳圆角。 |
 | TileSize | Size | `88,88` | 单个图块的目标尺寸；带 coercion，宽高小于 24、NaN 与无穷一律收敛到 24（蓝本同款下限）。 |
-| Spacing | double | `6.0` | 图块间距；负值、NaN 与无穷收敛为 0，上限 `MaxSpacing` = 4096（再大就会把半间距外边距加成无穷，`WrapPanel` 量出无穷宽直接抛异常）。`WrapPanel` 没有间距概念，实际按半间距拆到容器四周。 |
+| Spacing | double | `6.0` | 图块间距；负值、NaN 与无穷收敛为 0，上限 `MaxSpacing` = 4096（再大就会把半间距外边距加成无穷，蓝本同款上限）。`VirtualWrapPanel` 沿用 `WrapPanel` 的写法：没有间距概念，实际按半间距拆到容器四周，单元推进量则是「图块宽 + 间距」。 |
 | StretchTiles | bool | `true` | 是否把整行铺满；`false` 时保持 `TileSize` 宽度。列数与单元宽算法与蓝本 `ComputeGridMetrics` 一致（DIP 即逻辑像素，不乘 Scale）。 |
 | TextSelector | Func&lt;object, string&gt; | null | 图块标题取字委托；优先级高于 `DisplayMember`。 |
 | IconSelector | Func&lt;object, SymbolRegular&gt; | null | 图块图标委托；返回 `SymbolRegular.Empty` 时该行收起不画。 |
@@ -519,9 +527,10 @@ grid.IconSelector = new Func<object, SymbolRegular>(delegate (object item)
 
 ### 备注
 
-- 样式：外壳 `FluentGridViewShellTemplate`（像素滚动，`ScrollViewer.CanContentScroll="False"`）、条目 `FluentGridViewItemStyle` 并另有一份隐式样式供手工写进 XAML 的容器使用。选中态为强调色 2 宽描边 + `ControlFillSecondary` 底。
-- `WrapPanel` 面板**不做条目虚拟化**，极端数据量下比列表族更贵；这是与蓝本“只画可见行”的主要差异。
-- 度量在 `SizeChanged`、`ItemsSource` 变化与主题切换时重算，因此初次布局前 `ComputedTileWidth` 为默认 88。
+- 样式：外壳 `FluentGridViewShellTemplate`（条目滚动，`ScrollViewer.CanContentScroll="True"`——面板自绘且实现 `IScrollInfo`，滚动条量的是「几行图块」而不是像素高）、条目 `FluentGridViewItemStyle` 并另有一份隐式样式供手工写进 XAML 的容器使用。选中态为强调色 2 宽描边 + `ControlFillSecondary` 底。
+- **条目已虚拟化**：面板 `VirtualWrapPanel` 只在视口上下各留一行缓冲地生成容器，容器数随视口大小而不是条目数增长。实测 460×380 视口：200/1000/2000/5000 个图块都只建 20 个容器，首屏 91~117 ms、滚动每帧 4.7~5.1 ms；860×640 视口放 3000 个图块时窗口稳定在 66~72 个容器，换行与末行不留缺口。旧版沿用蓝本的 `WrapPanel`，5000 个图块要建 5000 个容器。
+- 面板的格子尺寸每轮排布都向宿主重读一次（`ComputedCellWidth` / `ComputedCellHeight` / `ComputedTileColumns`），并按面板自己的视口宽重算：控件实宽含内边距、边框与滚动条，照实宽铺会裁掉最后一列。**换用尺寸不定的条目样式时请把 `ItemsPanel` 改回 `WrapPanel`**——面板按统一的格子排布，条目高低不齐会互相覆盖。
+- 度量在 `SizeChanged`、`ItemsSource` 变化、主题切换与面板排布时重算，因此初次布局前 `ComputedTileWidth` 为默认 88。
 - `DataSource` 现在**原始持有**赋值对象（getter 不再回读 `ItemsSource`），并新增同名 `DataMember`；给了值却解析不出集合时抛 `InvalidOperationException`，消息点明 WPF 下请直接用 `ItemsSource`。`FluentListBox` 的同名别名更宽松，解析不出来只是空列表。
 - DataTable / DataSet 的展平与 `FluentListBox` 共用 `FluentListBinding`：本库不引 `System.Data`，全程反射；`DisplayMember` 取字也先反射 CLR 属性、失败再走 `TypeDescriptor`，因此 `DataRowView` 这种动态列同样取得到。`DataSet` 不给 `DataMember` 时枚举到的是表而非行（与蓝本一致）。
 
@@ -612,6 +621,7 @@ grid.SelectedNodeChanged += OnProcessSelected;
 - 单元格内容完全由代码构造模板：树列 = 缩进 + `FluentTreeGridChevron` + `SymbolIcon` + `TextBlock`；其余列 = 带左边线的 `TextBlock`，取值走内部 `CellTextConverter`（把 `Node.Cells` 按列号换算，OneWay）。
 - 选中随折叠保留：`Rebuild()` 只在选中节点**离开树**时清 `SelectedNode` 并广播 `SelectedNodeChanged`；父级折叠只是把它从可见行里藏起来，此时属性仍返回原节点、不广播（在这里发一次空选中会让宿主丢掉筛选/详情上下文），重展开后自动把 `SelectedItem` 指回那一行。
 - 表头部件名为 `TreeGridHeaderScroll` / `TreeGridListScroll`，行对象在 `IsExpanded` 变化时整表重建，因此请通过 `RootNodes` / `Nodes` 集合与节点属性改数据，不要直接改 `ItemsSource`。
+- **逐条 `Add` 合批重建**：`RootNodes` / `Nodes` 的纯新增会把整表重建合并到本轮派发末尾一次做完——逐条触发时 N 次插入走到 O(N²)，实测 1 万个根节点 165 秒，合批后同量级 8 毫秒。要立刻读到行的入口（`VisibleRows`、设置 `SelectedNode`、`FindRow`、模板应用）会先把挂着的重建补掉；**移除仍当场重建**，以保证「选中节点离开树」的广播不延后。
 
 ## FluentTransfer
 
@@ -1181,6 +1191,7 @@ LogView.ResetFilter();
 - **自动化**：`FluentLogViewAutomationPeer` 声明 `AutomationControlType.List`（行是自绘的，没有逐行元素可暴露），`ItemStatus` 报「筛出 x / 常驻 y」，`HelpText` 报状态行文字。
 - **主题**：全部取色来自 `ApplicationThemeManager.Palette` 的动态令牌（级别色走 `SystemFill*`，中性文字走 `TextFill*`，选中走 `SubtleFillSecondary`），构造里 `ApplicationThemeManager.EnsureInstalled(this)` 并订 `ThemeChanged`，切浅 / 深色立即重绘，无需重建控件。
 - **与 `FluentConsole` 的分工**：日志视图管结构化条目（级别、来源、异常、可筛选可导出）；终端只管字符流与 ANSI 着色，没有级别筛选也没有行部件。
+- **首屏只画视口带**：排布完成之前滚动宿主还没拿到约束（`ViewportHeight` 与 `ActualHeight` 都是 0）。此时若按面自身高度（行高 × 行数）兜底，等于把整份日志重画一遍——实测 1 万条首屏 6.7 秒。未知的那一帧只画一行占位，并挂一次 `Loaded` 优先级重画，修好同一口径是 89 ms。
 
 ## FluentConsole
 
@@ -1293,3 +1304,4 @@ Term.Text = File.ReadAllText(@"D:\temp\last-run.log");
 - **光标**：只有「末行未闭合」且 `ShowCaret` 为真时画，宽 7 DIP、高 14 DIP，按 530ms 闪烁；`SystemParameters.ClientAreaAnimation` 为假（系统关掉动画）时常亮不闪。
 - **自动化**：`FluentConsoleAutomationPeer` 声明 `AutomationControlType.List`，`ItemStatus` 报行数，`HelpText` 报状态行。
 - **与日志视图共用内部件**：`LogRowSurface`、`FluentLogTrimmedEventArgs` 与级别取色表都是共用的，因此两者的滚动、跟随、钉位、虚拟化行为完全同步；换肤与字号继承 `Control` 的 `FontFamily` / `FontSize`（终端默认走 `FluentTypography.BodySize`）。
+- **续写同一行是线性的**：同色文本先进 `ConsoleLine` 的尾巴缓冲，换色或落行才结清成 `ConsoleRun`；先前是逐段把尾巴字符串 `+=` 一下，宿主按字符流式写入时每次重抄整段，实测 5000 段 × 200 字符要 106 秒，现在 23 ms。

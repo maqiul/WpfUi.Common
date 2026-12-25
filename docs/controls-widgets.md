@@ -4,6 +4,8 @@
 
 本章覆盖 WpfUi.Common 中的图标体系与十四个展示 / 小组件：图标体系由抽象基类 `IconElement` 与四个呈现器（`FluentIcon`、`SymbolIcon`、`FontIcon`、`ImageIcon`）、`SymbolExtensions` 辅助方法、`IconElementTypeConverter` 类型转换器以及 `WpfUi.Common.Markup` 里的三个标记扩展组成；展示与容器类为 `FluentCodeBlock`、`FluentScrollBar`、`FluentScrollViewer`、`FluentCarousel`（含 `FluentCarouselItem`）、`FluentTransitioningContentControl`、`FluentCoverView`（含 `FluentCoverItem`）、`FluentCoverFlow`、`FluentGifImage`、`FluentCompareSlider`、`FluentPreviewSlider`、`FluentRatingControl`、`FluentThumbRate`、`FluentSparkline`；系统托盘为 `FluentNotifyIcon`。全部位于命名空间 `WpfUi.Common.Controls`（标记扩展位于 `WpfUi.Common.Markup`）；除 `FluentSparkline` 是蓝本没有、本库补充的控件外，其余与蓝本 WinformUi 的同名控件一一对应。
 
+内容切换控件也不参与焦点：`FluentTransitioningContentControl` 的 `Focusable` / `IsTabStop` 均为 False，Tab 键直接落到切换内容里的控件（同口径见 `controls-layouts.md` 的 FluentCard 备注）。
+
 XAML 示例统一使用库的 XML 命名空间（`Properties/AssemblyInfo.cs` 里以 `XmlnsDefinition` 映射了 `WpfUi.Common.Controls`、`WpfUi.Common.Theming`、`WpfUi.Common.Markup`、`WpfUi.Common.Converters` 四个 CLR 命名空间）：
 
 ```xml

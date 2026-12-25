@@ -41,6 +41,7 @@ namespace WpfUi.Common.Controls
 
         static FluentInfoBar()
         {
+            FluentContainerDefaults.Apply(typeof(FluentInfoBar));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentInfoBar), new FrameworkPropertyMetadata(typeof(FluentInfoBar)));
         }
 

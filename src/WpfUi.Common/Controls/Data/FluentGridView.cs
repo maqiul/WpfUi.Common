@@ -307,11 +307,53 @@ namespace WpfUi.Common.Controls
         /// <summary>计算图块外边距的依赖属性标识（只读）。</summary>
         public static readonly DependencyProperty ComputedTileMarginProperty = ComputedTileMarginPropertyKey.DependencyProperty;
 
-        /// <summary>图块四周的外边距：WrapPanel 没有间距概念，蓝本的 <c>Spacing</c> 在这里按半间距拆到容器四周。</summary>
+        /// <summary>图块四周的外边距：一个单元占的推进量，条目宽高加上一圈 <see cref="ComputedTileMargin"/>。</summary>
         [Browsable(false)]
         public Thickness ComputedTileMargin
         {
             get { return (Thickness)GetValue(ComputedTileMarginProperty); }
+        }
+
+        private static readonly DependencyPropertyKey ComputedCellWidthPropertyKey = DependencyProperty.RegisterReadOnly(
+            "ComputedCellWidth",
+            typeof(double),
+            typeof(FluentGridView),
+            new PropertyMetadata(94.0));
+
+        internal static readonly DependencyProperty ComputedCellWidthProperty = ComputedCellWidthPropertyKey.DependencyProperty;
+
+        /// <summary>横向一个格子的推进量（图块宽 + 间距），<see cref="VirtualWrapPanel"/> 按它排行。</summary>
+        internal double ComputedCellWidth
+        {
+            get { return (double)GetValue(ComputedCellWidthProperty); }
+        }
+
+        private static readonly DependencyPropertyKey ComputedCellHeightPropertyKey = DependencyProperty.RegisterReadOnly(
+            "ComputedCellHeight",
+            typeof(double),
+            typeof(FluentGridView),
+            new PropertyMetadata(94.0));
+
+        internal static readonly DependencyProperty ComputedCellHeightProperty = ComputedCellHeightPropertyKey.DependencyProperty;
+
+        /// <summary>纵向一个格子的推进量（图块高 + 间距）。</summary>
+        internal double ComputedCellHeight
+        {
+            get { return (double)GetValue(ComputedCellHeightProperty); }
+        }
+
+        private static readonly DependencyPropertyKey ComputedTileColumnsPropertyKey = DependencyProperty.RegisterReadOnly(
+            "ComputedTileColumns",
+            typeof(int),
+            typeof(FluentGridView),
+            new PropertyMetadata(1));
+
+        internal static readonly DependencyProperty ComputedTileColumnsProperty = ComputedTileColumnsPropertyKey.DependencyProperty;
+
+        /// <summary>当前布局的列数： StretchTiles 的图块宽就是按它算的，面板必须用同一个数才不会错位。</summary>
+        internal int ComputedTileColumns
+        {
+            get { return (int)GetValue(ComputedTileColumnsProperty); }
         }
 
         /// <summary>选中项下标变化后触发，命名对齐蓝本的 <c>SelectedIndexChanged</c>。</summary>
@@ -481,10 +523,19 @@ namespace WpfUi.Common.Controls
         /// <summary>移植蓝本 ComputeGridMetrics：按可用宽度算出整列数与单元宽，StretchTiles 时铺满。</summary>
         private void UpdateTileMetrics()
         {
+            UpdateTileMetrics(ActualWidth);
+        }
+
+        /// <summary>
+        /// 按给定的换行宽度算图块度量。控件实宽含内边距、边框和滚动条，比面板真正能排图块的宽度宽几个像素，
+        /// 用它是铺不满就溢出；<see cref="VirtualWrapPanel"/> 排布时会把自己的视口宽传进来按它铺。
+        /// </summary>
+        internal void UpdateTileMetrics(double surfaceWidth)
+        {
             double spacing = Math.Max(0, Spacing);
             double tileWidth = Math.Max(24, TileSize.Width);
             double tileHeight = Math.Max(24, TileSize.Height);
-            double available = Math.Max(1, ActualWidth - spacing);
+            double available = Math.Max(1, surfaceWidth - spacing);
             int columns = (int)Math.Floor((available + spacing) / (tileWidth + spacing));
             if (columns < 1)
             {
@@ -500,6 +551,9 @@ namespace WpfUi.Common.Controls
             SetValue(ComputedTileWidthPropertyKey, cellWidth);
             SetValue(ComputedTileHeightPropertyKey, tileHeight);
             SetValue(ComputedTileMarginPropertyKey, new Thickness(spacing / 2));
+            SetValue(ComputedCellWidthPropertyKey, cellWidth + spacing);
+            SetValue(ComputedCellHeightPropertyKey, tileHeight + spacing);
+            SetValue(ComputedTileColumnsPropertyKey, columns);
         }
 
         private void OnThemeChanged(object sender, EventArgs e)

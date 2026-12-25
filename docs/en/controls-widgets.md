@@ -4,6 +4,8 @@
 
 This chapter covers the icon system of WpfUi.Common and fourteen presentation / widget controls: the icon system consists of the abstract base class `IconElement` with four renderers (`FluentIcon`, `SymbolIcon`, `FontIcon`, `ImageIcon`), the `SymbolExtensions` helper class, the `IconElementTypeConverter` type converter, and three markup extensions in `WpfUi.Common.Markup`; the presentation and container controls are `FluentCodeBlock`, `FluentScrollBar`, `FluentScrollViewer`, `FluentCarousel` (with `FluentCarouselItem`), `FluentTransitioningContentControl`, `FluentCoverView` (with `FluentCoverItem`), `FluentCoverFlow`, `FluentGifImage`, `FluentCompareSlider`, `FluentPreviewSlider`, `FluentRatingControl`, `FluentThumbRate`, `FluentSparkline`; the system tray control is `FluentNotifyIcon`. All of them live in the namespace `WpfUi.Common.Controls` (the markup extensions in `WpfUi.Common.Markup`); apart from `FluentSparkline` — which the blueprint has no counterpart for and is a library addition — the rest map one-to-one onto the identically named controls of the blueprint WinformUi.
 
+The content transition control does not participate in focus either: `FluentTransitioningContentControl` has `Focusable` and `IsTabStop` set to false, so Tab lands on the controls inside the switching content (see the FluentCard notes in `controls-layouts.md` for the same rule).
+
 XAML samples use the library XML namespace (four CLR namespaces — `WpfUi.Common.Controls`, `WpfUi.Common.Theming`, `WpfUi.Common.Markup`, `WpfUi.Common.Converters` — are mapped to it through `XmlnsDefinition` in `Properties/AssemblyInfo.cs`):
 
 ```xml

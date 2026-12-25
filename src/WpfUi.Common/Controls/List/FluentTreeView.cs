@@ -98,13 +98,28 @@ namespace WpfUi.Common.Controls
             set { SetValue(ItemHeightProperty, value); }
         }
 
+        /// <summary><see cref="SelectedNodeChanged"/> 上一次通知到的节点，用于去重：
+        /// 数据侧选中与 <see cref="TreeView.SelectedItem" /> 分两步落地，中间态不该多报一次变化。</summary>
+        private FluentTreeNode _notifiedNode;
+
+        /// <summary>数据侧已认定选中、但容器可能还没生成出来的节点（根层做了条目虚拟化）。</summary>
+        private FluentTreeNode _pendingNode;
+
+        /// <summary><see cref="_pendingNode"/> 所在的根节点，用来在集合改动后判断这个期望值还在不在树上。</summary>
+        private FluentTreeNode _pendingRoot;
+
         /// <summary>当前选中的节点数据，对应蓝本同名的 <c>SelectedNode</c>。赋值会沿数据树找到该节点、
-        /// 展开它的各级祖先再选中；节点不在树里或容器生成不出来时是空操作。传 null 取消选中。</summary>
+        /// 展开它的各级祖先再选中；选中落在数据侧，所以节点在不在视口里、容器有没有生成都不影响结果。
+        /// 节点不在树里时是空操作。传 null 取消选中。</summary>
         [Browsable(false)]
         [Description("当前选中的树节点，赋值可选中深层节点。")]
         public FluentTreeNode SelectedNode
         {
-            get { return NodeOf(SelectedItem); }
+            get
+            {
+                FluentTreeNode node = NodeOf(SelectedItem);
+                return node != null ? node : _pendingNode;
+            }
             set { SelectNode(value); }
         }
 
@@ -123,7 +138,10 @@ namespace WpfUi.Common.Controls
             }
         }
 
-        /// <summary>选中某节点：WPF 要求容器已生成，因此逐层展开并在每次展开后补一次排版。</summary>
+        /// <summary>
+        /// 选中某节点：祖先的展开与目标节点的选中都写在数据上（见 <see cref="FluentTreeNode.IsSelected"/>），
+        /// 根层虚拟化下目标还没生成容器也能选中，等它进视口自然亮起来。
+        /// </summary>
         public void SelectNode(FluentTreeNode node)
         {
             if (node == null)
@@ -133,7 +151,14 @@ namespace WpfUi.Common.Controls
                 {
                     current.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
                 }
+                else if (_pendingNode != null)
+                {
+                    _pendingNode.IsSelected = false;
+                }
 
+                _pendingNode = null;
+                _pendingRoot = null;
+                NotifySelectedNode();
                 return;
             }
 
@@ -143,37 +168,22 @@ namespace WpfUi.Common.Controls
                 return;
             }
 
-            TreeViewItem container = null;
-            for (int i = 0; i < path.Count; i++)
+            // 旧选中若还留在数据上，等它被重新生成出来就会把选中抢回去，先清掉。
+            if (_pendingNode != null && !ReferenceEquals(_pendingNode, node))
             {
-                ItemContainerGenerator generator = container == null ? ItemContainerGenerator : container.ItemContainerGenerator;
-                container = generator.ContainerFromItem(path[i]) as TreeViewItem;
-                if (container == null)
-                {
-                    PulseLayout();
-                    container = generator.ContainerFromItem(path[i]) as TreeViewItem;
-                }
-
-                if (container == null)
-                {
-                    return;
-                }
-
-                if (i >= path.Count - 1)
-                {
-                    break;
-                }
-
-                container.IsExpanded = true;
-
-                // 展开只是把 IsExpanded 置上，子容器要等这一层排过版才生成，否则下一轮查不到。
-                if (container.ItemContainerGenerator.ContainerFromItem(path[i + 1]) == null)
-                {
-                    PulseLayout();
-                }
+                _pendingNode.IsSelected = false;
             }
 
-            container.IsSelected = true;
+            for (int i = 0; i < path.Count - 1; i++)
+            {
+                // 祖先在视口外时容器不存在，展开只能按数据逐层写；容器生成时会读回这个值。
+                ((FluentTreeNode)path[i]).IsExpanded = true;
+            }
+
+            _pendingNode = node;
+            _pendingRoot = path[0] as FluentTreeNode;
+            node.IsSelected = true;
+            NotifySelectedNode();
         }
 
         /// <summary>
@@ -340,8 +350,66 @@ namespace WpfUi.Common.Controls
             base.OnPropertyChanged(e);
             if (e.Property == SelectedItemProperty)
             {
-                OnSelectedNodeChanged(EventArgs.Empty);
+                FluentTreeNode real = NodeOf(e.NewValue);
+                if (real != null)
+                {
+                    if (_pendingNode != null && !ReferenceEquals(_pendingNode, real))
+                    {
+                        // 用户点了别的节点：视图只会让已生成的容器让位，未生成的那个要靠数据清掉。
+                        _pendingNode.IsSelected = false;
+                    }
+
+                    _pendingNode = real;
+                    _pendingRoot = null;
+                }
+                else if (_pendingNode != null && !_pendingNode.IsSelected)
+                {
+                    // 折叠祖先这类「容器被丢掉顺带取消选中」的情形，期望值已经不成立了。
+                    _pendingNode = null;
+                }
+
+                NotifySelectedNode();
             }
+        }
+
+        /// <summary>
+        /// 条目集合变动后回收失效的期望选中：未生成的容器不会被视图通知，
+        /// 根节点被移除或整表重置后，<see cref="SelectedNode"/> 不能继续报一个不在树上的节点。
+        /// 只在移除/重置时核对，批量灌数据仍是一趟。
+        /// </summary>
+        protected override void OnItemsChanged(System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            base.OnItemsChanged(e);
+            if (_pendingNode == null || _pendingRoot == null)
+            {
+                return;
+            }
+
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+            {
+                return;
+            }
+
+            if (!Items.Contains(_pendingRoot))
+            {
+                _pendingNode.IsSelected = false;
+                _pendingNode = null;
+                _pendingRoot = null;
+                NotifySelectedNode();
+            }
+        }
+
+        /// <summary>选中节点与上次通知的不是同一个时才触发 <see cref="SelectedNodeChanged"/>。</summary>
+        private void NotifySelectedNode()
+        {
+            FluentTreeNode node = SelectedNode;
+            if (ReferenceEquals(node, _notifiedNode))
+            {
+                return;
+            }
+
+            _notifiedNode = node;
+            OnSelectedNodeChanged(EventArgs.Empty);
         }
 
         private static readonly HierarchicalDataTemplate NodeTemplate = CreateNodeTemplate();
@@ -410,6 +478,7 @@ namespace WpfUi.Common.Controls
         private string _text = string.Empty;
         private IconElement _icon;
         private bool _isExpanded;
+        private bool _isSelected;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -461,6 +530,26 @@ namespace WpfUi.Common.Controls
 
                 _isExpanded = value;
                 Raise("IsExpanded");
+            }
+        }
+
+        /// <summary>
+        /// 选中状态，与条目容器双向同步。根层做了条目虚拟化，容器可能压根没生成，
+        /// 因此程序化选中走这里（见 <see cref="FluentTreeView.SelectNode"/>）比摆容器可靠；
+        /// 单选仍由 <see cref="TreeView"/> 维持，换选时旧节点的这项会被写回 false。
+        /// </summary>
+        public bool IsSelected
+        {
+            get { return _isSelected; }
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                Raise("IsSelected");
             }
         }
 

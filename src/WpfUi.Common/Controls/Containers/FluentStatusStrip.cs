@@ -193,6 +193,7 @@ namespace WpfUi.Common.Controls
 
         static FluentStatusStrip()
         {
+            FluentContainerDefaults.Apply(typeof(FluentStatusStrip));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentStatusStrip), new FrameworkPropertyMetadata(typeof(FluentStatusStrip)));
         }
 
@@ -472,6 +473,7 @@ namespace WpfUi.Common.Controls
 
         static FluentStatusBar()
         {
+            FluentContainerDefaults.Apply(typeof(FluentStatusBar));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentStatusBar), new FrameworkPropertyMetadata(typeof(FluentStatusBar)));
         }
 

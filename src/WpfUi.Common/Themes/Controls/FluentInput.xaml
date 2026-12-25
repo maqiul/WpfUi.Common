@@ -407,6 +407,17 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <!--
+          ComboBox 的原生 ItemsPanel 是 StackPanel（ListBox 系才是 VirtualizingStackPanel），
+          配上浮层里开起来的条目滚动，下拉只生成视口内那几十行；不换成虚拟面板，上一条 setter 也无从生效。
+        -->
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type ui:FluentComboBox}">
@@ -502,7 +513,11 @@
                                     BorderThickness="{DynamicResource ControlBorderThickness}"
                                     CornerRadius="{DynamicResource OverlayCornerRadius}"
                                     SnapsToDevicePixels="True">
-                                <ui:FluentScrollViewer Focusable="False" Padding="0,4" VerticalScrollBarVisibility="Auto">
+                                <!--
+                                  CanContentScroll 对非 ItemsControl 的元数据默认是 False，这里不显式开条目滚动，
+                                  浮层就会拿到无限高度、把上万条容器一次性生成（实测展开下拉 7.6 秒）。
+                                -->
+                                <ui:FluentScrollViewer Focusable="False" Padding="0,4" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
                                     <ItemsPresenter />
                                 </ui:FluentScrollViewer>
                             </Border>

@@ -25,6 +25,11 @@ namespace WpfUi.Common.Controls
     [Description("Fluent 圆弧：可设起止角度与线宽的部分圆环，默认取主题强调色。")]
     public class FluentArc : Control
     {
+        static FluentArc()
+        {
+            FluentContainerDefaults.Apply(typeof(FluentArc));
+        }
+
         /// <summary>未显式给尺寸时申请的默认边长（DIP），与 WinformUi 的默认 Size 对齐。</summary>
         public const double DefaultSize = 48;
 

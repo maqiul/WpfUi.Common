@@ -58,6 +58,7 @@ namespace WpfUi.Common.Controls
 
         static FluentTimelineItem()
         {
+            FluentContainerDefaults.Apply(typeof(FluentTimelineItem));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentTimelineItem), new FrameworkPropertyMetadata(typeof(FluentTimelineItem)));
         }
 
@@ -244,6 +245,7 @@ namespace WpfUi.Common.Controls
     {
         static FluentTimeline()
         {
+            FluentContainerDefaults.Apply(typeof(FluentTimeline));
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FluentTimeline), new FrameworkPropertyMetadata(typeof(FluentTimeline)));
         }
 
