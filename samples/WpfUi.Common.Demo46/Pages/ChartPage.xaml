@@ -1,0 +1,163 @@
+<ui:FluentPage x:Class="WpfUi.Common.Demo46.Pages.ChartPage"
+               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:ui="http://schemas.wpfui-common/2026/xaml">
+
+    <ui:FluentScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,12,28,28" MaxWidth="1080" HorizontalAlignment="Left">
+            <ui:FluentLabel Text="图表族" FontSize="20" UseSecondaryColor="False" />
+            <ui:FluentLabel Text="五套布局引擎、十三个自绘图表控件：悬停提示、图例点选重算、入场动画、dataZoom 与 PNG 导出。"
+                            UseSecondaryColor="True"
+                            TextWrapping="Wrap"
+                            Margin="0,4,0,16" />
+
+            <!-- 一、折线 / 面积 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="折线与面积" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentLineChart：平滑曲线 + 渐变面积，第二条序列只画线；下方为堆叠模式" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentLineChart x:Name="LineMain" Height="240" Margin="0,10,0,0" />
+                    <ui:FluentLineChart x:Name="LineStack" Height="180" Margin="0,12,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 二、柱状 / 条形 / 直方 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="柱状、条形与直方图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentBarChart：分组柱（左）、横向堆叠条（右）；下方把连续样本按指定箱数分箱成频次柱" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                        <ui:FluentBarChart x:Name="BarGroup" Height="220" Margin="0,0,8,0" />
+                        <ui:FluentBarChart x:Name="BarHStack" Height="220" Margin="8,0,0,0" Orientation="Horizontal" GroupMode="Value" />
+                    </UniformGrid>
+                    <ui:FluentBarChart x:Name="BarHistogram" Height="180" Margin="0,12,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 三、散点 / 气泡 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="散点与气泡" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentScatterChart：XValuePath 定横坐标，SizeValuePath 定气泡半径，附最小二乘趋势线" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentScatterChart x:Name="Scatter" Height="240" Margin="0,10,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 四、K 线 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="K 线图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentCandlestickChart：OHLC 区间序列 + 底部成交量副图，悬停十字线与读数" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentCandlestickChart x:Name="Candle" Height="260" Margin="0,10,0,0" ShowVolume="True" ShowCrosshair="True" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 五、箱线 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="箱线图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentBoxplotChart：左箱给五数概括，右箱直接喂样本按 Tukey 法自动算分位" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentBoxplotChart x:Name="Box" Height="220" Margin="0,10,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 六、饼 / 环 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="饼图与环形图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentPieChart：左常规饼带外引标签，右环形（南丁格尔半径 + 中心汇总）" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                        <ui:FluentPieChart x:Name="Pie" Height="240" Margin="0,0,8,0" ShowPercentLabel="True" />
+                        <ui:FluentPieChart x:Name="Donut" Height="240" Margin="8,0,0,0"
+                                           InnerRadiusRatio="0.58"
+                                           SectorSizing="ValueRadius"
+                                           ShowValueLabel="True"
+                                           CenterText="总营收" />
+                    </UniformGrid>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 七、雷达 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="雷达图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentRadarChart：六个指标各自量程，两条序列共轴对比" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentRadarChart x:Name="Radar" Height="280" Margin="0,10,0,0" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 八、仪表盘 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="仪表盘" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentGaugeChart：色段 + 刻度 + 双指针（指针与进度环各一）" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentGaugeChart x:Name="Gauge" Height="260" Margin="0,10,0,0"
+                                         ShowTicks="True"
+                                         ShowSplitLines="True" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 九、热力 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="热力图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentHeatmapChart：7×12 单元格，发散色带 + 单元格数值 + 视觉映射条" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <ui:FluentHeatmapChart x:Name="Heat" Height="260" Margin="0,10,0,0" ShowCellValues="True" />
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 十、矩阵树 / 旭日 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="矩阵树与旭日图" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="同一棵层级树分别走 Squarified（左）与同心环（右）；悬停旭日图聚焦祖先链" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                        <ui:FluentTreeMapChart x:Name="Tree" Height="280" Margin="0,0,8,0" />
+                        <ui:FluentSunburstChart x:Name="Sun" Height="280" Margin="8,0,0,0" CenterText="集团营收" />
+                    </UniformGrid>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 十一、漏斗 / 桑基 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="漏斗与桑基" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="FluentFunnelChart 转化率（左）；FluentSankeyChart 流量守恒（右）：链路宽度按流量分配，悬停高亮一条流" UseSecondaryColor="True" Margin="0,3,0,0" />
+                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                        <ui:FluentFunnelChart x:Name="Funnel" Height="240" Margin="0,0,8,0" ShowPercent="True" />
+                        <ui:FluentSankeyChart x:Name="Sankey" Height="240" Margin="8,0,0,0" />
+                    </UniformGrid>
+                </StackPanel>
+            </ui:FluentCard>
+
+            <!-- 十二、交互区 -->
+            <ui:FluentCard Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <ui:FluentLabel Text="交互：dataZoom / 图例否决 / 导出" FontSize="14" UseSecondaryColor="False" />
+                    <ui:FluentLabel Text="拖动窗口滑杆改变可视区间；点图例隐藏序列会重算轴；「隔离甲」演示 LegendItemClicked 的 Cancel 否决；导出按钮走 SavePng" UseSecondaryColor="True" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    <ui:FluentBarChart x:Name="ZoomChart" Height="220" Margin="0,10,0,0" EnableZoom="True" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ui:FluentLabel Grid.Column="0" Text="窗口起点" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ui:FluentSlider x:Name="ZoomStartSlider" Grid.Column="1" Minimum="0" Maximum="90" Value="0"
+                                         SmallChange="1" LargeChange="10" ValueChanged="OnZoomStartChanged" />
+                        <ui:FluentLabel Grid.Column="2" Text="窗口终点" VerticalAlignment="Center" Margin="16,0,8,0" />
+                        <ui:FluentSlider x:Name="ZoomEndSlider" Grid.Column="3" Minimum="10" Maximum="100" Value="100"
+                                         SmallChange="1" LargeChange="10" ValueChanged="OnZoomEndChanged" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <ui:FluentButton x:Name="IsolateBtn" Content="隔离序列甲" Margin="0,0,8,0" Click="OnIsolateClick" />
+                        <ui:FluentButton Content="恢复全部序列" Margin="0,0,8,0" Click="OnRestoreSeriesClick" />
+                        <ui:FluentButton Content="导出折线图 PNG" Click="OnExportPngClick" />
+                        <ui:FluentLabel x:Name="ChartEchoLabel" Text="" UseSecondaryColor="True" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </ui:FluentCard>
+        </StackPanel>
+    </ui:FluentScrollViewer>
+</ui:FluentPage>

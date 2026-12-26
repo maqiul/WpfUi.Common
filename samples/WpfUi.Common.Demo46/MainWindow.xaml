@@ -62,6 +62,7 @@
                 <ui:FluentMenuItem Header="反馈与通知" Tag="{x:Type pages:FeedbackPage}" Click="OnMenuGotoPage" />
                 <ui:FluentMenuItem Header="对话框与菜单" Tag="{x:Type pages:DialogPage}" Click="OnMenuGotoPage" />
                 <ui:FluentMenuItem Header="代码与滚动" Tag="{x:Type pages:CodePage}" Click="OnMenuGotoPage" />
+                <ui:FluentMenuItem Header="图表" Tag="{x:Type pages:ChartPage}" Click="OnMenuGotoPage" />
                 <Separator />
                 <ui:FluentMenuItem x:Name="MenuDark"
                                    Header="深色模式"
@@ -131,6 +132,7 @@
                 <ui:NavigationViewItem Content="反馈与通知" Icon="Alert24" TargetPageType="{x:Type pages:FeedbackPage}" />
                 <ui:NavigationViewItem Content="对话框与菜单" Icon="Document24" TargetPageType="{x:Type pages:DialogPage}" />
                 <ui:NavigationViewItem Content="代码与滚动" Icon="Code24" TargetPageType="{x:Type pages:CodePage}" />
+                <ui:NavigationViewItem Content="图表" Icon="ChartMultiple24" TargetPageType="{x:Type pages:ChartPage}" />
                 <ui:NavigationViewItemSeparator />
             </ui:FluentNavigationView.Items>
             <ui:FluentNavigationView.FooterItems>

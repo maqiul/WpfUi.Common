@@ -39,6 +39,7 @@ WPF 侧另按原生习惯做了必要的映射（例如自绘控件改为 `Contr
 | [控件·对话框与弹出](docs/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [English](docs/en/controls-dialogs.md) |
 | [控件·菜单与功能区](docs/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [English](docs/en/controls-menus.md) |
 | [控件·小组件与展示](docs/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate / Sparkline | [English](docs/en/controls-widgets.md) |
+| [控件·图表](docs/controls-charts.md) | FluentChart 基类 / Line / Bar / Scatter / Candlestick / Boxplot / Pie / Radar / Gauge / Heatmap / TreeMap / Sunburst / Funnel / Sankey | [English](docs/en/controls-charts.md) |
 | [窗口](docs/window.md) | FluentWindow、标题栏、Mica / Acrylic / Tabbed 背景与回退、DWM 圆角与描边 | [English](docs/en/window.md) |
 | [主题系统](docs/theming.md) | 主题 API、完整设计令牌表、强调色派生、字体排印、自定义控件接入 | [English](docs/en/theming.md) |
 
@@ -287,6 +288,14 @@ CI 不构建总解决方案 `WpfUi.Common.slnx`：`samples/WpfUi.Common.Demo46` 
 Demo46 的线上还原验证在包发布后单独做。
 
 ## 版本说明
+
+### 1.4.0
+
+- 图表族首发：13 个图表控件、5 套布局引擎，一次交付——笛卡尔系（Line / Bar / Scatter / Candlestick / Boxplot）、极坐标系（Pie / Radar / Gauge）、矩阵（Heatmap）、层级（TreeMap / Sunburst）、流向（Funnel / Sankey），与跨端契约 `chart-plan` 对齐，供 WPF 与 WinFormsUI 两端同口径实现。全部继承 `FluentChart` 基类：调色板随主题切换、tooltip 悬停、图例点击隐藏并自动重算标度、入场动画、空数据占位与本地化文案。
+- 笛卡尔系交互四件套：tooltip、图例联动、动画之外，另有 dataZoom——滚轮以光标为锚 ×/÷1.2 缩放、拖拽平移、双击与 Ctrl+0 复位，缩放跨度有下限护栏；键盘方向键逐点移动、Home/End 跳端点、Enter/Space 选中、Esc 取消，每个图表都提供 `GetAccessibleSummary()` 无障碍摘要。
+- 容量护栏 `FluentChartLimits` 统一收口：系列 32、单系列点 65536、类目 20000、热力格 20 万、层级节点 2 万、桑基节点 512 / 链路 4096，超限抛异常而非静默截断；桑基先做环检测，有环即抛。时间轴与对数轴口径本期显式未实现，传入即抛 `NotSupportedException`，手册写明。
+- 视觉修复轮（对照截图逐项核验）：树图 Auto 标签不再挂到上一块头上、漏斗最宽层的层名按侧栏收口不再裁出控件外、饼环外标签按左右侧锚定不再压环、仪表指示环默认带宽从 0.75 放宽到 0.6 不再挤成细条。图表冒烟 73 项像素与几何断言全绿，七个目标框架 `-warnaserror` 零警告。
+- 中英手册 `docs/controls-charts.md` / `docs/en/controls-charts.md` 逐控件属性表 + 示例 + 选型速查；Gallery 与 Demo46 新增图表页可直接对照。
 
 ### 1.3.4
 

@@ -31,6 +31,7 @@ namespace WpfUi.Common.Gallery
             WireMediaDemos();
             WireSeriesDemos();
             WireThirdBatchDemos();
+            WireChartDemos();
             _demoReady = true;
 
             // 主题变化后刷新标题栏按钮的文字与提示条颜色（画刷本身由资源引用自动跟随）
@@ -2643,6 +2644,75 @@ namespace WpfUi.Common.Gallery
                 ? "剥色模式：转义序列既不显示也不上色。"
                 : "解析模式：转义序列上色，控制符不占位。";
             ConsoleHint.Text = "改的是 AnsiRendering，只影响之后写入的内容。";
+        }
+
+        private void WireChartDemos()
+        {
+            string[] months = { "1月", "2月", "3月", "4月", "5月", "6月" };
+            Func<string[], double[], List<object>> column = delegate(string[] labels, double[] values)
+            {
+                var rows = new List<object>();
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    rows.Add(new { Label = labels[i], Value = values[i] });
+                }
+
+                return rows;
+            };
+
+            GalleryLine.Series = new FluentChartSeriesCollection
+            {
+                new FluentChartSeries
+                {
+                    Name = "今年",
+                    ItemsSource = column(months, new double[] { 12, 18, 15, 22, 28, 25 }),
+                    ValuePath = "Value",
+                    LabelPath = "Label"
+                },
+                new FluentChartSeries
+                {
+                    Name = "去年",
+                    ItemsSource = column(months, new double[] { 8, 11, 14, 13, 19, 24 }),
+                    ValuePath = "Value",
+                    LabelPath = "Label"
+                }
+            };
+            GalleryLine.Smooth = true;
+            GalleryLine.ShowArea = true;
+
+            GalleryBar.Series = new FluentChartSeriesCollection
+            {
+                new FluentChartSeries
+                {
+                    Name = "门店 A",
+                    ItemsSource = column(months, new double[] { 32, 41, 38, 47, 52, 49 }),
+                    ValuePath = "Value",
+                    LabelPath = "Label"
+                },
+                new FluentChartSeries
+                {
+                    Name = "门店 B",
+                    ItemsSource = column(months, new double[] { 24, 30, 36, 33, 40, 44 }),
+                    ValuePath = "Value",
+                    LabelPath = "Label"
+                }
+            };
+
+            GalleryPie.Series = new FluentChartSeriesCollection
+            {
+                new FluentChartSeries
+                {
+                    Name = "品类占比",
+                    ItemsSource = column(new[] { "数码", "服饰", "食品", "家居", "其他" }, new double[] { 38, 26, 18, 12, 6 }),
+                    ValuePath = "Value",
+                    LabelPath = "Label"
+                }
+            };
+
+            GalleryGauge.Indicators = new FluentGaugeIndicatorCollection
+            {
+                new FluentGaugeIndicator { Name = "负载", Value = 63.5, Minimum = 0, Maximum = 100 }
+            };
         }
 
         #endregion

@@ -39,6 +39,7 @@ events, compilable examples and usage notes.
 | [Controls · Dialogs and Popups](docs/en/controls-dialogs.md) | MessageBox / ContentDialog / Flyout / Popup / DropDownList / Toast / Drawer / WindowOverlayHost | [中文](docs/controls-dialogs.md) |
 | [Controls · Menus and Ribbon](docs/en/controls-menus.md) | Menu / ContextMenu / MenuItem / ToolBar / Ribbon | [中文](docs/controls-menus.md) |
 | [Controls · Widgets and Display](docs/en/controls-widgets.md) | Icon / SymbolIcon / FontIcon / ImageIcon / PictureBox / CodeBlock / ScrollBar / ScrollViewer / Carousel / TransitioningContentControl / CoverView / CoverFlow / GifImage / CompareSlider / PreviewSlider / NotifyIcon / RatingControl / ThumbRate / Sparkline | [中文](docs/controls-widgets.md) |
+| [Controls · Charts](docs/en/controls-charts.md) | FluentChart base / Line / Bar / Scatter / Candlestick / Boxplot / Pie / Radar / Gauge / Heatmap / TreeMap / Sunburst / Funnel / Sankey | [中文](docs/controls-charts.md) |
 | [Window](docs/en/window.md) | FluentWindow, title bar, Mica / Acrylic / Tabbed backdrops and fallback, DWM corner radius and border | [中文](docs/window.md) |
 | [Theming system](docs/en/theming.md) | Theme API, the full design token table, accent color derivation, typography, hooking up custom controls | [中文](docs/theming.md) |
 
@@ -294,6 +295,14 @@ is a transient state of the release flow rather than a code problem. Restoring D
 verified separately after a release goes live.
 
 ## Version notes
+
+### 1.4.0
+
+- The chart family ships in one release: 13 chart controls across 5 layout engines, matching the cross-end `chart-plan` contract so WPF and WinFormsUI implement the same semantics — Cartesian (Line / Bar / Scatter / Candlestick / Boxplot), angular (Pie / Radar / Gauge), matrix (Heatmap), hierarchical (TreeMap / Sunburst) and flow (Funnel / Sankey). Everything derives from the `FluentChart` base: palettes follow the theme, tooltips on hover, legend clicks hide a series and rescale the axis, entry animation, and a localized empty-data placeholder.
+- The Cartesian interaction set adds dataZoom on top of tooltips, legend linking and animation: wheel zoom anchored at the cursor by a factor of 1.2, drag to pan, double-click and Ctrl+0 to reset, with a minimum span guard. Keyboard arrows move point by point, Home/End jump to the ends, Enter/Space select and Esc clears, and every chart exposes `GetAccessibleSummary()`.
+- `FluentChartLimits` is one shared guardrail: 32 series, 65536 points per series, 20000 categories, 200000 heat cells, 20000 tree nodes, 512 Sankey nodes and 4096 links; exceeding a limit throws instead of silently truncating, and Sankey detects cycles and throws. Time and logarithmic axis kinds are explicitly not implemented this release and throw `NotSupportedException`, as the manual states.
+- A visual pass checked against rendered screenshots: treemap Auto labels no longer hang over the tile above, the widest funnel layer keeps its name inside the control through reserved side gutters, pie outside labels anchor by side so they no longer sit on the ring, and the gauge indicator band default widened from 0.75 to 0.6 so indicator rings are no longer slivers. The 73 chart smoke pixel and geometry checks are green and all seven target frameworks build clean under `-warnaserror`.
+- Bilingual manuals `docs/en/controls-charts.md` and `docs/controls-charts.md` give a property table, an example and a selection cheat sheet per control; the Gallery and Demo46 chart pages demonstrate them live.
 
 ### 1.3.4
 

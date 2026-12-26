@@ -2288,6 +2288,19 @@
                     </StackPanel>
                 </ui:FluentCard>
 
+                <ui:FluentLabel Margin="0,20,0,8" Text="图表族 · 折线 / 柱状 / 饼环 / 仪表" FontSize="16" UseSecondaryColor="False" />
+                <ui:FluentCard HorizontalContentAlignment="Stretch">
+                    <StackPanel>
+                        <ui:FluentLabel Text="自绘图表控件：悬停提示、图例点选重算、入场动画与 PNG 导出；五套引擎十三个控件的完整分区见 Demo46 图表页。" TextWrapping="Wrap" />
+                        <UniformGrid Columns="2" Margin="0,12,0,0">
+                            <ui:FluentLineChart x:Name="GalleryLine" Height="240" Margin="0,0,8,8" />
+                            <ui:FluentBarChart x:Name="GalleryBar" Height="240" Margin="8,0,0,8" />
+                            <ui:FluentPieChart x:Name="GalleryPie" Height="240" Margin="0,8,8,0" />
+                            <ui:FluentGaugeChart x:Name="GalleryGauge" Height="240" Margin="8,8,0,0" />
+                        </UniformGrid>
+                    </StackPanel>
+                </ui:FluentCard>
+
                 <ui:FluentLabel x:Name="HintText"
                                Margin="0,16,0,0"
                                Text="点一下上面的「可点击卡片」看看反馈。" />
