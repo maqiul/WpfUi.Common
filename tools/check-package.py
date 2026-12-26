@@ -18,8 +18,8 @@ ROOT = os.environ.get("WPFUI_ROOT") or os.path.dirname(os.path.dirname(os.path.a
 LIB_DIR = os.path.join(ROOT, "src", "WpfUi.Common", "bin", "Release")
 TFMS = ["net46", "net472", "net6.0-windows7.0", "net8.0-windows7.0",
         "net9.0-windows7.0", "net10.0-windows7.0", "net11.0-windows7.0"]
-DOCS_ZH = 12
-DOCS_EN = 13  # 12 篇镜像 + docs/en/README.en.md
+DOCS_ZH = 13
+DOCS_EN = 14  # 13 篇镜像 + docs/en/README.en.md
 problems = []
 
 
